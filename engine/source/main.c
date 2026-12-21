@@ -567,6 +567,19 @@ static void play_music(int idx)
             g_track_names[idx], rate);
 }
 
+static int g_sfx_land = -1;
+static int g_sfx_hit = -1;
+
+static int sfx_by_name(const char *needle)
+{
+    int i;
+
+    for (i = 0; i < g_sfx_count; i++)
+        if (strstr(g_sfx_names[i], needle))
+            return i;
+    return -1;
+}
+
 static void play_sfx(int idx)
 {
     char path[768];
@@ -880,6 +893,8 @@ static void player_update(LevelInfo *lv, VPlayer *p, int dx, int jump)
                 best = s;
         }
         if (bottom > best) {
+            if (p->vy > 4 && g_sfx_land >= 0)
+                play_sfx(g_sfx_land);
             p->y = best - PLAYER_H;
             p->vy = 0;
             p->on_ground = 1;
@@ -1216,8 +1231,11 @@ int main(int argc, char *argv[])
     if (list_sprites())
         load_sprites(renderer);
     load_font(renderer);
-    if (list_sfx())
+    if (list_sfx()) {
+        g_sfx_land = sfx_by_name("blkland");
+        g_sfx_hit = sfx_by_name("vikhit");
         SDL_Log("%d SFX disponiveis", g_sfx_count);
+    }
     if (list_music())
         play_music(0);
     if (g_sfx_count && g_audio) { /* teste rápido do mixer de SFX */
@@ -1377,6 +1395,21 @@ int main(int argc, char *argv[])
                 int jump = keys[SDL_SCANCODE_Z] || keys[SDL_SCANCODE_SPACE] ||
                            (joy && SDL_JoystickGetButton(joy, 0));
                 player_update(&info, &g_vikings[g_active], pdx, jump);
+            }
+            if (pdx > 0 && g_vikings[g_active].x >= info.width - PLAYER_W - 1 &&
+                g_level_count > 0) {
+                /* saiu pela borda direita: segue a ordem do jogo */
+                current = next_level_index(current);
+                if (texture)
+                    SDL_DestroyTexture(texture);
+                SDL_free(info.attrs);
+                info.attrs = NULL;
+                SDL_free(info.objects);
+                info.objects = NULL;
+                texture = load_level(renderer, current, &info);
+                players_spawn(&info);
+                cam_x = cam_y = 0;
+                continue;
             }
 
             view_w = SCREEN_W / zoom;
