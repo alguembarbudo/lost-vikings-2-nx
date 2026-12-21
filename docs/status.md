@@ -37,7 +37,8 @@ Atualizado em 2026-12.
   (`LVM2`: tiles indexados + tilemaps) do SD card, compõe a imagem, cria os
   três vikings nos pontos de spawn do jogo (`LSP2`, troca com C/Y) com
   física de plataforma (gravidade, pulo, colisão com chão e rampas),
-  escreve o nome do nível com a fonte do jogo (`LFT2`) e toca as músicas
+  escreve o nome do nível com a fonte do jogo (`LFT2`), mostra as mensagens
+  do jogo nos pontos de InfoBox (`A` lê o texto) e toca as músicas
   DOS em loop, com mixer de SFX (8 vozes) e audição dos sons extraídos.
   Compila para `lost-vikings-2-nx.nro` com devkitA64.
 - Decodificador VBV1 em C (`engine/source/vb.c`), validado hash a hash

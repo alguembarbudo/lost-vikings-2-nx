@@ -1019,6 +1019,125 @@ static void level_caption(int idx, char *buf, size_t size)
     buf[n] = '\0';
 }
 
+/* ------------------------------------------------------------------- texts */
+
+typedef struct {
+    int index;
+    int box_w, box_h;
+    char *text;
+} GameText;
+
+static GameText *g_texts;
+static int g_text_count;
+static int g_message = -1;  /* posição do texto aberto */
+static int g_near_box = -1; /* objeto InfoBox ao alcance */
+
+static void load_texts(void)
+{
+    char path[512];
+    size_t size = 0;
+    Uint8 *data;
+    int count, i;
+    size_t off;
+
+    snprintf(path, sizeof(path), "%s/assets/texts.txt2", g_root);
+    data = (Uint8 *)SDL_LoadFile(path, &size);
+    if (!data)
+        return;
+    if (size < 6 || memcmp(data, "TXT2", 4) != 0) {
+        SDL_free(data);
+        return;
+    }
+    count = rd16(data + 4);
+    g_texts = SDL_calloc(count, sizeof(GameText));
+    if (!g_texts) {
+        SDL_free(data);
+        return;
+    }
+    off = 6;
+    for (i = 0; i < count && off + 8 <= size; i++) {
+        int idx = rd16(data + off);
+        int bw = (Sint16)rd16(data + off + 2);
+        int bh = (Sint16)rd16(data + off + 4);
+        int len = rd16(data + off + 6);
+        off += 8;
+        if (off + len > size)
+            break;
+        g_texts[i].index = idx;
+        g_texts[i].box_w = bw;
+        g_texts[i].box_h = bh;
+        g_texts[i].text = SDL_malloc(len + 1);
+        if (g_texts[i].text) {
+            memcpy(g_texts[i].text, data + off, len);
+            g_texts[i].text[len] = '\0';
+        }
+        off += len;
+        g_text_count++;
+    }
+    SDL_free(data);
+    SDL_Log("textos: %d", g_text_count);
+}
+
+static int text_pos_by_index(int index)
+{
+    int i;
+
+    for (i = 0; i < g_text_count; i++)
+        if (g_texts[i].index == index)
+            return i;
+    return -1;
+}
+
+/* abre/fecha a mensagem do InfoBox ao alcance */
+static void operate(LevelInfo *lv)
+{
+    if (g_message >= 0) {
+        g_message = -1;
+        return;
+    }
+    if (g_near_box >= 0 && g_near_box < lv->object_count) {
+        int pos = text_pos_by_index(lv->objects[g_near_box].f5);
+        if (pos >= 0)
+            g_message = pos;
+    }
+}
+
+static void draw_message(SDL_Renderer *renderer)
+{
+    const GameText *t;
+    SDL_Rect box;
+    const char *p;
+    int line_y;
+
+    if (g_message < 0 || g_message >= g_text_count)
+        return;
+    t = &g_texts[g_message];
+    if (!t->text)
+        return;
+    box.x = 40;
+    box.y = SCREEN_H - 200;
+    box.w = SCREEN_W - 80;
+    box.h = 160;
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderFillRect(renderer, &box);
+    SDL_SetRenderDrawColor(renderer, 200, 200, 200, 255);
+    SDL_RenderDrawRect(renderer, &box);
+    line_y = box.y + 16;
+    p = t->text;
+    while (*p && line_y < box.y + box.h - 24) {
+        const char *eol = strchr(p, '\r');
+        size_t n = eol ? (size_t)(eol - p) : strlen(p);
+        char line[160];
+        if (n >= sizeof(line))
+            n = sizeof(line) - 1;
+        memcpy(line, p, n);
+        line[n] = '\0';
+        draw_text(renderer, box.x + 16, line_y, 2, line);
+        line_y += 20;
+        p = eol ? eol + 1 : p + strlen(p);
+    }
+}
+
 /* ------------------------------------------------------------ title screen */
 
 #define STATE_TITLE 0
@@ -1231,6 +1350,7 @@ int main(int argc, char *argv[])
     if (list_sprites())
         load_sprites(renderer);
     load_font(renderer);
+    load_texts();
     if (list_sfx()) {
         g_sfx_land = sfx_by_name("blkland");
         g_sfx_hit = sfx_by_name("vikhit");
@@ -1294,6 +1414,9 @@ int main(int argc, char *argv[])
                 case SDLK_c:
                     g_active = (g_active + 1) % VIKING_COUNT;
                     break;
+                case SDLK_a:
+                    operate(&info);
+                    break;
                 case SDLK_ESCAPE:
                     done = 1;
                     break;
@@ -1317,7 +1440,9 @@ int main(int argc, char *argv[])
                         done = 1;
                     } else if (b == 11) { /* (-) */
                         g_music_paused = !g_music_paused;
-                    } else if (b == 1) { /* (B) */
+                    } else if (b == 0) { /* (A): opera */
+                        operate(&info);
+                    } else if (b == 2) { /* (X) */
                         if (g_sfx_count) {
                             g_sfx_index = (g_sfx_index + 1) % g_sfx_count;
                             play_sfx(g_sfx_index);
@@ -1358,6 +1483,7 @@ int main(int argc, char *argv[])
             info.objects = NULL;
             texture = load_level(renderer, current, &info);
             cam_x = cam_y = 0;
+            g_message = -1;
             players_spawn(&info);
         }
 
@@ -1393,8 +1519,28 @@ int main(int argc, char *argv[])
             g_moving = (pdx != 0 || pdy != 0);
             {
                 int jump = keys[SDL_SCANCODE_Z] || keys[SDL_SCANCODE_SPACE] ||
-                           (joy && SDL_JoystickGetButton(joy, 0));
+                           (joy && SDL_JoystickGetButton(joy, 1));
                 player_update(&info, &g_vikings[g_active], pdx, jump);
+            }
+            {
+                int i;
+                int px = g_vikings[g_active].x + PLAYER_W / 2;
+                int py = g_vikings[g_active].y + PLAYER_H / 2;
+                int best = 40 * 40;
+                g_near_box = -1;
+                for (i = 0; i < info.object_count; i++) {
+                    LevelObject *o = &info.objects[i];
+                    int ddx, ddy, dist;
+                    if (o->f6 != 36) /* InfoBox */
+                        continue;
+                    ddx = o->x + o->w / 2 - px;
+                    ddy = o->y + o->h / 2 - py;
+                    dist = ddx * ddx + ddy * ddy;
+                    if (dist < best) {
+                        best = dist;
+                        g_near_box = i;
+                    }
+                }
             }
             if (pdx > 0 && g_vikings[g_active].x >= info.width - PLAYER_W - 1 &&
                 g_level_count > 0) {
@@ -1461,6 +1607,14 @@ int main(int argc, char *argv[])
                                      vi == g_active ? g_facing : SDL_FLIP_NONE);
                 }
             }
+            if (g_near_box >= 0 && g_message < 0) {
+                LevelObject *o = &info.objects[g_near_box];
+                SDL_Rect r = {dst.x + (o->x - cam_x) * zoom,
+                              dst.y + (o->y - cam_y) * zoom,
+                              o->w * zoom, o->h * zoom};
+                SDL_SetRenderDrawColor(renderer, 255, 220, 60, 255);
+                SDL_RenderDrawRect(renderer, &r);
+            }
         } else {
             SDL_Rect full = {0, 0, SCREEN_W, SCREEN_H};
             SDL_SetRenderDrawColor(renderer, 120, 20, 20, 255);
@@ -1484,6 +1638,7 @@ int main(int argc, char *argv[])
                     draw_text(renderer, 12, 36, 2, g_sfx_label);
             }
         }
+        draw_message(renderer);
         SDL_RenderPresent(renderer);
     }
 
@@ -1491,6 +1646,12 @@ int main(int argc, char *argv[])
         SDL_DestroyTexture(texture);
     SDL_free(info.attrs);
     SDL_free(info.objects);
+    {
+        int i;
+        for (i = 0; i < g_text_count; i++)
+            SDL_free(g_texts[i].text);
+        SDL_free(g_texts);
+    }
     if (g_font)
         SDL_DestroyTexture(g_font);
     if (g_title_texture)

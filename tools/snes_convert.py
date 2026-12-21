@@ -371,6 +371,16 @@ def step_texts():
     end_off = off
     json.dump({"rom_offset": "0x89CA", "end_offset": "0x%X" % end_off, "count": len(texts),
                "entries": texts}, open(os.path.join(outdir, "texts.json"), "w"), indent=1, ensure_ascii=False)
+    # textos crus para o motor: 'TXT2' + u16 n + (u16 índice, i16 caixa_w, i16 caixa_h, u16 tam, texto)
+    engine_dir = os.path.join(os.path.dirname(os.path.abspath(OUT)), "engine_assets")
+    os.makedirs(engine_dir, exist_ok=True)
+    with open(os.path.join(engine_dir, "texts.txt2"), "wb") as f:
+        f.write(b"TXT2" + struct.pack("<H", len(texts)))
+        for t in texts:
+            raw = t["text"].encode("latin1")
+            f.write(struct.pack("<HhhH", t["index"], t["box_width"], t["box_height"], len(raw)))
+            f.write(raw)
+    print("engine: %d textos -> %s" % (len(texts), os.path.join(engine_dir, "texts.txt2")))
     with open(os.path.join(outdir, "texts.txt"), "w", encoding="utf-8") as f:
         for t in texts:
             f.write("[%03d] (%d,%d) %s\n" % (t["index"], t["box_width"], t["box_height"],

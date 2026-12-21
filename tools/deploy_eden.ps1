@@ -34,8 +34,9 @@ function Copy-File($src, $dst) {
 }
 
 Copy-File $Nro (Join-Path $dest "lost-vikings-2-nx.nro")
-Copy-File (Join-Path $Assets "levels.txt") (Join-Path $dest "assets\levels.txt")
-Copy-File (Join-Path $Assets "font.lft2") (Join-Path $dest "assets\font.lft2")
+if (Test-Path $Assets) {
+    Get-ChildItem $Assets -File | ForEach-Object { Copy-File $_.FullName (Join-Path $dest "assets\$($_.Name)") }
+}
 
 foreach ($sub in @("levels", "sprites")) {
     $src = Join-Path $Assets $sub

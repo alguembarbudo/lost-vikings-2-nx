@@ -63,12 +63,12 @@ desenha os três vikings (`LSP2`) nos pontos de spawn do jogo com física de
 plataforma, escreve o nome do nível com a fonte do jogo (`LFT2`) e toca em
 loop as músicas DOS (`assets/music/*.wav`).
 
-Controles: **setas/analógico/D-pad** movem o viking, **A** (ou Z/Espaço)
-pula, **B** (ou X) toca o próximo SFX, **C** ou **Y** troca de personagem,
-**Q/E** ou **L/R** trocam de nível, **`[`/`]`** ou **ZL/ZR** trocam a
-música, **`-`** ou **P** pausam a música, **TAB** ou **X** alternam o zoom e
-**(+)** sai. Na tela inicial, **A/Start** começa o jogo e **Y** (ou V) toca o
-intro em FMV.
+Controles: **setas/analógico/D-pad** movem o viking, **B** (ou Z/Espaço)
+pula, **A** opera objetos e lê as mensagens (InfoBox), **X** toca o próximo
+SFX, **C** ou **Y** trocam de viking, **Q/E** ou **L/R** trocam de nível,
+**`[`/`]`** ou **ZL/ZR** trocam a música, **`-`** ou **P** pausam a música,
+**TAB** alterna o zoom e **(+)** sai. Na tela inicial, **A/Start** começa o
+jogo e **Y** (ou V) toca o intro em FMV.
 
 Os assets ficam no SD em `sdmc:/switch/lost-vikings-2-nx/assets/` e são
 gerados por `python tools/snes_convert.py levels` (saída em

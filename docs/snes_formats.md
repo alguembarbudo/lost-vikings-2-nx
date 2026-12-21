@@ -122,6 +122,9 @@ A fonte (asset `font`, 80 glifos 8x8 2bpp) é exportada para
 código usado nos textos do jogo (codificação própria, sem minúsculas); a
 tabela glifo→caractere vem do AmiVikings2 (MPL-2.0) e está embutida no motor.
 
+- `texts.txt2`: `'TXT2'` + `u16 nº` + por texto
+  `u16 índice, i16 caixa_w, i16 caixa_h, u16 tamanho, texto latin1`.
+
 ## Lista de objetos do nível
 
 Cada nível tem uma lista de objetos terminada por `x = -1`: `x, y, w, h` e
