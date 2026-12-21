@@ -1531,7 +1531,10 @@ int main(int argc, char *argv[])
                 for (i = 0; i < info.object_count; i++) {
                     LevelObject *o = &info.objects[i];
                     int ddx, ddy, dist;
-                    if (o->f6 != 36) /* InfoBox */
+                    /* tipos de spawn não são conversáveis */
+                    if (o->f6 == 2087 || o->f6 == 2093 || o->f6 == 2095)
+                        continue;
+                    if (text_pos_by_index(o->f5) < 0)
                         continue;
                     ddx = o->x + o->w / 2 - px;
                     ddy = o->y + o->h / 2 - py;
