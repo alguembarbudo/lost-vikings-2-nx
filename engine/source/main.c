@@ -1108,16 +1108,23 @@ static void draw_message(SDL_Renderer *renderer)
     SDL_Rect box;
     const char *p;
     int line_y;
+    int chars_w, lines_h;
 
     if (g_message < 0 || g_message >= g_text_count)
         return;
     t = &g_texts[g_message];
     if (!t->text)
         return;
-    box.x = 40;
-    box.y = SCREEN_H - 200;
-    box.w = SCREEN_W - 80;
-    box.h = 160;
+    chars_w = t->box_w > 0 ? t->box_w : 30;
+    lines_h = t->box_h > 0 ? t->box_h : 6;
+    box.w = chars_w * 16 + 32;
+    box.h = lines_h * 20 + 24;
+    if (box.w > SCREEN_W - 32)
+        box.w = SCREEN_W - 32;
+    if (box.h > SCREEN_H - 160)
+        box.h = SCREEN_H - 160;
+    box.x = (SCREEN_W - box.w) / 2;
+    box.y = SCREEN_H - 40 - box.h;
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderFillRect(renderer, &box);
     SDL_SetRenderDrawColor(renderer, 200, 200, 200, 255);
