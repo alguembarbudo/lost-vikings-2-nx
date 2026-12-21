@@ -160,3 +160,6 @@ python tools/dos_audio.py --dos "C:\jogos\LV2iso" --out build\dos_audio
 
 Gera `index.json` (detalhes por arquivo), `report.md`, `music/*.wav`,
 `speech/*.wav`, `sfx/<banco>/*.wav` e `fmv/*.wav`.
+
+As músicas geradas em `music/*.wav` podem ser copiadas para o SD em
+`sdmc:/switch/lost-vikings-2-nx/assets/music/` e o motor as toca em loop.

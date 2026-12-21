@@ -4,12 +4,16 @@
  *
  * Loads SNES levels exported by tools/snes_convert.py (LVM2: indexed tiles
  * + foreground/background tilemaps) from the SD card, composites them once
- * into a texture and shows them with a pannable camera.
+ * into a texture and shows them with a pannable camera. Also loops the DOS
+ * music tracks (WAV) found on the SD card.
  *
  * Controls: stick / D-pad / arrow keys pan, Q/E or L/R switches level,
- * TAB cycles the zoom, (+) exits.
+ * ZL/ZR or [ ] switches music, A pauses the music, TAB cycles the zoom,
+ * (+) exits.
  */
 
+#include <ctype.h>
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -226,6 +230,136 @@ static SDL_Texture *load_level(SDL_Renderer *renderer, int idx, LevelInfo *info)
     return texture;
 }
 
+/* ------------------------------------------------------------------ music */
+
+typedef struct {
+    char name[128];
+} TrackName;
+
+typedef struct {
+    Uint8 *pcm;
+    Uint32 len;
+    int rate;
+} Track;
+
+static TrackName g_tracks[64];
+static int g_track_count;
+static Track g_music;
+static int g_music_index = -1;
+static int g_music_paused;
+static SDL_AudioDeviceID g_audio;
+
+static int is_wav_name(const char *name)
+{
+    size_t len = strlen(name);
+
+    return len > 4 && name[len - 4] == '.' &&
+           tolower((unsigned char)name[len - 3]) == 'w' &&
+           tolower((unsigned char)name[len - 2]) == 'a' &&
+           tolower((unsigned char)name[len - 1]) == 'v';
+}
+
+static int cmp_names(const void *a, const void *b)
+{
+    return strcmp(((const TrackName *)a)->name, ((const TrackName *)b)->name);
+}
+
+static int list_music(void)
+{
+    char dir[512];
+    DIR *d;
+    struct dirent *ent;
+
+    snprintf(dir, sizeof(dir), "%s/assets/music", g_root);
+    d = opendir(dir);
+    if (!d) {
+        SDL_Log("sem %s", dir);
+        return 0;
+    }
+    while ((ent = readdir(d)) && g_track_count < 64) {
+        if (is_wav_name(ent->d_name))
+            snprintf(g_tracks[g_track_count++].name, sizeof(g_tracks[0].name),
+                     "%s", ent->d_name);
+    }
+    closedir(d);
+    qsort(g_tracks, g_track_count, sizeof(g_tracks[0]), cmp_names);
+    return g_track_count;
+}
+
+static int load_track(const char *path, Track *t)
+{
+    SDL_AudioSpec spec;
+    Uint8 *buf = NULL;
+    Uint32 len = 0;
+    SDL_AudioCVT cvt;
+    int needed;
+
+    if (!SDL_LoadWAV(path, &spec, &buf, &len))
+        return 0;
+    needed = SDL_BuildAudioCVT(&cvt, spec.format, spec.channels, spec.freq,
+                              AUDIO_S16SYS, 1, spec.freq);
+    if (needed < 0) {
+        SDL_FreeWAV(buf);
+        return 0;
+    }
+    if (needed == 0) {
+        t->pcm = SDL_malloc(len);
+        if (t->pcm)
+            memcpy(t->pcm, buf, len);
+        t->len = len;
+    } else {
+        cvt.len = len;
+        cvt.buf = SDL_malloc((size_t)len * cvt.len_mult);
+        if (!cvt.buf) {
+            SDL_FreeWAV(buf);
+            return 0;
+        }
+        memcpy(cvt.buf, buf, len);
+        SDL_ConvertAudio(&cvt);
+        t->pcm = cvt.buf;
+        t->len = cvt.len_cvt;
+    }
+    t->rate = spec.freq;
+    SDL_FreeWAV(buf);
+    return t->pcm != NULL;
+}
+
+static void play_music(int idx)
+{
+    char path[512];
+    SDL_AudioSpec want;
+
+    if (idx < 0 || idx >= g_track_count)
+        return;
+    if (g_audio) {
+        SDL_CloseAudioDevice(g_audio);
+        g_audio = 0;
+    }
+    SDL_free(g_music.pcm);
+    memset(&g_music, 0, sizeof(g_music));
+    snprintf(path, sizeof(path), "%s/assets/music/%s", g_root, g_tracks[idx].name);
+    if (!load_track(path, &g_music)) {
+        SDL_Log("falha ao carregar %s", path);
+        return;
+    }
+    SDL_zero(want);
+    want.freq = g_music.rate;
+    want.format = AUDIO_S16SYS;
+    want.channels = 1;
+    want.samples = 2048;
+    g_audio = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0);
+    if (!g_audio) {
+        SDL_Log("SDL_OpenAudioDevice: %s", SDL_GetError());
+        return;
+    }
+    SDL_PauseAudioDevice(g_audio, 0);
+    SDL_QueueAudio(g_audio, g_music.pcm, g_music.len);
+    g_music_index = idx;
+    g_music_paused = 0;
+    SDL_Log("musica %d/%d: %s (%d Hz)", idx + 1, g_track_count,
+            g_tracks[idx].name, g_music.rate);
+}
+
 int main(int argc, char *argv[])
 {
     SDL_Window *window;
@@ -243,7 +377,7 @@ int main(int argc, char *argv[])
     (void)argv;
 
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK) < 0) {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK) < 0) {
         SDL_Log("SDL_Init: %s", SDL_GetError());
         return 1;
     }
@@ -269,6 +403,8 @@ int main(int argc, char *argv[])
         SDL_Log("assets/levels.txt nao encontrado (SD: sdmc:/switch/lost-vikings-2-nx)");
     else
         texture = load_level(renderer, current, &info);
+    if (list_music())
+        play_music(0);
 
     while (!done) {
         int reload = 0;
@@ -286,6 +422,18 @@ int main(int argc, char *argv[])
                 case SDLK_e: case SDLK_PAGEDOWN:
                     if (current + 1 < g_level_count) { current++; reload = 1; }
                     break;
+                case SDLK_LEFTBRACKET:
+                    play_music((g_music_index - 1 + g_track_count) % g_track_count);
+                    break;
+                case SDLK_RIGHTBRACKET:
+                    play_music((g_music_index + 1) % g_track_count);
+                    break;
+                case SDLK_p:
+                    if (g_audio) {
+                        g_music_paused = !g_music_paused;
+                        SDL_PauseAudioDevice(g_audio, g_music_paused);
+                    }
+                    break;
                 case SDLK_TAB:
                     zoom = zoom % 3 + 1;
                     break;
@@ -301,10 +449,19 @@ int main(int argc, char *argv[])
                     int b = event.jbutton.button;
                     if (b == 10) { /* (+) */
                         done = 1;
-                    } else if ((b == 6 || b == 8) && current > 0) {
+                    } else if (b == 0) { /* (A) */
+                        if (g_audio) {
+                            g_music_paused = !g_music_paused;
+                            SDL_PauseAudioDevice(g_audio, g_music_paused);
+                        }
+                    } else if (b == 8) { /* (ZL) */
+                        play_music((g_music_index - 1 + g_track_count) % g_track_count);
+                    } else if (b == 9) { /* (ZR) */
+                        play_music((g_music_index + 1) % g_track_count);
+                    } else if (b == 6 && current > 0) { /* (L) */
                         current--;
                         reload = 1;
-                    } else if ((b == 7 || b == 9) && current + 1 < g_level_count) {
+                    } else if (b == 7 && current + 1 < g_level_count) { /* (R) */
                         current++;
                         reload = 1;
                     } else if (b == 2 || b == 3) {
@@ -323,6 +480,9 @@ int main(int argc, char *argv[])
             texture = load_level(renderer, current, &info);
             cam_x = cam_y = 0;
         }
+        if (g_audio && !g_music_paused &&
+            SDL_GetQueuedAudioSize(g_audio) <= (Uint32)g_music.rate)
+            SDL_QueueAudio(g_audio, g_music.pcm, g_music.len);
 
         if (texture && info.width > 0 && info.height > 0) {
             const Uint8 *keys = SDL_GetKeyboardState(NULL);
@@ -391,6 +551,9 @@ int main(int argc, char *argv[])
 
     if (texture)
         SDL_DestroyTexture(texture);
+    if (g_audio)
+        SDL_CloseAudioDevice(g_audio);
+    SDL_free(g_music.pcm);
     if (joy)
         SDL_JoystickClose(joy);
     SDL_DestroyRenderer(renderer);
