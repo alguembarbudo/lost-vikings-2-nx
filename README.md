@@ -62,9 +62,10 @@ plataforma, escreve o nome do nível com a fonte do jogo (`LFT2`) e toca em
 loop as músicas DOS (`assets/music/*.wav`).
 
 Controles: **setas/analógico/D-pad** movem o viking, **A** (ou Z/Espaço)
-pula, **C** ou **Y** troca de personagem, **Q/E** ou **L/R** trocam de nível,
-**`[`/`]`** ou **ZL/ZR** trocam a música, **`-`** ou **P** pausam a música,
-**TAB** ou **X** alternam o zoom e **(+)** sai.
+pula, **B** (ou X) toca o próximo SFX, **C** ou **Y** troca de personagem,
+**Q/E** ou **L/R** trocam de nível, **`[`/`]`** ou **ZL/ZR** trocam a
+música, **`-`** ou **P** pausam a música, **TAB** ou **X** alternam o zoom e
+**(+)** sai.
 
 Os assets ficam no SD em `sdmc:/switch/lost-vikings-2-nx/assets/` e são
 gerados por `python tools/snes_convert.py levels` (saída em

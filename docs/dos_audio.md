@@ -163,3 +163,5 @@ Gera `index.json` (detalhes por arquivo), `report.md`, `music/*.wav`,
 
 As músicas geradas em `music/*.wav` podem ser copiadas para o SD em
 `sdmc:/switch/lost-vikings-2-nx/assets/music/` e o motor as toca em loop.
+Os efeitos de `sfx/<banco>/*.wav` vão para `.../assets/sfx/<banco>/` e são
+tocados com o mixer do motor.
