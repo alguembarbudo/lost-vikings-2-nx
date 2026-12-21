@@ -681,6 +681,35 @@ def write_engine_level(engine_dir, di, short, tiles, bpp, tile_px, tilemap, map_
             "width": w, "height": h, "exact_colors": exact, "diff_pixels": diff}
 
 
+def step_engine_font(dec_by_idx):
+    """Exporta a fonte (asset 1, glifos 8x8 2bpp) como RGBA para o motor.
+
+    Formato LFT2: 'LFT2' + u16 l + u16 a + u16 n + n glifos 8x8 RGBA em tira
+    horizontal. O índice do glifo é o próprio código do caractere usado nos
+    textos do jogo.
+    """
+    raw = dec_by_idx[1]
+    count = len(raw) // 16
+    engine_dir = os.path.join(os.path.dirname(os.path.abspath(OUT)), "engine_assets")
+    os.makedirs(engine_dir, exist_ok=True)
+    width = count * 8
+    pixels = bytearray(width * 8 * 4)
+    for t in range(count):
+        b = raw[t * 16:(t + 1) * 16]
+        for y in range(8):
+            p0, p1 = b[y * 2], b[y * 2 + 1]
+            for x in range(8):
+                bit = 7 - x
+                v = ((p0 >> bit) & 1) | (((p1 >> bit) & 1) << 1)
+                if v:
+                    o = (y * width + t * 8 + x) * 4
+                    pixels[o:o + 4] = bytes((255, 255, 255, 255))
+    path = os.path.join(engine_dir, "font.lft2")
+    with open(path, "wb") as f:
+        f.write(b"LFT2" + struct.pack("<HHH", 8, 8, count) + bytes(pixels))
+    print("engine: fonte %d glifos -> %s" % (count, path))
+
+
 def step_levels(dec_by_idx, names):
     outroot = os.path.join(OUT, "levels")
     os.makedirs(outroot, exist_ok=True)
@@ -1230,6 +1259,7 @@ def main():
         path = os.path.join(OUT, "decompressed", "%03d_%s.bin" % (m["index"], m["name"]))
         dec_by_idx[m["index"]] = open(path, "rb").read()
     palettes = step_palettes(assets, manifest)
+    step_engine_font(dec_by_idx)
     defs = def_palettes = None
     if not only or "levels" in only or "gfx" in only:
         defs, def_palettes = step_levels(dec_by_idx, names)

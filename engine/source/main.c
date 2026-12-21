@@ -610,6 +610,75 @@ static void player_update(LevelInfo *lv, int dx, int jump)
         player_spawn(lv);
 }
 
+/* ------------------------------------------------------------------- font */
+
+static SDL_Texture *g_font;
+static int g_font_count;
+
+static void load_font(SDL_Renderer *renderer)
+{
+    char path[512];
+    size_t size = 0;
+    Uint8 *data;
+    Uint16 fw, fh, count;
+
+    snprintf(path, sizeof(path), "%s/assets/font.lft2", g_root);
+    data = (Uint8 *)SDL_LoadFile(path, &size);
+    if (!data)
+        return;
+    if (size < 12 || memcmp(data, "LFT2", 4) != 0) {
+        SDL_free(data);
+        return;
+    }
+    fw = rd16(data + 4);
+    fh = rd16(data + 6);
+    count = rd16(data + 8);
+    if (fw == 8 && fh == 8 && count > 0 && size >= 12 + (size_t)fw * fh * 4 * count) {
+        g_font = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888,
+                                   SDL_TEXTUREACCESS_STATIC, fw * count, fh);
+        if (g_font) {
+            SDL_SetTextureBlendMode(g_font, SDL_BLENDMODE_BLEND);
+            SDL_UpdateTexture(g_font, NULL, data + 12, fw * count * 4);
+            g_font_count = count;
+            SDL_Log("fonte: %d glifos", count);
+        }
+    }
+    SDL_free(data);
+}
+
+static void draw_text(SDL_Renderer *renderer, int x, int y, int scale, const char *text)
+{
+    int i;
+
+    if (!g_font)
+        return;
+    for (i = 0; text[i]; i++) {
+        int g = (unsigned char)text[i];
+        SDL_Rect src, dst;
+        if (g >= g_font_count)
+            g = '?';
+        src.x = g * 8;
+        src.y = 0;
+        src.w = 8;
+        src.h = 8;
+        dst.x = x + i * 8 * scale;
+        dst.y = y;
+        dst.w = 8 * scale;
+        dst.h = 8 * scale;
+        SDL_RenderCopy(renderer, g_font, &src, &dst);
+    }
+}
+
+static void level_caption(int idx, char *buf, size_t size)
+{
+    const char *s = g_levels[idx].short_name;
+    size_t n = 0;
+
+    for (; *s && n + 1 < size; s++)
+        buf[n++] = (*s == '_') ? ' ' : (char)toupper((unsigned char)*s);
+    buf[n] = '\0';
+}
+
 int main(int argc, char *argv[])
 {
     SDL_Window *window;
@@ -657,6 +726,7 @@ int main(int argc, char *argv[])
         player_spawn(&info);
     if (list_sprites())
         load_sprites(renderer);
+    load_font(renderer);
     if (list_music())
         play_music(0);
 
@@ -829,6 +899,13 @@ int main(int argc, char *argv[])
             SDL_RenderFillRect(renderer, &bar);
             SDL_SetRenderDrawColor(renderer, 90, 200, 120, 255);
             SDL_RenderFillRect(renderer, &fill);
+            if (g_font) {
+                char caption[64];
+                char line[96];
+                level_caption(current, caption, sizeof(caption));
+                snprintf(line, sizeof(line), "%d/%d %s", current + 1, g_level_count, caption);
+                draw_text(renderer, 12, 12, 2, line);
+            }
         }
         SDL_RenderPresent(renderer);
     }
@@ -836,6 +913,8 @@ int main(int argc, char *argv[])
     if (texture)
         SDL_DestroyTexture(texture);
     SDL_free(info.attrs);
+    if (g_font)
+        SDL_DestroyTexture(g_font);
     {
         int i;
         for (i = 0; i < g_char_count; i++)

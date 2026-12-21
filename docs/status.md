@@ -34,9 +34,10 @@ Atualizado em 2026-12.
 
 - Esqueleto do motor em `engine/` (C, SDL2 + libnx): lê os 47 níveis SNES
   exportados (`LVM2`: tiles indexados + tilemaps) do SD card, compõe a
-  imagem, desenha com câmera que segue um viking controlável (`LSP2`), com
-  física de plataforma (gravidade, pulo, colisão com chão e rampas) e as
-  músicas DOS em loop. Compila para `lost-vikings-2-nx.nro` com devkitA64.
+  imagem, desenha um viking controlável (`LSP2`) com física de plataforma
+  (gravidade, pulo, colisão com chão e rampas), escreve o nome do nível com
+  a fonte do jogo (`LFT2`) e toca as músicas DOS em loop. Compila para
+  `lost-vikings-2-nx.nro` com devkitA64.
 
 ## Pendente
 

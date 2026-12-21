@@ -112,6 +112,14 @@ O passo `sprites` também grava `build/engine_assets/sprites/<personagem>.lsp2`:
 - `'LSP2'` + `u16 largura` + `u16 altura` + `u16 nº de quadros` + `u16 reservado`;
 - quadros RGBA 32x32 em sequência (os mesmos de `snes_assets/sprites/`).
 
+## Fonte do motor (LFT2)
+
+A fonte (asset `font`, 80 glifos 8x8 2bpp) é exportada para
+`build/engine_assets/font.lft2`: `'LFT2'` + `u16 largura` + `u16 altura` +
+`u16 nº de glifos` + glifos RGBA em tira horizontal. O índice do glifo é o
+próprio código do caractere usado nos textos do jogo (a fonte não tem
+minúsculas).
+
 ## Lista de objetos do nível
 
 Cada nível tem uma lista de objetos terminada por `x = -1`: `x, y, w, h` e
