@@ -119,6 +119,19 @@ mais 3 campos `u16` ainda não mapeados. Os valores altos (ex. `0x0827`)
 sugerem índice de tile + paleta de VRAM em runtime, então isso fica para
 quando o motor tiver um modelo de VRAM.
 
+## Colisão
+
+Os bits altos do tilemap de frente são atributos de colisão
+(`attr = v >> 10`). Os valores com significado conhecido:
+
+- `0x01`: chão plano (superfície no topo do tile);
+- `0x30`..`0x35`: rampas (tabela de altura por x, derivada do jogo original);
+- `0`: vazio.
+
+Outros valores aparecem nos mapas (ex. `0x10`, `0x03`, `0x20`, `0x0C`) e
+ainda não têm semântica mapeada (água/perigo/escada?). O motor já implementa
+chão, rampas, gravidade e pulo; teto e os demais atributos ficam pendentes.
+
 ## Validação
 
 A conversão foi conferida visualmente contra 45 sheets ripadas do jogo

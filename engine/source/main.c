@@ -40,6 +40,8 @@ typedef struct {
 
 typedef struct {
     int width, height;
+    int tile_px, map_w, map_h;
+    Uint16 *attrs; /* atributo de colisão (v >> 10) por tile */
 } LevelInfo;
 
 static LevelEntry g_levels[MAX_LEVELS];
@@ -206,6 +208,12 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     SDL_free(img);
     info->width = width;
     info->height = height;
+    info->tile_px = tile_px;
+    info->map_w = map_w;
+    info->map_h = map_h;
+    info->attrs = SDL_malloc((size_t)map_w * map_h * sizeof(Uint16));
+    for (x = 0; x < map_w * map_h; x++)
+        info->attrs[x] = (Uint16)(rd16(fg + x * 2) >> 10);
     return texture;
 }
 
@@ -372,8 +380,8 @@ static char g_sprite_names[16][256];
 static int g_sprite_count;
 static SpriteStrip g_chars[16];
 static int g_char_count;
-static int g_player_x, g_player_y;
 static int g_player_char;
+static int g_moving;
 static SDL_RendererFlip g_facing = SDL_FLIP_NONE;
 
 static int list_sprites(void)
@@ -438,6 +446,170 @@ static void load_sprites(SDL_Renderer *renderer)
     }
 }
 
+/* --------------------------------------------------------------- physics */
+
+#define PLAYER_W 12
+#define PLAYER_H 20
+
+typedef struct {
+    int x, y;
+    int vy;
+    int on_ground;
+} Player;
+
+static Player g_player;
+
+/* height of the walkable surface inside a 16px tile, per x (from the reference
+ * implementation, which mirrors the original game's slope table) */
+static const Uint8 HEIGHT_EMPTY[16] =
+    {32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32};
+static const Uint8 HEIGHT_FLAT[16] =
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+static const Uint8 HEIGHT_RAMP22_DOWN_A[16] =
+    {1, 1, 2, 2, 3, 3, 4, 5, 5, 5, 6, 6, 7, 7, 8, 8};
+static const Uint8 HEIGHT_RAMP22_DOWN_B[16] =
+    {9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15, 16, 16};
+static const Uint8 HEIGHT_RAMP45_DOWN[16] =
+    {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+static const Uint8 HEIGHT_RAMP45_UP[16] =
+    {16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1};
+static const Uint8 HEIGHT_RAMP22_UP_A[16] =
+    {16, 16, 15, 15, 14, 14, 13, 13, 12, 12, 11, 11, 10, 10, 9, 9};
+static const Uint8 HEIGHT_RAMP22_UP_B[16] =
+    {8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1};
+
+static const Uint8 *heightmap_for(int attr)
+{
+    switch (attr) {
+    case 0x01: return HEIGHT_FLAT;
+    case 0x32: return HEIGHT_RAMP22_DOWN_A;
+    case 0x33: return HEIGHT_RAMP22_DOWN_B;
+    case 0x30: return HEIGHT_RAMP45_DOWN;
+    case 0x31: return HEIGHT_RAMP45_UP;
+    case 0x35: return HEIGHT_RAMP22_UP_A;
+    case 0x34: return HEIGHT_RAMP22_UP_B;
+    default:   return HEIGHT_EMPTY;
+    }
+}
+
+static int attr_at(LevelInfo *lv, int tx, int ty)
+{
+    if (!lv->attrs || tx < 0 || ty < 0 || tx >= lv->map_w || ty >= lv->map_h)
+        return 0;
+    return lv->attrs[ty * lv->map_w + tx];
+}
+
+/* highest (smallest y) walkable surface in a pixel column between y0 and y1 */
+static int highest_surface(LevelInfo *lv, int px, int y0, int y1)
+{
+    int tx, hx, ty, best = 0x7FFFFFFF;
+
+    if (lv->tile_px != 16 || y1 < y0)
+        return best;
+    tx = px >> 4;
+    hx = px & 15;
+    for (ty = y0 >> 4; ty <= (y1 >> 4); ty++) {
+        int a = attr_at(lv, tx, ty);
+        const Uint8 *hm;
+        int s;
+        if (!a)
+            continue;
+        hm = heightmap_for(a);
+        s = (ty << 4) + hm[hx];
+        if (s < best)
+            best = s;
+    }
+    return best;
+}
+
+static void player_spawn(LevelInfo *lv)
+{
+    int cx = lv->width / 2;
+    int ty, found = -1;
+
+    g_player.x = cx - PLAYER_W / 2;
+    g_player.y = lv->height / 2;
+    g_player.vy = 0;
+    g_player.on_ground = 0;
+    if (lv->tile_px != 16 || !lv->attrs)
+        return;
+    /* primeiro piso a partir do meio do mapa (para baixo); senão, para cima */
+    for (ty = lv->map_h / 2; ty < lv->map_h; ty++) {
+        int a = attr_at(lv, cx >> 4, ty);
+        if (a && heightmap_for(a) != HEIGHT_EMPTY) { found = ty; break; }
+    }
+    if (found < 0) {
+        for (ty = lv->map_h / 2 - 1; ty >= 0; ty--) {
+            int a = attr_at(lv, cx >> 4, ty);
+            if (a && heightmap_for(a) != HEIGHT_EMPTY) { found = ty; break; }
+        }
+    }
+    if (found >= 0)
+        g_player.y = (found << 4) + heightmap_for(attr_at(lv, cx >> 4, found))[cx & 15] - PLAYER_H;
+    if (g_player.y < 0)
+        g_player.y = 0;
+}
+
+static void player_update(LevelInfo *lv, int dx, int jump)
+{
+    int feet = g_player.y + PLAYER_H;
+
+    /* horizontal */
+    if (dx) {
+        int nx = g_player.x + dx;
+        int probe = dx > 0 ? nx + PLAYER_W - 1 : nx;
+        int surface = highest_surface(lv, probe, g_player.y, feet - 1);
+        if (surface >= feet) {
+            g_player.x = nx;
+        } else if (feet - surface <= 6) { /* degrau/rampa: sobe */
+            g_player.x = nx;
+            g_player.y = surface - PLAYER_H;
+        }
+    }
+
+    /* vertical */
+    g_player.vy += 1;
+    if (g_player.vy > 8)
+        g_player.vy = 8;
+    if (jump && g_player.on_ground) {
+        g_player.vy = -9;
+        g_player.on_ground = 0;
+    }
+    if (g_player.vy > 0) {
+        int ny = g_player.y + g_player.vy;
+        int bottom = ny + PLAYER_H;
+        int col;
+        int best = 0x7FFFFFFF;
+        for (col = g_player.x; col < g_player.x + PLAYER_W; col += 4) {
+            int s = highest_surface(lv, col, feet, bottom);
+            if (s < best)
+                best = s;
+        }
+        if (bottom > best) {
+            g_player.y = best - PLAYER_H;
+            g_player.vy = 0;
+            g_player.on_ground = 1;
+        } else {
+            g_player.y = ny;
+            g_player.on_ground = 0;
+        }
+    } else if (g_player.vy < 0) {
+        g_player.y += g_player.vy;
+        if (g_player.y < 0) {
+            g_player.y = 0;
+            g_player.vy = 0;
+        }
+        g_player.on_ground = 0;
+    }
+
+    if (g_player.x < 0)
+        g_player.x = 0;
+    if (g_player.x > lv->width - PLAYER_W)
+        g_player.x = lv->width - PLAYER_W;
+    if (g_player.y > lv->height) /* caiu do mapa */
+        player_spawn(lv);
+}
+
 int main(int argc, char *argv[])
 {
     SDL_Window *window;
@@ -481,10 +653,8 @@ int main(int argc, char *argv[])
         SDL_Log("assets/levels.txt nao encontrado (SD: sdmc:/switch/lost-vikings-2-nx)");
     else
         texture = load_level(renderer, current, &info);
-    if (texture) {
-        g_player_x = info.width / 2;
-        g_player_y = info.height / 2;
-    }
+    if (texture)
+        player_spawn(&info);
     if (list_sprites())
         load_sprites(renderer);
     if (list_music())
@@ -537,7 +707,7 @@ int main(int argc, char *argv[])
                     int b = event.jbutton.button;
                     if (b == 10) { /* (+) */
                         done = 1;
-                    } else if (b == 0) { /* (A) */
+                    } else if (b == 11) { /* (-) */
                         if (g_audio) {
                             g_music_paused = !g_music_paused;
                             SDL_PauseAudioDevice(g_audio, g_music_paused);
@@ -568,10 +738,11 @@ int main(int argc, char *argv[])
         if (reload) {
             if (texture)
                 SDL_DestroyTexture(texture);
+            SDL_free(info.attrs);
+            info.attrs = NULL;
             texture = load_level(renderer, current, &info);
             cam_x = cam_y = 0;
-            g_player_x = info.width / 2;
-            g_player_y = info.height / 2;
+            player_spawn(&info);
         }
         if (g_audio && !g_music_paused &&
             SDL_GetQueuedAudioSize(g_audio) <= (Uint32)g_music.rate)
@@ -604,12 +775,12 @@ int main(int argc, char *argv[])
                 g_facing = SDL_FLIP_HORIZONTAL;
             else if (pdx > 0)
                 g_facing = SDL_FLIP_NONE;
-            g_player_x += pdx;
-            g_player_y += pdy;
-            if (g_player_x < 0) g_player_x = 0;
-            if (g_player_y < 0) g_player_y = 0;
-            if (g_player_x > info.width - 32) g_player_x = info.width - 32;
-            if (g_player_y > info.height - 32) g_player_y = info.height - 32;
+            g_moving = (pdx != 0 || pdy != 0);
+            {
+                int jump = keys[SDL_SCANCODE_Z] || keys[SDL_SCANCODE_SPACE] ||
+                           (joy && SDL_JoystickGetButton(joy, 0));
+                player_update(&info, pdx, jump);
+            }
 
             view_w = SCREEN_W / zoom;
             view_h = SCREEN_H / zoom;
@@ -617,8 +788,8 @@ int main(int argc, char *argv[])
                 view_w = info.width;
             if (view_h > info.height)
                 view_h = info.height;
-            cam_x = g_player_x + 16 - view_w / 2;
-            cam_y = g_player_y + 16 - view_h / 2;
+            cam_x = g_player.x + PLAYER_W / 2 - view_w / 2;
+            cam_y = g_player.y + PLAYER_H / 2 - view_h / 2;
             if (cam_x > info.width - view_w) cam_x = info.width - view_w;
             if (cam_y > info.height - view_h) cam_y = info.height - view_h;
             if (cam_x < 0) cam_x = 0;
@@ -638,10 +809,10 @@ int main(int argc, char *argv[])
             SDL_RenderCopy(renderer, texture, &src, &dst);
             if (g_char_count > 0) {
                 SpriteStrip *s = &g_chars[g_player_char % g_char_count];
-                int frame = (SDL_GetTicks() / 120) % s->frame_count;
+                int frame = g_moving ? (SDL_GetTicks() / 100) % s->frame_count : 0;
                 SDL_Rect ssrc = {0, frame * s->frame_h, s->frame_w, s->frame_h};
-                SDL_Rect sdst = {dst.x + (g_player_x - cam_x) * zoom,
-                                 dst.y + (g_player_y - cam_y) * zoom,
+                SDL_Rect sdst = {dst.x + (g_player.x + PLAYER_W / 2 - 16 - cam_x) * zoom,
+                                 dst.y + (g_player.y + PLAYER_H - 32 - cam_y) * zoom,
                                  s->frame_w * zoom, s->frame_h * zoom};
                 SDL_RenderCopyEx(renderer, s->texture, &ssrc, &sdst, 0, NULL, g_facing);
             }
@@ -664,6 +835,7 @@ int main(int argc, char *argv[])
 
     if (texture)
         SDL_DestroyTexture(texture);
+    SDL_free(info.attrs);
     {
         int i;
         for (i = 0; i < g_char_count; i++)
