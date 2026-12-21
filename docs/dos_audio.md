@@ -104,8 +104,21 @@ Bloco: `u32 tamanho` (inclui os 6 bytes do preâmbulo) + `u16 flags` + partes:
 
 O tamanho de cada parte inclui o próprio `u32`. Todos os 10 filmes têm
 320x240, 22050 Hz, 8 bits; o número de blocos de vídeo bate com o campo
-`quadros` do `VBHD` (229 a 1205). A trilha de áudio foi extraída para WAV
-(`fmv/*.wav`, ~6:06 no total); o vídeo `VBV1` ainda não é decodificado.
+`quadros` do `VBHD` (229 a 1205).
+
+- A trilha de áudio (PCM 8-bit mono) foi extraída para WAV
+  (`fmv/*.wav`, ~6:06 no total).
+- A paleta muda por blocos: `[u8 início][u8 nº de cores][RGB...]`, acumulada
+  ao longo do filme.
+- O vídeo também é decodificado (algoritmo do `vb.c` do FFmpeg): a imagem é
+  feita de blocos 4x4 e, a cada 4 blocos, um byte de tipos traz 2 bits por
+  bloco (do mais significativo): 0 = copiar do quadro anterior,
+  1 = bloco cru ou compensação de movimento, 2 = preencher, 3 = padrão
+  (64 padrões). O vetor de movimento global (bit 0) desloca a origem da
+  cópia.
+- Validação: os 5084 quadros dos 10 filmes decodificam com o payload
+  consumido exatamente; as folhas de contato (6 quadros por filme) ficam em
+  `fmv/*_sheet.png`.
 
 ## `SFADEMO/TRAILER.SFA` - filme Interplay MVE
 

@@ -10,6 +10,13 @@ roms/
 __pycache__/
 *.pyc
 
+# motor
+engine/build/
+engine/*.nro
+engine/*.elf
+engine/*.nacp
+engine/*.map
+
 # Sistema
 Thumbs.db
 desktop.ini

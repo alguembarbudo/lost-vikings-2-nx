@@ -15,6 +15,9 @@ tools/
   lv2_assets.py     acesso à ROM SNES: TOC, nomes, descompressão RLE/LZ
   snes_convert.py   extrator/conversor SNES (níveis, gráficos, sprites, textos)
   dos_audio.py      validação/extração da mídia DOS (música, voz, SFX, FMV, MVE)
+engine/
+  Makefile          build com devkitA64/libnx
+  source/main.c     esqueleto SDL2 + libnx
 docs/
   snes_formats.md   formatos da versão SNES
   dos_audio.md      formatos de áudio/vídeo da versão DOS
@@ -49,6 +52,23 @@ o script procura em `~/Downloads/LV2iso`.
   convertidos da ROM SNES (+ folhas de contato para inspeção visual).
 - `build/dos_audio/` - trilhas de música em WAV, falas, efeitos nomeados por
   banco, áudio dos FMVs, `index.json` e `report.md`.
+
+## Motor
+
+`engine/` é o esqueleto do port em C, usando **SDL2 + libnx**: abre uma janela
+1280x720, anima uma cena simples, toca um tom no áudio e sai com (+).
+
+Para compilar é preciso o devkitPro com devkitA64, libnx e SDL2. No Windows:
+
+```powershell
+$env:DEVKITPRO = "C:/devkitPro"
+$env:DEVKITA64 = "C:/devkitPro/devkitA64"
+$env:PATH = "C:\devkitPro\devkitA64\bin;C:\devkitPro\tools\bin;C:\devkitPro\portlibs\switch\bin;C:\devkitPro\msys2\usr\bin;" + $env:PATH
+cd engine
+make
+```
+
+O resultado é `engine/lost-vikings-2-nx.nro`, um homebrew para o Switch.
 
 ## Aviso legal
 

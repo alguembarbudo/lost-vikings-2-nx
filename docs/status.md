@@ -24,22 +24,27 @@ Atualizado em 2026-12.
   - 15 trilhas `.SON` (SIFF) regravadas em WAV; 14/15 idênticas aos WAV originais;
   - 725 falas WAV (PCM 8-bit mono 22050);
   - 35 bancos `.SLV` → 1852 amostras nomeadas em WAV;
-  - 10 FMVs `.VB` analisados e trilha de áudio extraída;
+  - 10 FMVs `.VB` analisados, trilha de áudio extraída e vídeo VBV1
+    decodificado (5084 quadros, stream consumido exatamente);
   - `TRAILER.SFA` (MVE): chunks/opcodes mapeados;
   - `DATA.DAT` inspecionado;
   - inventário de níveis `DOS/` e `WIN95/`.
+
+### Motor (Switch)
+
+- Esqueleto do motor em `engine/` (C, SDL2 + libnx): janela 1280x720,
+  animação, áudio e saída pelo botão (+). Compila para
+  `lost-vikings-2-nx.nro` com devkitA64.
 
 ## Pendente
 
 ### Motor (Switch)
 
-- Criar o esqueleto SDL2 + libnx (vídeo, entrada, áudio, filesystem).
 - Carregar níveis/tiles/paletas a partir do formato próprio do port.
 - Reproduzir música/SFX/voz (WAV/ADPCM).
 
 ### Vídeo
 
-- Decodificar o vídeo `VBV1` dos FMVs DOS.
 - Decodificar o vídeo MVE (`TRAILER.SFA`) se o demo for aproveitado.
 
 ### Mídia
