@@ -85,6 +85,16 @@ make
 
 O resultado é `engine/lost-vikings-2-nx.nro`, um homebrew para o Switch.
 
+Para copiar o NRO + assets para o SD do Eden (e poder abrir pelo menu em
+`sdmc:/switch/lost-vikings-2-nx/lost-vikings-2-nx.nro`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/deploy_eden.ps1
+```
+
+O script mantém o SD sincronizado com o último build (use `-SkipMedia` para
+não recopiar músicas e SFX).
+
 ## Aviso legal
 
 Este projeto não distribui ROM, CD, executáveis nem assets do jogo. Para usar
