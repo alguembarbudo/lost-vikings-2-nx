@@ -134,6 +134,10 @@ tamanhos de 8x8 a 256x128 (alguns são regiões/portas, outros sprites).
 Mapeamento parcial (cruzando o 3º campo, `f6`, com os gráficos que cada nível
 pré-carrega e com as posições nas telas de menu):
 
+- `f5` = índice na tabela de textos do jogo (478 entradas) para os objetos
+  conversáveis; os 565 InfoBox (`f6 = 36`) têm todos caixa de texto válida e
+  1639 objetos não-spawn resolvem para um texto. Exceção: nos spawns
+  (`f6` = 2087/2093/2095) `f5` é o slot do viking (0..2);
 - `2087`/`2093`/`2095` = os três pontos de spawn dos vikings (aparecem em
   22-27 níveis, normalmente em `y` negativo);
 - `2091` = Scorch e `2153` = Fang (100% dos níveis com esses objetos
