@@ -1,0 +1,16 @@
+# saídas geradas a partir dos arquivos do usuário (nunca commitar)
+build/
+extract_out/
+snes_assets/
+audio_out/
+roms/
+*.smc
+
+# Python
+__pycache__/
+*.pyc
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store

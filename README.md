@@ -1,0 +1,64 @@
+# The Lost Vikings 2 - port para Nintendo Switch
+
+Ferramentas e documentação do port de **The Lost Vikings 2** (Interplay / Beam
+Software) para o **Nintendo Switch**, com motor próprio em **SDL2 + libnx**.
+
+A versão **SNES** é a fonte visual e a base do jogo; a versão **DOS** complementa
+a mídia (música, voz, efeitos sonoros e FMVs). Este repositório guarda o
+pipeline de extração/validação e a documentação dos formatos - **nenhum asset
+do jogo é commitado**.
+
+## Estrutura
+
+```
+tools/
+  lv2_assets.py     acesso à ROM SNES: TOC, nomes, descompressão RLE/LZ
+  snes_convert.py   extrator/conversor SNES (níveis, gráficos, sprites, textos)
+  dos_audio.py      validação/extração da mídia DOS (música, voz, SFX, FMV, MVE)
+docs/
+  snes_formats.md   formatos da versão SNES
+  dos_audio.md      formatos de áudio/vídeo da versão DOS
+  status.md         o que já está feito e o que falta
+```
+
+## Requisitos
+
+- Python 3.10+ (testado com 3.13).
+- `snes_convert.py` usa **Pillow** para gerar as prévias PNG.
+- `dos_audio.py` usa só a biblioteca padrão.
+
+## Uso
+
+```powershell
+# SNES: extrai e converte tudo a partir da ROM (saída em build/snes_assets)
+python tools/snes_convert.py --rom "Lost Vikings II, The (U) [!].smc"
+
+# ou só alguns passos
+python tools/snes_convert.py --rom "Lost Vikings II, The (U) [!].smc" --steps levels gfx
+
+# DOS: valida e extrai a mídia (saída em build/dos_audio)
+python tools/dos_audio.py --dos "C:\jogos\LV2iso"
+```
+
+O diretório da instalação DOS também pode vir da variável `LV2_DOS`; sem `--dos`
+o script procura em `~/Downloads/LV2iso`.
+
+## Saídas
+
+- `build/snes_assets/` - níveis, gráficos, sprites, paletas e textos
+  convertidos da ROM SNES (+ folhas de contato para inspeção visual).
+- `build/dos_audio/` - trilhas de música em WAV, falas, efeitos nomeados por
+  banco, áudio dos FMVs, `index.json` e `report.md`.
+
+## Aviso legal
+
+Este projeto não distribui ROM, CD, executáveis nem assets do jogo. Para usar
+as ferramentas é preciso ter a ROM SNES e/ou a instalação DOS originais. Os
+arquivos gerados são para uso pessoal em hardware próprio.
+
+## Atribuição
+
+Parte da tabela de nomes dos assets e a lógica de leitura da ROM foram
+derivadas do projeto [AmiVikings2](https://github.com/Last-Minute-Creations/AmiVikings2)
+(MPL-2.0). O arquivo `tools/lv2_assets.py` é distribuído sob a MPL-2.0 por isso;
+os demais arquivos seguem o que o autor do port definir.

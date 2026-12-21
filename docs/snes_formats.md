@@ -1,0 +1,96 @@
+# Formatos SNES - The Lost Vikings 2
+
+Documentação do que `tools/lv2_assets.py` e `tools/snes_convert.py` leem na ROM
+SNES (USA).
+
+## ROM
+
+- `Lost Vikings II, The (U) [!].smc`, 1 MiB, LoROM.
+- MD5 esperado: `6808b453828d6a6f228e3225055df4c4` (`ROM_MD5` em `lv2_assets.py`).
+
+## PAK de assets
+
+Os assets ficam num "PAK": uma tabela de offsets de 32 bits no endereço LoROM
+`0x8B8000` (offset `0x58000` na ROM).
+
+- O primeiro u32 é `AssetCount * 4`.
+- Cada offset é relativo à base do PAK; para ler da ROM usa-se o mapeamento
+  LoROM: `((addr >> 16) & 0x7F) << 15 | (addr & 0x7FFF)`.
+- São **341 assets**; o último tem 38 bytes.
+- Os nomes vêm de `ASSET_NAMES` (341 entradas, 307 com nome; as demais são
+  `unk`). A tabela foi adaptada do `rom_metadata.cpp` do AmiVikings2
+  (MPL-2.0).
+
+## Compressão
+
+`decompress()` implementa o esquema RLE/LZ do jogo:
+
+- Os 2 primeiros bytes (u16 LE) são o tamanho descomprimido.
+- Em seguida vem uma sequência de grupos de 8 comandos, controlados por um
+  byte de máscara (bit 0 = primeiro comando).
+- Comando `1`: copia 1 byte literal e o grava no buffer circular de 4096 B.
+- Comando `0`: lê 2 bytes: posição de 12 bits no buffer circular + nibble de
+  tamanho; copia `nibble + 3` bytes a partir dessa posição (LZ77 com janela de
+  4 KiB).
+
+Dos 341 assets, 304 estão comprimidos.
+
+## Paletas
+
+São 63 assets de paleta. Cada paleta de 256 cores é montada a partir de
+fragmentos:
+
+- `palette_level_*`: 128 cores a partir do índice 0;
+- `dunno_*`: 16 cores;
+- slots 176/224/240: Erik/Baelog/Olaf;
+- `palette_sprite_*`: 16 cores;
+- `palette_hud`: no índice 0.
+
+Prévia: `snes_to_rgb` converte 5 bits por canal para 8 bits com
+`v * 255 // 31`. Para comparar exatamente com as sheets do jogo use
+`v >> 3`.
+
+## Níveis
+
+47 definições (fases, salas de menu e cenas). Cada fase tem `defs` + `tiles`:
+
+- tilemap de 16 bits por minitile: `attr = v >> 10`, `paleta = attr & 7`,
+  flip horizontal = bit 4, flip vertical = bit 5;
+- no tilemap 4bpp o atributo é ignorado (`v & 0x3FF` é o tile);
+- as telas de menu (245/246) usam 8bpp e também ignoram o atributo.
+
+## Gráficos e sprites
+
+- 131 assets de gráfico (objetos, inimigos, NPCs, menus, animações) + folhas de
+  contato.
+- Frames dos personagens: erik 92, baelog 87, olaf 90, fang 82, scorch 74,
+  special 28.
+- As sheets de referência usam magenta `(255,0,255)` como transparente nas
+  sheets de personagem e `(14,8,17)` como fundo nas de nível.
+
+## Textos
+
+478 entradas decodificadas da tabela de texto do jogo (475 não vazias); a
+tabela termina em `0xEEEA`.
+
+## Saída de `snes_convert.py`
+
+```
+build/snes_assets/
+  decompressed/  341 .bin após RLE/LZ
+  palettes/      63 paletas (.pal/.json/.png)
+  sprites/       frames por personagem
+  levels/        47 níveis (tilemap, tiles, paleta, prévia)
+  gfx/           131 assets + folhas de contato
+  text/          478 entradas de texto
+```
+
+Passos: `levels`, `gfx`, `sprites`, `text` (extração/descompressão/paletas
+acontecem sempre antes).
+
+## Validação
+
+A conversão foi conferida visualmente contra 45 sheets ripadas do jogo
+(níveis, objetos, inimigos, NPCs, animações, HUD). As paletas de NPC foram
+corrigidas por comparação com as sheets; as paletas de alguns objetos (água das
+fases w1/w4/w5 e "burning rope") ainda são provisórias - ver `status.md`.

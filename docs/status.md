@@ -1,0 +1,55 @@
+# Status do port
+
+Atualizado em 2026-12.
+
+## Feito
+
+### SNES (fonte visual principal)
+
+- Extrator autocontido a partir da ROM: `tools/lv2_assets.py`
+  (TOC PAK, 341 assets, nomes, descompressão RLE/LZ).
+- Conversor `tools/snes_convert.py`:
+  - 341 assets descomprimidos (304 comprimidos);
+  - 63 paletas;
+  - 47 níveis (tilemap/tiles/paleta/prévia), incluindo menus 8bpp;
+  - 131 assets de gráfico + folhas de contato;
+  - 453 frames de personagem (erik, baelog, olaf, fang, scorch, special);
+  - 478 entradas de texto.
+- Validação visual contra 45 sheets ripadas do jogo; paletas de NPCs
+  corrigidas.
+
+### DOS (complemento de mídia)
+
+- `tools/dos_audio.py` valida e extrai:
+  - 15 trilhas `.SON` (SIFF) regravadas em WAV; 14/15 idênticas aos WAV originais;
+  - 725 falas WAV (PCM 8-bit mono 22050);
+  - 35 bancos `.SLV` → 1852 amostras nomeadas em WAV;
+  - 10 FMVs `.VB` analisados e trilha de áudio extraída;
+  - `TRAILER.SFA` (MVE): chunks/opcodes mapeados;
+  - `DATA.DAT` inspecionado;
+  - inventário de níveis `DOS/` e `WIN95/`.
+
+## Pendente
+
+### Motor (Switch)
+
+- Criar o esqueleto SDL2 + libnx (vídeo, entrada, áudio, filesystem).
+- Carregar níveis/tiles/paletas a partir do formato próprio do port.
+- Reproduzir música/SFX/voz (WAV/ADPCM).
+
+### Vídeo
+
+- Decodificar o vídeo `VBV1` dos FMVs DOS.
+- Decodificar o vídeo MVE (`TRAILER.SFA`) se o demo for aproveitado.
+
+### Mídia
+
+- Comprimir áudio para ADPCM/opus própria do port (não há encoder externo
+  disponível no ambiente; hoje tudo fica em WAV PCM).
+- Decodificar o áudio comprimido do MVE (tabela de deltas documentada).
+
+### Conteúdo
+
+- Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
+- Revisar as paletas provisórias de água (w1/w4/w5) e "burning rope".
+- Usar o texto SNES para localização (pt-BR).
