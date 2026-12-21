@@ -764,6 +764,33 @@ static void player_update(LevelInfo *lv, int dx, int jump)
 
 /* ------------------------------------------------------------------- font */
 
+/* índice do glifo -> caractere (codificação de texto do jogo, derivada do
+ * AmiVikings2, MPL-2.0) */
+static const char GLYPH_TO_CHAR[] = {
+    '\x00', '\x01', '\x02', '\x03', '\x04', '\x05', '\x06', '\x07',
+    '\x08', '\x09', '\x0A', '\x0B', '\x0C', ' ', ' ', ' ',
+    ' ', '!', '"', '\x0D', '\x0E', '\x0F', '\x10', '\'',
+    '(', ')', '\x11', '+', ',', '-', '.', '/',
+    '0', '1', '2', '3', '4', '5', '6', '7',
+    '8', '9', ':', ';', '\x12', '\x13', '\x14', '?',
+    '\x15', 'A', 'B', 'C', 'D', 'E', 'F', 'G',
+    'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O',
+    'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W',
+    'X', 'Y', 'Z', '\x16', '\x17', '\x18', '\x19', '\x1A'
+};
+
+static Uint8 g_char_to_glyph[128];
+
+static void build_char_map(void)
+{
+    int i;
+
+    for (i = 0; i < 128; i++)
+        g_char_to_glyph[i] = 47; /* '?' */
+    for (i = 0; i < (int)sizeof(GLYPH_TO_CHAR); i++)
+        g_char_to_glyph[(unsigned char)GLYPH_TO_CHAR[i]] = (Uint8)i;
+}
+
 static SDL_Texture *g_font;
 static int g_font_count;
 
@@ -805,10 +832,14 @@ static void draw_text(SDL_Renderer *renderer, int x, int y, int scale, const cha
     if (!g_font)
         return;
     for (i = 0; text[i]; i++) {
-        int g = (unsigned char)text[i];
+        int c = (unsigned char)text[i];
+        int g;
         SDL_Rect src, dst;
+        if (c >= 'a' && c <= 'z')
+            c -= 32;
+        g = (c < 128) ? g_char_to_glyph[c] : 47;
         if (g >= g_font_count)
-            g = '?';
+            g = 47;
         src.x = g * 8;
         src.y = 0;
         src.w = 8;
@@ -829,6 +860,41 @@ static void level_caption(int idx, char *buf, size_t size)
     for (; *s && n + 1 < size; s++)
         buf[n++] = (*s == '_') ? ' ' : (char)toupper((unsigned char)*s);
     buf[n] = '\0';
+}
+
+/* ------------------------------------------------------------ title screen */
+
+#define STATE_TITLE 0
+#define STATE_GAME  1
+
+static int g_state = STATE_TITLE;
+static SDL_Texture *g_title_texture;
+static LevelInfo g_title_info;
+
+static void draw_text_centered(SDL_Renderer *renderer, int y, int scale, const char *text)
+{
+    int w = (int)strlen(text) * 8 * scale;
+
+    draw_text(renderer, (SCREEN_W - w) / 2, y, scale, text);
+}
+
+static void draw_title(SDL_Renderer *renderer)
+{
+    SDL_Rect dst;
+
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    if (g_title_texture) {
+        int scale = 2;
+        dst.w = g_title_info.width * scale;
+        dst.h = g_title_info.height * scale;
+        dst.x = (SCREEN_W - dst.w) / 2;
+        dst.y = 90;
+        SDL_RenderCopy(renderer, g_title_texture, NULL, &dst);
+    }
+    draw_text_centered(renderer, 24, 4, "THE LOST VIKINGS 2");
+    if ((SDL_GetTicks() / 500) & 1)
+        draw_text_centered(renderer, SCREEN_H - 72, 2, "PRESS START");
 }
 
 int main(int argc, char *argv[])
@@ -869,11 +935,19 @@ int main(int argc, char *argv[])
     joy = SDL_JoystickOpen(0);
     if (!joy)
         SDL_Log("SDL_JoystickOpen: %s", SDL_GetError());
+    build_char_map();
 
     if (!read_manifest())
         SDL_Log("assets/levels.txt nao encontrado (SD: sdmc:/switch/lost-vikings-2-nx)");
-    else
-        texture = load_level(renderer, current, &info);
+    else {
+        int i;
+        for (i = 0; i < g_level_count; i++) {
+            if (strcmp(g_levels[i].short_name, "menu") == 0) {
+                g_title_texture = load_level(renderer, i, &g_title_info);
+                break;
+            }
+        }
+    }
     if (texture)
         player_spawn(&info);
     if (list_sprites())
@@ -897,6 +971,16 @@ int main(int argc, char *argv[])
                 done = 1;
                 break;
             case SDL_KEYDOWN:
+                if (g_state == STATE_TITLE) {
+                    int sym = event.key.keysym.sym;
+                    if (sym == SDLK_RETURN || sym == SDLK_SPACE || sym == SDLK_a) {
+                        g_state = STATE_GAME;
+                        reload = 1;
+                    } else if (sym == SDLK_ESCAPE) {
+                        done = 1;
+                    }
+                    break;
+                }
                 switch (event.key.keysym.sym) {
                 case SDLK_q: case SDLK_PAGEUP:
                     if (current > 0) { current--; reload = 1; }
@@ -936,6 +1020,13 @@ int main(int argc, char *argv[])
             case SDL_JOYBUTTONDOWN:
                 if (event.jbutton.which == 0) {
                     int b = event.jbutton.button;
+                    if (g_state == STATE_TITLE) {
+                        if (b == 0 || b == 10) {
+                            g_state = STATE_GAME;
+                            reload = 1;
+                        }
+                        break;
+                    }
                     if (b == 10) { /* (+) */
                         done = 1;
                     } else if (b == 11) { /* (-) */
@@ -978,7 +1069,9 @@ int main(int argc, char *argv[])
             player_spawn(&info);
         }
 
-        if (texture && info.width > 0 && info.height > 0) {
+        if (g_state == STATE_TITLE) {
+            draw_title(renderer);
+        } else if (texture && info.width > 0 && info.height > 0) {
             const Uint8 *keys = SDL_GetKeyboardState(NULL);
             int ax = joy ? SDL_JoystickGetAxis(joy, 0) : 0;
             int ay = joy ? SDL_JoystickGetAxis(joy, 1) : 0;
@@ -1052,7 +1145,7 @@ int main(int argc, char *argv[])
             SDL_RenderClear(renderer);
             SDL_RenderFillRect(renderer, &full);
         }
-        if (g_level_count > 0) {
+        if (g_state == STATE_GAME && g_level_count > 0) {
             SDL_Rect bar = {0, SCREEN_H - 6, SCREEN_W, 6};
             SDL_Rect fill = {0, SCREEN_H - 6, SCREEN_W * (current + 1) / g_level_count, 6};
             SDL_SetRenderDrawColor(renderer, 50, 50, 50, 255);
@@ -1077,6 +1170,8 @@ int main(int argc, char *argv[])
     SDL_free(info.attrs);
     if (g_font)
         SDL_DestroyTexture(g_font);
+    if (g_title_texture)
+        SDL_DestroyTexture(g_title_texture);
     {
         int i;
         for (i = 0; i < g_char_count; i++)

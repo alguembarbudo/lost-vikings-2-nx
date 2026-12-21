@@ -55,11 +55,13 @@ o script procura em `~/Downloads/LV2iso`.
 
 ## Motor
 
-`engine/` é o esqueleto do port em C, usando **SDL2 + libnx**: carrega os
-níveis SNES exportados (`LVM2`: tiles + tilemaps de frente/fundo) do SD card,
-compõe a imagem, desenha um viking controlável (`LSP2`) com física de
-plataforma, escreve o nome do nível com a fonte do jogo (`LFT2`) e toca em
-loop as músicas DOS (`assets/music/*.wav`).
+`engine/` é o esqueleto do port em C, usando **SDL2 + libnx**: abre numa
+**tela inicial** (arte dos cinco personagens do nível de menu, título e
+"PRESS START"), e ao entrar no jogo carrega os níveis SNES exportados
+(`LVM2`: tiles + tilemaps de frente/fundo) do SD card, compõe a imagem,
+desenha um viking controlável (`LSP2`) com física de plataforma, escreve o
+nome do nível com a fonte do jogo (`LFT2`) e toca em loop as músicas DOS
+(`assets/music/*.wav`).
 
 Controles: **setas/analógico/D-pad** movem o viking, **A** (ou Z/Espaço)
 pula, **B** (ou X) toca o próximo SFX, **C** ou **Y** troca de personagem,

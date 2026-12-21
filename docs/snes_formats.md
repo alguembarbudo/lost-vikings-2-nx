@@ -117,8 +117,8 @@ O passo `sprites` também grava `build/engine_assets/sprites/<personagem>.lsp2`:
 A fonte (asset `font`, 80 glifos 8x8 2bpp) é exportada para
 `build/engine_assets/font.lft2`: `'LFT2'` + `u16 largura` + `u16 altura` +
 `u16 nº de glifos` + glifos RGBA em tira horizontal. O índice do glifo é o
-próprio código do caractere usado nos textos do jogo (a fonte não tem
-minúsculas).
+código usado nos textos do jogo (codificação própria, sem minúsculas); a
+tabela glifo→caractere vem do AmiVikings2 (MPL-2.0) e está embutida no motor.
 
 ## Lista de objetos do nível
 
