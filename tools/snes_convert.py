@@ -642,7 +642,7 @@ def render_lvm2(data):
 
 
 def write_engine_level(engine_dir, di, short, tiles, bpp, tile_px, tilemap, map_w, map_h,
-                       bgmap, bg_w, bg_h, pal, preview):
+                       bgmap, bg_w, bg_h, pal, preview, objects):
     """Grava o nível no formato LVM2 do motor e valida contra a prévia.
 
     Layout (little-endian):
@@ -652,6 +652,8 @@ def write_engine_level(engine_dir, di, short, tiles, bpp, tile_px, tilemap, map_
         tilemap fg (map_w*map_h*2)
         tilemap bg (bg_w*bg_h*2, se bg_w)
         tiles (tile_count*tile_px*tile_px)
+        u16 nº de objetos + por objeto: i16 x, i16 y, u16 w, u16 h,
+                                       u16 f5, u16 f6, u16 f7
     """
     colors = list(pal[:256]) + [(0, 0, 0)] * max(0, 256 - len(pal))
     ncolors = len(colors)
@@ -667,6 +669,9 @@ def write_engine_level(engine_dir, di, short, tiles, bpp, tile_px, tilemap, map_
         blob += bgmap[:bg_w * bg_h * 2]
     for t in tiles:
         blob += t
+    blob += struct.pack("<H", len(objects))
+    for o in objects:
+        blob += struct.pack("<hhHHHHH", o[0], o[1], o[2], o[3], o[4], o[5], o[6])
     path = os.path.join(engine_dir, "levels", "%03d_%s.lvm2" % (di, short))
     with open(path, "wb") as f:
         f.write(blob)
@@ -844,7 +849,7 @@ def step_levels(dec_by_idx, names):
             engine_dir, di, short, tiles_idx, bpp, tile_px,
             tm, mw, mh, bgm if has_bg else None,
             r["bg_width"] if has_bg else 0, r["bg_height"] if has_bg else 0,
-            pal, preview))
+            pal, preview, r["objects"]))
         engine_index[-1]["next"] = r["next_level"]
         fg.save(os.path.join(ldir, "fg.png"))
         if has_bg:

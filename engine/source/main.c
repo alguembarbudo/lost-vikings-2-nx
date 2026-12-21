@@ -45,9 +45,16 @@ typedef struct {
 } LevelEntry;
 
 typedef struct {
+    int x, y, w, h;
+    int f5, f6, f7;
+} LevelObject;
+
+typedef struct {
     int width, height;
     int tile_px, map_w, map_h;
     Uint16 *attrs; /* atributo de colisão (v >> 10) por tile */
+    LevelObject *objects;
+    int object_count;
 } LevelInfo;
 
 static LevelEntry g_levels[MAX_LEVELS];
@@ -244,6 +251,28 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     info->attrs = SDL_malloc((size_t)map_w * map_h * sizeof(Uint16));
     for (x = 0; x < map_w * map_h; x++)
         info->attrs[x] = (Uint16)(rd16(fg + x * 2) >> 10);
+    /* objetos do nível (seção opcional no fim do arquivo) */
+    info->objects = NULL;
+    info->object_count = 0;
+    if (size >= need + 2) {
+        int count = rd16(data + need);
+        if (count > 0 && count <= 512 && size >= need + 2 + (size_t)count * 14) {
+            int i;
+            info->objects = SDL_malloc(count * sizeof(LevelObject));
+            for (i = 0; i < count; i++) {
+                const Uint8 *o = data + need + 2 + i * 14;
+                LevelObject *obj = &info->objects[i];
+                obj->x = (Sint16)rd16(o);
+                obj->y = (Sint16)rd16(o + 2);
+                obj->w = rd16(o + 4);
+                obj->h = rd16(o + 6);
+                obj->f5 = rd16(o + 8);
+                obj->f6 = rd16(o + 10);
+                obj->f7 = rd16(o + 12);
+            }
+            info->object_count = count;
+        }
+    }
     return texture;
 }
 
@@ -725,6 +754,27 @@ static int highest_surface(LevelInfo *lv, int px, int y0, int y1)
     return best;
 }
 
+static int spawn_from_objects(LevelInfo *lv)
+{
+    int pass, i;
+
+    for (pass = 0; pass < 2; pass++) {
+        for (i = 0; i < lv->object_count; i++) {
+            LevelObject *o = &lv->objects[i];
+            if (o->y < 0)
+                continue;
+            if (o->f6 != 2087 && o->f6 != 2093 && o->f6 != 2095)
+                continue;
+            if (pass == 0 && o->f6 != 2087) /* prefere o Erik */
+                continue;
+            g_player.x = o->x + o->w / 2 - PLAYER_W / 2;
+            g_player.y = o->y + o->h - PLAYER_H;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static void player_spawn(LevelInfo *lv)
 {
     int cx = lv->width / 2;
@@ -734,6 +784,15 @@ static void player_spawn(LevelInfo *lv)
     g_player.y = lv->height / 2;
     g_player.vy = 0;
     g_player.on_ground = 0;
+    if (spawn_from_objects(lv)) { /* ponto de spawn do jogo */
+        if (g_player.x < 0)
+            g_player.x = 0;
+        if (g_player.x > lv->width - PLAYER_W)
+            g_player.x = lv->width - PLAYER_W;
+        if (g_player.y < 0)
+            g_player.y = 0;
+        return;
+    }
     if (lv->tile_px != 16 || !lv->attrs)
         return;
     /* primeiro piso a partir do meio do mapa (para baixo); senão, para cima */
@@ -1247,6 +1306,8 @@ int main(int argc, char *argv[])
                 SDL_DestroyTexture(texture);
             SDL_free(info.attrs);
             info.attrs = NULL;
+            SDL_free(info.objects);
+            info.objects = NULL;
             texture = load_level(renderer, current, &info);
             cam_x = cam_y = 0;
             player_spawn(&info);
@@ -1351,6 +1412,7 @@ int main(int argc, char *argv[])
     if (texture)
         SDL_DestroyTexture(texture);
     SDL_free(info.attrs);
+    SDL_free(info.objects);
     if (g_font)
         SDL_DestroyTexture(g_font);
     if (g_title_texture)
