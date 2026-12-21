@@ -701,12 +701,13 @@ def step_engine_font(dec_by_idx):
             for x in range(8):
                 bit = 7 - x
                 v = ((p0 >> bit) & 1) | (((p1 >> bit) & 1) << 1)
-                if v:
+                if v in (1, 2):  # 1/2 = tinta (sombra/preenchimento), 3 = fundo, 0 = vazio
                     o = (y * width + t * 8 + x) * 4
-                    pixels[o:o + 4] = bytes((255, 255, 255, 255))
+                    shade = 255 if v == 2 else 170
+                    pixels[o:o + 4] = bytes((shade, shade, shade, 255))
     path = os.path.join(engine_dir, "font.lft2")
     with open(path, "wb") as f:
-        f.write(b"LFT2" + struct.pack("<HHH", 8, 8, count) + bytes(pixels))
+        f.write(b"LFT2" + struct.pack("<HHHH", 8, 8, count, 0) + bytes(pixels))
     print("engine: fonte %d glifos -> %s" % (count, path))
 
 
