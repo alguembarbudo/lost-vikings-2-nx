@@ -88,6 +88,20 @@ build/snes_assets/
 Passos: `levels`, `gfx`, `sprites`, `text` (extração/descompressão/paletas
 acontecem sempre antes).
 
+## Exportação para o motor (LVL2)
+
+O passo `levels` também grava `build/engine_assets/`, consumido por
+`engine/`:
+
+- `levels.txt`: manifesto TSV (`id`, `short`, `name`, `arquivo`, largura,
+  altura);
+- `levels/<id>_<short>.lvl2`: `'LVL2'` + `u16 largura` + `u16 altura` +
+  `u16 nº de cores` + cores RGB + `largura*altura` bytes de índices de
+  paleta (imagem composta do nível, fundo + frente).
+
+A decodificação dos índices é validada contra o `preview.png`: os 47 níveis
+saem idênticos pixel a pixel.
+
 ## Validação
 
 A conversão foi conferida visualmente contra 45 sheets ripadas do jogo

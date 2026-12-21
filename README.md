@@ -55,8 +55,13 @@ o script procura em `~/Downloads/LV2iso`.
 
 ## Motor
 
-`engine/` é o esqueleto do port em C, usando **SDL2 + libnx**: abre uma janela
-1280x720, anima uma cena simples, toca um tom no áudio e sai com (+).
+`engine/` é o esqueleto do port em C, usando **SDL2 + libnx**: carrega os
+níveis SNES exportados (`LVL2`) do SD card, mostra na tela e alterna com
+D-pad/setas; (+) sai.
+
+Os assets ficam no SD em `sdmc:/switch/lost-vikings-2-nx/assets/` e são
+gerados por `python tools/snes_convert.py levels` (saída em
+`build/engine_assets/`).
 
 Para compilar é preciso o devkitPro com devkitA64, libnx e SDL2. No Windows:
 

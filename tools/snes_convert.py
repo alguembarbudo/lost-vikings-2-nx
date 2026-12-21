@@ -557,9 +557,35 @@ def tilesheet_png(tiles, path, cols=16, bg=(30, 30, 45, 255)):
     sheet.save(path)
 
 
+def write_engine_level(engine_dir, di, short, preview, pal):
+    """Grava o nível composto no formato LVL2 do motor: paleta RGB + pixels indexados.
+
+    Layout: 'LVL2' + u16 largura + u16 altura + u16 nº de cores +
+            cores*3 bytes RGB + largura*altura bytes (índice de paleta).
+    """
+    rgb = preview.convert("RGB")
+    width, height = rgb.size
+    raw = rgb.tobytes()
+    colors = list(pal[:256]) + [(0, 0, 0)] * max(0, 256 - len(pal))
+    pal_img = Image.new("P", (1, 1))
+    pal_img.putpalette([v for c in colors for v in c])
+    indexed = rgb.quantize(palette=pal_img, dither=Image.Dither.NONE)
+    exact = indexed.convert("RGB").tobytes() == raw
+    path = os.path.join(engine_dir, "levels", "%03d_%s.lvl2" % (di, short))
+    with open(path, "wb") as f:
+        f.write(b"LVL2" + struct.pack("<HHH", width, height, 256))
+        f.write(bytes(v for c in colors for v in c))
+        f.write(indexed.tobytes())
+    return {"index": di, "short": short, "file": os.path.basename(path),
+            "width": width, "height": height, "exact_colors": exact}
+
+
 def step_levels(dec_by_idx, names):
     outroot = os.path.join(OUT, "levels")
     os.makedirs(outroot, exist_ok=True)
+    engine_dir = os.path.join(os.path.dirname(os.path.abspath(OUT)), "engine_assets")
+    os.makedirs(os.path.join(engine_dir, "levels"), exist_ok=True)
+    engine_index = []
     defs = collect_level_defs(dec_by_idx, names)
     palettes_out = {}
     index = []
@@ -679,6 +705,7 @@ def step_levels(dec_by_idx, names):
         preview.alpha_composite(bg)
         preview.alpha_composite(fg)
         preview.convert("RGB").save(os.path.join(ldir, "preview.png"))
+        engine_index.append(write_engine_level(engine_dir, di, short, preview, pal))
         fg.save(os.path.join(ldir, "fg.png"))
         if has_bg:
             bg.save(os.path.join(ldir, "bg.png"))
@@ -729,7 +756,13 @@ def step_levels(dec_by_idx, names):
             ("-" if used_tiles is None else used_tiles), oob, high_attr, has_bg, len(r["objects"])))
     json.dump({"count": len(index), "levels": index},
               open(os.path.join(outroot, "index.json"), "w"), indent=1)
+    with open(os.path.join(engine_dir, "levels.txt"), "w", encoding="ascii") as f:
+        f.write("# id\tshort\tname\tfile\twidth\theight\n")
+        for e in engine_index:
+            f.write("%d\t%s\t%s\tlevels/%s\t%d\t%d\n" % (
+                e["index"], e["short"], e["short"], e["file"], e["width"], e["height"]))
     print("levels: %d -> %s" % (len(index), outroot))
+    print("engine: %d níveis -> %s" % (len(engine_index), engine_dir))
     return defs, palettes_out
 
 
