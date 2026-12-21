@@ -295,6 +295,13 @@ def step_character_frames(assets, palettes, by_index):
                    "frame_size": [32, 32], "frame_count": len(frames),
                    "source_assets": chunks},
                   open(os.path.join(cdir, "meta.json"), "w"), indent=1)
+        # sprites crus para o motor: 'LSP2' + u16 l, a, n + RGBA por quadro
+        engine_sprites = os.path.join(os.path.dirname(os.path.abspath(OUT)), "engine_assets", "sprites")
+        os.makedirs(engine_sprites, exist_ok=True)
+        with open(os.path.join(engine_sprites, key + ".lsp2"), "wb") as f:
+            f.write(b"LSP2" + struct.pack("<HHHH", 32, 32, len(frames), 0))
+            for im in frames:
+                f.write(im.tobytes())
         print("frames %-6s: %d frames  (%s)" % (key, len(frames), ", ".join("%d:%d" % (c["index"], c["frames"]) for c in chunks)))
     # special frames: try palettes and render; choose palette_hud as preview
     data = assets["frames_special"]

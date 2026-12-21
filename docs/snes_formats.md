@@ -105,6 +105,20 @@ cima) e aplica flip só nos níveis 8bpp - o tilemap 4bpp ignora atributos. A
 composição é validada contra o `preview.png`: os 47 níveis saem idênticos
 pixel a pixel.
 
+## Sprites do motor (LSP2)
+
+O passo `sprites` também grava `build/engine_assets/sprites/<personagem>.lsp2`:
+
+- `'LSP2'` + `u16 largura` + `u16 altura` + `u16 nº de quadros` + `u16 reservado`;
+- quadros RGBA 32x32 em sequência (os mesmos de `snes_assets/sprites/`).
+
+## Lista de objetos do nível
+
+Cada nível tem uma lista de objetos terminada por `x = -1`: `x, y, w, h` e
+mais 3 campos `u16` ainda não mapeados. Os valores altos (ex. `0x0827`)
+sugerem índice de tile + paleta de VRAM em runtime, então isso fica para
+quando o motor tiver um modelo de VRAM.
+
 ## Validação
 
 A conversão foi conferida visualmente contra 45 sheets ripadas do jogo

@@ -233,35 +233,36 @@ static SDL_Texture *load_level(SDL_Renderer *renderer, int idx, LevelInfo *info)
 /* ------------------------------------------------------------------ music */
 
 typedef struct {
-    char name[128];
-} TrackName;
-
-typedef struct {
     Uint8 *pcm;
     Uint32 len;
     int rate;
 } Track;
 
-static TrackName g_tracks[64];
+static char g_track_names[64][256];
 static int g_track_count;
 static Track g_music;
 static int g_music_index = -1;
 static int g_music_paused;
 static SDL_AudioDeviceID g_audio;
 
-static int is_wav_name(const char *name)
+static int cmp_str(const void *a, const void *b)
 {
-    size_t len = strlen(name);
-
-    return len > 4 && name[len - 4] == '.' &&
-           tolower((unsigned char)name[len - 3]) == 'w' &&
-           tolower((unsigned char)name[len - 2]) == 'a' &&
-           tolower((unsigned char)name[len - 1]) == 'v';
+    return strcmp((const char *)a, (const char *)b);
 }
 
-static int cmp_names(const void *a, const void *b)
+static int has_ext(const char *name, const char *ext)
 {
-    return strcmp(((const TrackName *)a)->name, ((const TrackName *)b)->name);
+    size_t len = strlen(name);
+    size_t elen = strlen(ext);
+    size_t i;
+
+    if (len <= elen || name[len - elen - 1] != '.')
+        return 0;
+    for (i = 0; i < elen; i++)
+        if (tolower((unsigned char)name[len - elen + i]) !=
+            tolower((unsigned char)ext[i]))
+            return 0;
+    return 1;
 }
 
 static int list_music(void)
@@ -277,12 +278,12 @@ static int list_music(void)
         return 0;
     }
     while ((ent = readdir(d)) && g_track_count < 64) {
-        if (is_wav_name(ent->d_name))
-            snprintf(g_tracks[g_track_count++].name, sizeof(g_tracks[0].name),
+        if (has_ext(ent->d_name, "wav"))
+            snprintf(g_track_names[g_track_count++], sizeof(g_track_names[0]),
                      "%s", ent->d_name);
     }
     closedir(d);
-    qsort(g_tracks, g_track_count, sizeof(g_tracks[0]), cmp_names);
+    qsort(g_track_names, g_track_count, sizeof(g_track_names[0]), cmp_str);
     return g_track_count;
 }
 
@@ -337,7 +338,7 @@ static void play_music(int idx)
     }
     SDL_free(g_music.pcm);
     memset(&g_music, 0, sizeof(g_music));
-    snprintf(path, sizeof(path), "%s/assets/music/%s", g_root, g_tracks[idx].name);
+    snprintf(path, sizeof(path), "%s/assets/music/%s", g_root, g_track_names[idx]);
     if (!load_track(path, &g_music)) {
         SDL_Log("falha ao carregar %s", path);
         return;
@@ -357,7 +358,84 @@ static void play_music(int idx)
     g_music_index = idx;
     g_music_paused = 0;
     SDL_Log("musica %d/%d: %s (%d Hz)", idx + 1, g_track_count,
-            g_tracks[idx].name, g_music.rate);
+            g_track_names[idx], g_music.rate);
+}
+
+/* ---------------------------------------------------------------- sprites */
+
+typedef struct {
+    SDL_Texture *texture;
+    int frame_w, frame_h, frame_count;
+} SpriteStrip;
+
+static char g_sprite_names[16][256];
+static int g_sprite_count;
+static SpriteStrip g_chars[16];
+static int g_char_count;
+static int g_player_x, g_player_y;
+static int g_player_char;
+static SDL_RendererFlip g_facing = SDL_FLIP_NONE;
+
+static int list_sprites(void)
+{
+    char dir[512];
+    DIR *d;
+    struct dirent *ent;
+
+    snprintf(dir, sizeof(dir), "%s/assets/sprites", g_root);
+    d = opendir(dir);
+    if (!d)
+        return 0;
+    while ((ent = readdir(d)) && g_sprite_count < 16) {
+        if (has_ext(ent->d_name, "lsp2"))
+            snprintf(g_sprite_names[g_sprite_count++], sizeof(g_sprite_names[0]),
+                     "%s", ent->d_name);
+    }
+    closedir(d);
+    qsort(g_sprite_names, g_sprite_count, sizeof(g_sprite_names[0]), cmp_str);
+    return g_sprite_count;
+}
+
+static void load_sprites(SDL_Renderer *renderer)
+{
+    int i;
+
+    for (i = 0; i < g_sprite_count && g_char_count < 16; i++) {
+        char path[512];
+        size_t size = 0;
+        Uint8 *data;
+        Uint16 fw, fh, fc;
+        SpriteStrip *s = &g_chars[g_char_count];
+
+        snprintf(path, sizeof(path), "%s/assets/sprites/%s", g_root, g_sprite_names[i]);
+        data = (Uint8 *)SDL_LoadFile(path, &size);
+        if (!data)
+            continue;
+        if (size < 12 || memcmp(data, "LSP2", 4) != 0) {
+            SDL_free(data);
+            continue;
+        }
+        fw = rd16(data + 4);
+        fh = rd16(data + 6);
+        fc = rd16(data + 8);
+        if (fw == 0 || fh == 0 || fc == 0 || size < 12 + (size_t)fw * fh * 4 * fc) {
+            SDL_free(data);
+            continue;
+        }
+        s->texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888,
+                                       SDL_TEXTUREACCESS_STATIC, fw, fh * fc);
+        if (s->texture) {
+            SDL_SetTextureBlendMode(s->texture, SDL_BLENDMODE_BLEND);
+            SDL_UpdateTexture(s->texture, NULL, data + 12, fw * 4);
+            s->frame_w = fw;
+            s->frame_h = fh;
+            s->frame_count = fc;
+            g_char_count++;
+            SDL_Log("sprite %d: %s (%dx%d, %d quadros)", g_char_count,
+                    g_sprite_names[i], fw, fh, fc);
+        }
+        SDL_free(data);
+    }
 }
 
 int main(int argc, char *argv[])
@@ -403,6 +481,12 @@ int main(int argc, char *argv[])
         SDL_Log("assets/levels.txt nao encontrado (SD: sdmc:/switch/lost-vikings-2-nx)");
     else
         texture = load_level(renderer, current, &info);
+    if (texture) {
+        g_player_x = info.width / 2;
+        g_player_y = info.height / 2;
+    }
+    if (list_sprites())
+        load_sprites(renderer);
     if (list_music())
         play_music(0);
 
@@ -437,6 +521,10 @@ int main(int argc, char *argv[])
                 case SDLK_TAB:
                     zoom = zoom % 3 + 1;
                     break;
+                case SDLK_c:
+                    if (g_char_count)
+                        g_player_char = (g_player_char + 1) % g_char_count;
+                    break;
                 case SDLK_ESCAPE:
                     done = 1;
                     break;
@@ -464,8 +552,11 @@ int main(int argc, char *argv[])
                     } else if (b == 7 && current + 1 < g_level_count) { /* (R) */
                         current++;
                         reload = 1;
-                    } else if (b == 2 || b == 3) {
+                    } else if (b == 2) {
                         zoom = zoom % 3 + 1;
+                    } else if (b == 3) {
+                        if (g_char_count)
+                            g_player_char = (g_player_char + 1) % g_char_count;
                     }
                 }
                 break;
@@ -479,6 +570,8 @@ int main(int argc, char *argv[])
                 SDL_DestroyTexture(texture);
             texture = load_level(renderer, current, &info);
             cam_x = cam_y = 0;
+            g_player_x = info.width / 2;
+            g_player_y = info.height / 2;
         }
         if (g_audio && !g_music_paused &&
             SDL_GetQueuedAudioSize(g_audio) <= (Uint32)g_music.rate)
@@ -488,26 +581,35 @@ int main(int argc, char *argv[])
             const Uint8 *keys = SDL_GetKeyboardState(NULL);
             int ax = joy ? SDL_JoystickGetAxis(joy, 0) : 0;
             int ay = joy ? SDL_JoystickGetAxis(joy, 1) : 0;
-            int dx = 0, dy = 0;
+            int speed = 3;
+            int pdx = 0, pdy = 0;
             SDL_Rect src, dst;
             int view_w, view_h;
 
-            if (ax < -12000 || ax > 12000)
-                dx = ax * 10 / 32768;
-            if (ay < -12000 || ay > 12000)
-                dy = ay * 10 / 32768;
-            if (keys[SDL_SCANCODE_LEFT]) dx = -6;
-            if (keys[SDL_SCANCODE_RIGHT]) dx = 6;
-            if (keys[SDL_SCANCODE_UP]) dy = -6;
-            if (keys[SDL_SCANCODE_DOWN]) dy = 6;
+            if (ax < -12000) pdx = -speed;
+            else if (ax > 12000) pdx = speed;
+            if (ay < -12000) pdy = -speed;
+            else if (ay > 12000) pdy = speed;
+            if (keys[SDL_SCANCODE_LEFT]) pdx = -speed;
+            if (keys[SDL_SCANCODE_RIGHT]) pdx = speed;
+            if (keys[SDL_SCANCODE_UP]) pdy = -speed;
+            if (keys[SDL_SCANCODE_DOWN]) pdy = speed;
             if (joy) {
-                if (SDL_JoystickGetButton(joy, 12)) dx = -6;
-                if (SDL_JoystickGetButton(joy, 14)) dx = 6;
-                if (SDL_JoystickGetButton(joy, 13)) dy = -6;
-                if (SDL_JoystickGetButton(joy, 15)) dy = 6;
+                if (SDL_JoystickGetButton(joy, 12)) pdx = -speed;
+                if (SDL_JoystickGetButton(joy, 14)) pdx = speed;
+                if (SDL_JoystickGetButton(joy, 13)) pdy = -speed;
+                if (SDL_JoystickGetButton(joy, 15)) pdy = speed;
             }
-            cam_x += dx;
-            cam_y += dy;
+            if (pdx < 0)
+                g_facing = SDL_FLIP_HORIZONTAL;
+            else if (pdx > 0)
+                g_facing = SDL_FLIP_NONE;
+            g_player_x += pdx;
+            g_player_y += pdy;
+            if (g_player_x < 0) g_player_x = 0;
+            if (g_player_y < 0) g_player_y = 0;
+            if (g_player_x > info.width - 32) g_player_x = info.width - 32;
+            if (g_player_y > info.height - 32) g_player_y = info.height - 32;
 
             view_w = SCREEN_W / zoom;
             view_h = SCREEN_H / zoom;
@@ -515,6 +617,8 @@ int main(int argc, char *argv[])
                 view_w = info.width;
             if (view_h > info.height)
                 view_h = info.height;
+            cam_x = g_player_x + 16 - view_w / 2;
+            cam_y = g_player_y + 16 - view_h / 2;
             if (cam_x > info.width - view_w) cam_x = info.width - view_w;
             if (cam_y > info.height - view_h) cam_y = info.height - view_h;
             if (cam_x < 0) cam_x = 0;
@@ -532,6 +636,15 @@ int main(int argc, char *argv[])
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
             SDL_RenderCopy(renderer, texture, &src, &dst);
+            if (g_char_count > 0) {
+                SpriteStrip *s = &g_chars[g_player_char % g_char_count];
+                int frame = (SDL_GetTicks() / 120) % s->frame_count;
+                SDL_Rect ssrc = {0, frame * s->frame_h, s->frame_w, s->frame_h};
+                SDL_Rect sdst = {dst.x + (g_player_x - cam_x) * zoom,
+                                 dst.y + (g_player_y - cam_y) * zoom,
+                                 s->frame_w * zoom, s->frame_h * zoom};
+                SDL_RenderCopyEx(renderer, s->texture, &ssrc, &sdst, 0, NULL, g_facing);
+            }
         } else {
             SDL_Rect full = {0, 0, SCREEN_W, SCREEN_H};
             SDL_SetRenderDrawColor(renderer, 120, 20, 20, 255);
@@ -551,6 +664,11 @@ int main(int argc, char *argv[])
 
     if (texture)
         SDL_DestroyTexture(texture);
+    {
+        int i;
+        for (i = 0; i < g_char_count; i++)
+            SDL_DestroyTexture(g_chars[i].texture);
+    }
     if (g_audio)
         SDL_CloseAudioDevice(g_audio);
     SDL_free(g_music.pcm);

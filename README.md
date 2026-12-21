@@ -57,12 +57,13 @@ o script procura em `~/Downloads/LV2iso`.
 
 `engine/` é o esqueleto do port em C, usando **SDL2 + libnx**: carrega os
 níveis SNES exportados (`LVM2`: tiles + tilemaps de frente/fundo) do SD card,
-compõe a imagem e mostra com câmera navegável; também toca em loop as músicas
-DOS (`assets/music/*.wav`).
+compõe a imagem, mostra com câmera que segue um viking controlável
+(`LSP2`) e toca em loop as músicas DOS (`assets/music/*.wav`).
 
-Controles: **setas/analógico/D-pad** movem a câmera, **Q/E** ou **L/R** trocam
-de nível, **`[`/`]`** ou **ZL/ZR** trocam a música, **A** ou **P** pausam a
-música, **TAB** ou **X/Y** alternam o zoom e **(+)** sai.
+Controles: **setas/analógico/D-pad** movem o viking, **C** ou **Y** troca de
+personagem, **Q/E** ou **L/R** trocam de nível, **`[`/`]`** ou **ZL/ZR**
+trocam a música, **A** ou **P** pausam a música, **TAB** ou **X** alternam o
+zoom e **(+)** sai.
 
 Os assets ficam no SD em `sdmc:/switch/lost-vikings-2-nx/assets/` e são
 gerados por `python tools/snes_convert.py levels` (saída em
