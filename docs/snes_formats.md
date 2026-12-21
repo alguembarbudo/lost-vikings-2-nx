@@ -123,9 +123,24 @@ minúsculas).
 ## Lista de objetos do nível
 
 Cada nível tem uma lista de objetos terminada por `x = -1`: `x, y, w, h` e
-mais 3 campos `u16` ainda não mapeados. Os valores altos (ex. `0x0827`)
-sugerem índice de tile + paleta de VRAM em runtime, então isso fica para
-quando o motor tiver um modelo de VRAM.
+mais 3 campos `u16` ainda não mapeados. São 1718 objetos nos 47 níveis, com
+tamanhos de 8x8 a 256x128 (alguns são regiões/portas, outros sprites).
+
+Mapeamento parcial (cruzando o 3º campo, `f6`, com os gráficos que cada nível
+pré-carrega):
+
+- `2091` = Scorch e `2153` = Fang (100% dos níveis com esses objetos
+  pré-carregam os frames correspondentes);
+- `2087`/`2093`/`2095` = os três pontos de spawn dos vikings (aparecem em
+  22-27 níveis, normalmente em `y = -128`);
+- `2088` = marcador ligado a `enemy_poof` (97%);
+- `2096` = tela de senha (`logo_lv2`, `cursor_password`);
+- `2080`/`2081`/`2083` = tela de continue/game over;
+- `2071` = cutscene (`cutscene_fist`).
+
+Os valores altos (ex. `0x0827`) sugerem que `f6` é um id de tipo de entidade
+do jogo (47 tipos distintos) e `f7` flags. Falta a tabela de comportamento
+para desenhar/instanciar cada tipo.
 
 ## Colisão
 
