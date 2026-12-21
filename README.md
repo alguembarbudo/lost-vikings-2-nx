@@ -56,8 +56,9 @@ o script procura em `~/Downloads/LV2iso`.
 ## Motor
 
 `engine/` é o esqueleto do port em C, usando **SDL2 + libnx**: carrega os
-níveis SNES exportados (`LVL2`) do SD card, mostra na tela e alterna com
-D-pad/setas; (+) sai.
+níveis SNES exportados (`LVM2`: tiles + tilemaps de frente/fundo) do SD card,
+compõe a imagem e mostra com câmera navegável. **Q/E** troca de nível,
+**TAB** alterna o zoom, **setas/analógico/D-pad** movem a câmera e **(+)** sai.
 
 Os assets ficam no SD em `sdmc:/switch/lost-vikings-2-nx/assets/` e são
 gerados por `python tools/snes_convert.py levels` (saída em

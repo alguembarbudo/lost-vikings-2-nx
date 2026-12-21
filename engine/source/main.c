@@ -2,9 +2,12 @@
  * The Lost Vikings 2 - Nintendo Switch port
  * Engine skeleton: SDL2 + libnx.
  *
- * Loads indexed levels exported by tools/snes_convert.py (LVL2 format)
- * from the SD card and shows them scaled to the window.
- * Left/right (D-pad, stick or arrow keys) switches level, (+) exits.
+ * Loads SNES levels exported by tools/snes_convert.py (LVM2: indexed tiles
+ * + foreground/background tilemaps) from the SD card, composites them once
+ * into a texture and shows them with a pannable camera.
+ *
+ * Controls: stick / D-pad / arrow keys pan, Q/E or L/R switches level,
+ * TAB cycles the zoom, (+) exits.
  */
 
 #include <stdio.h>
@@ -31,9 +34,18 @@ typedef struct {
     int width, height;
 } LevelEntry;
 
+typedef struct {
+    int width, height;
+} LevelInfo;
+
 static LevelEntry g_levels[MAX_LEVELS];
 static int g_level_count;
 static char g_root[256];
+
+static Uint16 rd16(const Uint8 *p)
+{
+    return (Uint16)(p[0] | (p[1] << 8));
+}
 
 static int split_tabs(char *line, char **fields, int max)
 {
@@ -89,16 +101,116 @@ static int read_manifest(void)
     return 0;
 }
 
-static SDL_Texture *load_level(SDL_Renderer *renderer, int idx, int *out_w, int *out_h)
+/* Composites an LVM2 level (same logic as render_lvm2() in snes_convert.py). */
+static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *data,
+                                       size_t size, LevelInfo *info)
+{
+    Uint16 width, height, tile_px, map_w, map_h, tile_count, ncolors, bg_w, bg_h;
+    Uint8 bpp;
+    const Uint8 *pal, *fg, *bg, *tiles;
+    size_t need;
+    Uint32 palette[256];
+    Uint32 *img;
+    SDL_Texture *texture;
+    int x, y, yy, xx, ts;
+
+    if (size < 24 || memcmp(data, "LVM2", 4) != 0) {
+        SDL_Log("arquivo LVM2 invalido");
+        return NULL;
+    }
+    width = rd16(data + 4);
+    height = rd16(data + 6);
+    tile_px = rd16(data + 8);
+    map_w = rd16(data + 10);
+    map_h = rd16(data + 12);
+    tile_count = rd16(data + 14);
+    ncolors = rd16(data + 16);
+    bg_w = rd16(data + 18);
+    bg_h = rd16(data + 20);
+    bpp = data[22];
+    if (ncolors > 256 || tile_px == 0 || map_w == 0 || map_h == 0 ||
+        width != map_w * tile_px || height != map_h * tile_px) {
+        SDL_Log("LVM2 com cabecalho incoerente");
+        return NULL;
+    }
+    need = 24 + (size_t)ncolors * 3 + (size_t)map_w * map_h * 2 +
+           (size_t)bg_w * bg_h * 2 + (size_t)tile_count * tile_px * tile_px;
+    if (size < need) {
+        SDL_Log("LVM2 truncado (%u < %u)", (unsigned)size, (unsigned)need);
+        return NULL;
+    }
+    pal = data + 24;
+    fg = pal + ncolors * 3;
+    bg = fg + map_w * map_h * 2;
+    tiles = bg + bg_w * bg_h * 2;
+    for (x = 0; x < ncolors; x++)
+        palette[x] = 0xFF000000u | ((Uint32)pal[x * 3] << 16) |
+                     ((Uint32)pal[x * 3 + 1] << 8) | pal[x * 3 + 2];
+
+    img = SDL_malloc((size_t)width * height * 4);
+    if (!img)
+        return NULL;
+    SDL_memset(img, 0, (size_t)width * height * 4);
+    ts = tile_px * tile_px;
+
+    if (bg_w && bg_h) {
+        for (y = 0; y < map_h; y++) {
+            for (x = 0; x < map_w; x++) {
+                Uint16 ti = rd16(bg + ((y % bg_h) * bg_w + (x % bg_w)) * 2) & 0x3FF;
+                const Uint8 *t;
+                if (ti >= tile_count)
+                    continue;
+                t = tiles + (size_t)ti * ts;
+                for (yy = 0; yy < tile_px; yy++) {
+                    int dst = (y * tile_px + yy) * width + x * tile_px;
+                    for (xx = 0; xx < tile_px; xx++) {
+                        Uint8 c = t[yy * tile_px + xx];
+                        if (c)
+                            img[dst + xx] = palette[c];
+                    }
+                }
+            }
+        }
+    }
+    for (y = 0; y < map_h; y++) {
+        for (x = 0; x < map_w; x++) {
+            Uint16 v = rd16(fg + (y * map_w + x) * 2);
+            Uint16 ti = v & 0x3FF;
+            int flip_h = (bpp == 8) ? ((v >> 14) & 1) : 0;
+            int flip_v = (bpp == 8) ? ((v >> 15) & 1) : 0;
+            const Uint8 *t;
+            if (ti >= tile_count)
+                continue;
+            t = tiles + (size_t)ti * ts;
+            for (yy = 0; yy < tile_px; yy++) {
+                int sy = flip_v ? tile_px - 1 - yy : yy;
+                int dst = (y * tile_px + yy) * width + x * tile_px;
+                for (xx = 0; xx < tile_px; xx++) {
+                    int sx = flip_h ? tile_px - 1 - xx : xx;
+                    Uint8 c = t[sy * tile_px + sx];
+                    if (c)
+                        img[dst + xx] = palette[c];
+                }
+            }
+        }
+    }
+
+    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
+                                SDL_TEXTUREACCESS_STATIC, width, height);
+    if (texture)
+        SDL_UpdateTexture(texture, NULL, img, width * 4);
+    SDL_free(img);
+    info->width = width;
+    info->height = height;
+    return texture;
+}
+
+static SDL_Texture *load_level(SDL_Renderer *renderer, int idx, LevelInfo *info)
 {
     char path[512];
     size_t size = 0;
     Uint8 *data;
-    Uint16 width, height, ncolors;
-    Uint32 palette[256];
-    Uint32 *pixels;
     SDL_Texture *texture;
-    int i;
 
     snprintf(path, sizeof(path), "%s/assets/%s", g_root, g_levels[idx].file);
     data = (Uint8 *)SDL_LoadFile(path, &size);
@@ -106,43 +218,11 @@ static SDL_Texture *load_level(SDL_Renderer *renderer, int idx, int *out_w, int 
         SDL_Log("SDL_LoadFile(%s): %s", path, SDL_GetError());
         return NULL;
     }
-    if (size < 10 || memcmp(data, "LVL2", 4) != 0) {
-        SDL_Log("arquivo LVL2 invalido: %s", path);
-        SDL_free(data);
-        return NULL;
-    }
-    width = (Uint16)(data[4] | (data[5] << 8));
-    height = (Uint16)(data[6] | (data[7] << 8));
-    ncolors = (Uint16)(data[8] | (data[9] << 8));
-    if (ncolors > 256 || width == 0 || height == 0 ||
-        size < (size_t)(10 + ncolors * 3 + width * height)) {
-        SDL_Log("LVL2 truncado: %s (%u bytes)", path, (unsigned)size);
-        SDL_free(data);
-        return NULL;
-    }
-    for (i = 0; i < ncolors; i++) {
-        Uint8 r = data[10 + i * 3 + 0];
-        Uint8 g = data[10 + i * 3 + 1];
-        Uint8 b = data[10 + i * 3 + 2];
-        palette[i] = 0xFF000000u | ((Uint32)r << 16) | ((Uint32)g << 8) | b;
-    }
-    pixels = SDL_malloc((size_t)width * height * 4);
-    if (!pixels) {
-        SDL_free(data);
-        return NULL;
-    }
-    for (i = 0; i < width * height; i++)
-        pixels[i] = palette[data[10 + ncolors * 3 + i]];
-    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
-                                SDL_TEXTUREACCESS_STATIC, width, height);
-    if (texture)
-        SDL_UpdateTexture(texture, NULL, pixels, width * 4);
-    SDL_free(pixels);
+    texture = build_level_texture(renderer, data, size, info);
     SDL_free(data);
-    *out_w = width;
-    *out_h = height;
-    SDL_Log("nivel %d/%d: %s (%dx%d)", idx + 1, g_level_count,
-            g_levels[idx].short_name, width, height);
+    if (texture)
+        SDL_Log("nivel %d/%d: %s (%dx%d)", idx + 1, g_level_count,
+                g_levels[idx].short_name, info->width, info->height);
     return texture;
 }
 
@@ -150,16 +230,19 @@ int main(int argc, char *argv[])
 {
     SDL_Window *window;
     SDL_Renderer *renderer;
+    SDL_Joystick *joy;
     SDL_Event event;
     SDL_Texture *texture = NULL;
-    int tex_w = 0, tex_h = 0;
+    LevelInfo info = {0, 0};
     int current = 0;
+    int zoom = 2;
+    int cam_x = 0, cam_y = 0;
     int done = 0;
-    int axis_latched = 0;
 
     (void)argc;
     (void)argv;
 
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK) < 0) {
         SDL_Log("SDL_Init: %s", SDL_GetError());
         return 1;
@@ -178,13 +261,14 @@ int main(int argc, char *argv[])
         SDL_Quit();
         return 1;
     }
-    if (SDL_JoystickOpen(0) == NULL)
+    joy = SDL_JoystickOpen(0);
+    if (!joy)
         SDL_Log("SDL_JoystickOpen: %s", SDL_GetError());
 
     if (!read_manifest())
         SDL_Log("assets/levels.txt nao encontrado (SD: sdmc:/switch/lost-vikings-2-nx)");
     else
-        texture = load_level(renderer, current, &tex_w, &tex_h);
+        texture = load_level(renderer, current, &info);
 
     while (!done) {
         int reload = 0;
@@ -195,14 +279,21 @@ int main(int argc, char *argv[])
                 done = 1;
                 break;
             case SDL_KEYDOWN:
-                if (event.key.keysym.sym == SDLK_LEFT && current > 0) {
-                    current--;
-                    reload = 1;
-                } else if (event.key.keysym.sym == SDLK_RIGHT && current + 1 < g_level_count) {
-                    current++;
-                    reload = 1;
-                } else if (event.key.keysym.sym == SDLK_ESCAPE) {
+                switch (event.key.keysym.sym) {
+                case SDLK_q: case SDLK_PAGEUP:
+                    if (current > 0) { current--; reload = 1; }
+                    break;
+                case SDLK_e: case SDLK_PAGEDOWN:
+                    if (current + 1 < g_level_count) { current++; reload = 1; }
+                    break;
+                case SDLK_TAB:
+                    zoom = zoom % 3 + 1;
+                    break;
+                case SDLK_ESCAPE:
                     done = 1;
+                    break;
+                default:
+                    break;
                 }
                 break;
             case SDL_JOYBUTTONDOWN:
@@ -210,31 +301,14 @@ int main(int argc, char *argv[])
                     int b = event.jbutton.button;
                     if (b == 10) { /* (+) */
                         done = 1;
-                    } else if ((b == 12 || b == 11) && current > 0) {
+                    } else if ((b == 6 || b == 8) && current > 0) {
                         current--;
                         reload = 1;
-                    } else if ((b == 14 || b == 13) && current + 1 < g_level_count) {
+                    } else if ((b == 7 || b == 9) && current + 1 < g_level_count) {
                         current++;
                         reload = 1;
-                    }
-                }
-                break;
-            case SDL_JOYAXISMOTION:
-                if (event.jaxis.axis == 0) {
-                    if (event.jaxis.value < -20000 && !axis_latched) {
-                        axis_latched = 1;
-                        if (current > 0) {
-                            current--;
-                            reload = 1;
-                        }
-                    } else if (event.jaxis.value > 20000 && !axis_latched) {
-                        axis_latched = 1;
-                        if (current + 1 < g_level_count) {
-                            current++;
-                            reload = 1;
-                        }
-                    } else if (abs(event.jaxis.value) < 8000) {
-                        axis_latched = 0;
+                    } else if (b == 2 || b == 3) {
+                        zoom = zoom % 3 + 1;
                     }
                 }
                 break;
@@ -242,30 +316,66 @@ int main(int argc, char *argv[])
                 break;
             }
         }
+
         if (reload) {
             if (texture)
                 SDL_DestroyTexture(texture);
-            texture = load_level(renderer, current, &tex_w, &tex_h);
+            texture = load_level(renderer, current, &info);
+            cam_x = cam_y = 0;
         }
 
-        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-        SDL_RenderClear(renderer);
-        if (texture && tex_w > 0 && tex_h > 0) {
-            int scale = SCREEN_W / tex_w;
-            int scale_y = SCREEN_H / tex_h;
-            SDL_Rect dst;
-            if (scale_y < scale)
-                scale = scale_y;
-            if (scale < 1)
-                scale = 1;
-            dst.x = (SCREEN_W - tex_w * scale) / 2;
-            dst.y = (SCREEN_H - tex_h * scale) / 2;
-            dst.w = tex_w * scale;
-            dst.h = tex_h * scale;
-            SDL_RenderCopy(renderer, texture, NULL, &dst);
+        if (texture && info.width > 0 && info.height > 0) {
+            const Uint8 *keys = SDL_GetKeyboardState(NULL);
+            int ax = joy ? SDL_JoystickGetAxis(joy, 0) : 0;
+            int ay = joy ? SDL_JoystickGetAxis(joy, 1) : 0;
+            int dx = 0, dy = 0;
+            SDL_Rect src, dst;
+            int view_w, view_h;
+
+            if (ax < -12000 || ax > 12000)
+                dx = ax * 10 / 32768;
+            if (ay < -12000 || ay > 12000)
+                dy = ay * 10 / 32768;
+            if (keys[SDL_SCANCODE_LEFT]) dx = -6;
+            if (keys[SDL_SCANCODE_RIGHT]) dx = 6;
+            if (keys[SDL_SCANCODE_UP]) dy = -6;
+            if (keys[SDL_SCANCODE_DOWN]) dy = 6;
+            if (joy) {
+                if (SDL_JoystickGetButton(joy, 12)) dx = -6;
+                if (SDL_JoystickGetButton(joy, 14)) dx = 6;
+                if (SDL_JoystickGetButton(joy, 13)) dy = -6;
+                if (SDL_JoystickGetButton(joy, 15)) dy = 6;
+            }
+            cam_x += dx;
+            cam_y += dy;
+
+            view_w = SCREEN_W / zoom;
+            view_h = SCREEN_H / zoom;
+            if (view_w > info.width)
+                view_w = info.width;
+            if (view_h > info.height)
+                view_h = info.height;
+            if (cam_x > info.width - view_w) cam_x = info.width - view_w;
+            if (cam_y > info.height - view_h) cam_y = info.height - view_h;
+            if (cam_x < 0) cam_x = 0;
+            if (cam_y < 0) cam_y = 0;
+
+            src.x = cam_x;
+            src.y = cam_y;
+            src.w = view_w;
+            src.h = view_h;
+            dst.x = (SCREEN_W - view_w * zoom) / 2;
+            dst.y = (SCREEN_H - view_h * zoom) / 2;
+            dst.w = view_w * zoom;
+            dst.h = view_h * zoom;
+
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+            SDL_RenderClear(renderer);
+            SDL_RenderCopy(renderer, texture, &src, &dst);
         } else {
             SDL_Rect full = {0, 0, SCREEN_W, SCREEN_H};
             SDL_SetRenderDrawColor(renderer, 120, 20, 20, 255);
+            SDL_RenderClear(renderer);
             SDL_RenderFillRect(renderer, &full);
         }
         if (g_level_count > 0) {
@@ -281,6 +391,8 @@ int main(int argc, char *argv[])
 
     if (texture)
         SDL_DestroyTexture(texture);
+    if (joy)
+        SDL_JoystickClose(joy);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();

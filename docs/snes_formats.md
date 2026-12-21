@@ -88,19 +88,22 @@ build/snes_assets/
 Passos: `levels`, `gfx`, `sprites`, `text` (extração/descompressão/paletas
 acontecem sempre antes).
 
-## Exportação para o motor (LVL2)
+## Exportação para o motor (LVM2)
 
 O passo `levels` também grava `build/engine_assets/`, consumido por
 `engine/`:
 
 - `levels.txt`: manifesto TSV (`id`, `short`, `name`, `arquivo`, largura,
   altura);
-- `levels/<id>_<short>.lvl2`: `'LVL2'` + `u16 largura` + `u16 altura` +
-  `u16 nº de cores` + cores RGB + `largura*altura` bytes de índices de
-  paleta (imagem composta do nível, fundo + frente).
+- `levels/<id>_<short>.lvm2`: cabeçalho de 24 bytes (`'LVM2'`, largura,
+  altura, `tile_px`, `map_w`, `map_h`, nº de tiles, nº de cores, `bg_w`,
+  `bg_h`, `bpp`) seguido da paleta RGB, do tilemap de frente, do tilemap de
+  fundo (se houver) e dos tiles indexados (transparente = índice 0).
 
-A decodificação dos índices é validada contra o `preview.png`: os 47 níveis
-saem idênticos pixel a pixel.
+O motor compõe a imagem a partir dos tilemaps (fundo primeiro, frente por
+cima) e aplica flip só nos níveis 8bpp - o tilemap 4bpp ignora atributos. A
+composição é validada contra o `preview.png`: os 47 níveis saem idênticos
+pixel a pixel.
 
 ## Validação
 

@@ -557,27 +557,121 @@ def tilesheet_png(tiles, path, cols=16, bg=(30, 30, 45, 255)):
     sheet.save(path)
 
 
-def write_engine_level(engine_dir, di, short, preview, pal):
-    """Grava o nível composto no formato LVL2 do motor: paleta RGB + pixels indexados.
+def compose_tiles_indexed_4bpp(mini, td):
+    """Compõe tiles 16x16 indexados (índice = subpaleta*16 + cor) a partir de 4 minitiles 8x8.
 
-    Layout: 'LVL2' + u16 largura + u16 altura + u16 nº de cores +
-            cores*3 bytes RGB + largura*altura bytes (índice de paleta).
+    Transparência (cor 0) vira índice 0, como na prévia RGBA.
     """
-    rgb = preview.convert("RGB")
-    width, height = rgb.size
-    raw = rgb.tobytes()
+    tiles = []
+    for i in range(len(td) // 8):
+        defs = struct.unpack_from("<4H", td, i * 8)
+        buf = bytearray(16 * 16)
+        for k, v in enumerate(defs):
+            mi = v & 0x3FF
+            attr = v >> 10
+            pidx = attr & 7
+            fh = (attr >> 4) & 1
+            fv = (attr >> 5) & 1
+            if mi >= len(mini):
+                continue
+            mt = mini[mi]
+            ox, oy = (0, 0) if k == 0 else (8, 0) if k == 1 else (0, 8) if k == 2 else (8, 8)
+            for y in range(8):
+                row = mt[7 - y if fv else y]
+                for x in range(8):
+                    c = row[7 - x if fh else x]
+                    buf[(oy + y) * 16 + ox + x] = (pidx * 16 + c) if c else 0
+        tiles.append(bytes(buf))
+    return tiles
+
+
+def render_lvm2(data):
+    """Renderiza um buffer LVM2 exatamente como o motor -> (w, h, índices)."""
+    if data[:4] != b"LVM2":
+        raise ValueError("não é LVM2")
+    (width, height, tile_px, map_w, map_h, tile_count, ncolors,
+     bg_w, bg_h) = struct.unpack_from("<9H", data, 4)
+    bpp = data[22]
+    off = 24
+    off += ncolors * 3
+    fg = data[off:off + map_w * map_h * 2]
+    off += len(fg)
+    bg = data[off:off + bg_w * bg_h * 2]
+    off += len(bg)
+    tiles = data[off:off + tile_count * tile_px * tile_px]
+    ts = tile_px * tile_px
+    img = bytearray(width * height)
+    if bg_w and bg_h:
+        for y in range(map_h):
+            for x in range(map_w):
+                ti = u16(bg, ((y % bg_h) * bg_w + (x % bg_w)) * 2) & 0x3FF
+                if ti >= tile_count:
+                    continue
+                t = tiles[ti * ts:(ti + 1) * ts]
+                for yy in range(tile_px):
+                    dst = (y * tile_px + yy) * width + x * tile_px
+                    for xx in range(tile_px):
+                        c = t[yy * tile_px + xx]
+                        if c:
+                            img[dst + xx] = c
+    for y in range(map_h):
+        for x in range(map_w):
+            v = u16(fg, (y * map_w + x) * 2)
+            ti = v & 0x3FF
+            if ti >= tile_count:
+                continue
+            fh = (v >> 14) & 1 if bpp == 8 else 0
+            fv = (v >> 15) & 1 if bpp == 8 else 0
+            t = tiles[ti * ts:(ti + 1) * ts]
+            for yy in range(tile_px):
+                sy = tile_px - 1 - yy if fv else yy
+                dst = (y * tile_px + yy) * width + x * tile_px
+                for xx in range(tile_px):
+                    sx = tile_px - 1 - xx if fh else xx
+                    c = t[sy * tile_px + sx]
+                    if c:
+                        img[dst + xx] = c
+    return width, height, bytes(img)
+
+
+def write_engine_level(engine_dir, di, short, tiles, bpp, tile_px, tilemap, map_w, map_h,
+                       bgmap, bg_w, bg_h, pal, preview):
+    """Grava o nível no formato LVM2 do motor e valida contra a prévia.
+
+    Layout (little-endian):
+        'LVM2' u16 largura u16 altura u16 tile_px u16 map_w u16 map_h
+        u16 tile_count u16 ncolors u16 bg_w u16 bg_h u8 bpp u8 reservado
+        paleta (ncolors*3)
+        tilemap fg (map_w*map_h*2)
+        tilemap bg (bg_w*bg_h*2, se bg_w)
+        tiles (tile_count*tile_px*tile_px)
+    """
     colors = list(pal[:256]) + [(0, 0, 0)] * max(0, 256 - len(pal))
+    ncolors = len(colors)
+    width = map_w * tile_px
+    height = map_h * tile_px
+    blob = bytearray()
+    blob += b"LVM2" + struct.pack("<9H", width, height, tile_px, map_w, map_h,
+                                  len(tiles), ncolors, bg_w or 0, bg_h or 0)
+    blob += struct.pack("<BB", bpp, 0)
+    blob += bytes(v for c in colors for v in c)
+    blob += tilemap[:map_w * map_h * 2]
+    if bgmap is not None:
+        blob += bgmap[:bg_w * bg_h * 2]
+    for t in tiles:
+        blob += t
+    path = os.path.join(engine_dir, "levels", "%03d_%s.lvm2" % (di, short))
+    with open(path, "wb") as f:
+        f.write(blob)
+    # validação: renderiza o LVM2 e compara com a prévia (indexada pela mesma paleta)
+    w, h, idx = render_lvm2(bytes(blob))
     pal_img = Image.new("P", (1, 1))
     pal_img.putpalette([v for c in colors for v in c])
-    indexed = rgb.quantize(palette=pal_img, dither=Image.Dither.NONE)
-    exact = indexed.convert("RGB").tobytes() == raw
-    path = os.path.join(engine_dir, "levels", "%03d_%s.lvl2" % (di, short))
-    with open(path, "wb") as f:
-        f.write(b"LVL2" + struct.pack("<HHH", width, height, 256))
-        f.write(bytes(v for c in colors for v in c))
-        f.write(indexed.tobytes())
+    expected = preview.convert("RGB").quantize(palette=pal_img, dither=Image.Dither.NONE).tobytes()
+    exact = expected == idx
+    diff = 0 if exact else sum(1 for a, b in zip(expected, idx) if a != b)
     return {"index": di, "short": short, "file": os.path.basename(path),
-            "width": width, "height": height, "exact_colors": exact}
+            "width": w, "height": h, "exact_colors": exact, "diff_pixels": diff}
 
 
 def step_levels(dec_by_idx, names):
@@ -705,7 +799,15 @@ def step_levels(dec_by_idx, names):
         preview.alpha_composite(bg)
         preview.alpha_composite(fg)
         preview.convert("RGB").save(os.path.join(ldir, "preview.png"))
-        engine_index.append(write_engine_level(engine_dir, di, short, preview, pal))
+        if eight:
+            tiles_idx = [bytes(mt[y][x] for y in range(8) for x in range(8)) for mt in mini]
+        else:
+            tiles_idx = compose_tiles_indexed_4bpp(mini, dec_by_idx[r["tiledef"]])
+        engine_index.append(write_engine_level(
+            engine_dir, di, short, tiles_idx, bpp, tile_px,
+            tm, mw, mh, bgm if has_bg else None,
+            r["bg_width"] if has_bg else 0, r["bg_height"] if has_bg else 0,
+            pal, preview))
         fg.save(os.path.join(ldir, "fg.png"))
         if has_bg:
             bg.save(os.path.join(ldir, "bg.png"))

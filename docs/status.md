@@ -33,15 +33,15 @@ Atualizado em 2026-12.
 ### Motor (Switch)
 
 - Esqueleto do motor em `engine/` (C, SDL2 + libnx): lê os 47 níveis SNES
-  exportados (`LVL2`) do SD card, desenha escalado e alterna com
-  D-pad/setas; (+) sai. Compila para `lost-vikings-2-nx.nro` com devkitA64.
+  exportados (`LVM2`: tiles indexados + tilemaps) do SD card, compõe a
+  imagem, desenha com câmera navegável e zoom. Compila para
+  `lost-vikings-2-nx.nro` com devkitA64.
 
 ## Pendente
 
 ### Motor (Switch)
 
-- Carregar tiles/tilemap em vez da imagem composta (hoje o motor recebe a
-  prévia indexada do nível).
+- Carregar os personagens/objetos do nível e desenhar como sprites.
 - Reproduzir música/SFX/voz (WAV/ADPCM).
 
 ### Vídeo
