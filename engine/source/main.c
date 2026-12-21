@@ -606,13 +606,13 @@ static void play_sfx(int idx)
 typedef struct {
     SDL_Texture *texture;
     int frame_w, frame_h, frame_count;
+    char name[64];
 } SpriteStrip;
 
 static char g_sprite_names[16][256];
 static int g_sprite_count;
 static SpriteStrip g_chars[16];
 static int g_char_count;
-static int g_player_char;
 static int g_moving;
 static SDL_RendererFlip g_facing = SDL_FLIP_NONE;
 
@@ -670,6 +670,7 @@ static void load_sprites(SDL_Renderer *renderer)
             s->frame_w = fw;
             s->frame_h = fh;
             s->frame_count = fc;
+            snprintf(s->name, sizeof(s->name), "%s", g_sprite_names[i]);
             g_char_count++;
             SDL_Log("sprite %d: %s (%dx%d, %d quadros)", g_char_count,
                     g_sprite_names[i], fw, fh, fc);
@@ -683,13 +684,17 @@ static void load_sprites(SDL_Renderer *renderer)
 #define PLAYER_W 12
 #define PLAYER_H 20
 
+#define VIKING_COUNT 3
+
 typedef struct {
     int x, y;
     int vy;
     int on_ground;
-} Player;
+    int strip; /* índice em g_chars, -1 = sem sprite */
+} VPlayer;
 
-static Player g_player;
+static VPlayer g_vikings[VIKING_COUNT];
+static int g_active;
 
 /* height of the walkable surface inside a 16px tile, per x (from the reference
  * implementation, which mirrors the original game's slope table) */
@@ -754,47 +759,31 @@ static int highest_surface(LevelInfo *lv, int px, int y0, int y1)
     return best;
 }
 
-static int spawn_from_objects(LevelInfo *lv)
+static int strip_for_type(int f6)
 {
-    int pass, i;
+    const char *name = NULL;
+    int i;
 
-    for (pass = 0; pass < 2; pass++) {
-        for (i = 0; i < lv->object_count; i++) {
-            LevelObject *o = &lv->objects[i];
-            if (o->y < 0)
-                continue;
-            if (o->f6 != 2087 && o->f6 != 2093 && o->f6 != 2095)
-                continue;
-            if (pass == 0 && o->f6 != 2087) /* prefere o Erik */
-                continue;
-            g_player.x = o->x + o->w / 2 - PLAYER_W / 2;
-            g_player.y = o->y + o->h - PLAYER_H;
-            return 1;
-        }
-    }
-    return 0;
+    if (f6 == 2087)
+        name = "erik";
+    else if (f6 == 2093)
+        name = "baelog";
+    else if (f6 == 2095)
+        name = "olaf";
+    if (!name)
+        return -1;
+    for (i = 0; i < g_char_count; i++)
+        if (strncmp(g_chars[i].name, name, strlen(name)) == 0)
+            return i;
+    return -1;
 }
 
-static void player_spawn(LevelInfo *lv)
+static int floor_spawn_y(LevelInfo *lv, int cx)
 {
-    int cx = lv->width / 2;
     int ty, found = -1;
 
-    g_player.x = cx - PLAYER_W / 2;
-    g_player.y = lv->height / 2;
-    g_player.vy = 0;
-    g_player.on_ground = 0;
-    if (spawn_from_objects(lv)) { /* ponto de spawn do jogo */
-        if (g_player.x < 0)
-            g_player.x = 0;
-        if (g_player.x > lv->width - PLAYER_W)
-            g_player.x = lv->width - PLAYER_W;
-        if (g_player.y < 0)
-            g_player.y = 0;
-        return;
-    }
     if (lv->tile_px != 16 || !lv->attrs)
-        return;
+        return lv->height / 2;
     /* primeiro piso a partir do meio do mapa (para baixo); senão, para cima */
     for (ty = lv->map_h / 2; ty < lv->map_h; ty++) {
         int a = attr_at(lv, cx >> 4, ty);
@@ -806,70 +795,113 @@ static void player_spawn(LevelInfo *lv)
             if (a && heightmap_for(a) != HEIGHT_EMPTY) { found = ty; break; }
         }
     }
-    if (found >= 0)
-        g_player.y = (found << 4) + heightmap_for(attr_at(lv, cx >> 4, found))[cx & 15] - PLAYER_H;
-    if (g_player.y < 0)
-        g_player.y = 0;
+    if (found < 0)
+        return lv->height / 2;
+    return (found << 4) + heightmap_for(attr_at(lv, cx >> 4, found))[cx & 15] - PLAYER_H;
 }
 
-static void player_update(LevelInfo *lv, int dx, int jump)
+static void viking_place(LevelInfo *lv, VPlayer *p, int x, int y)
 {
-    int feet = g_player.y + PLAYER_H;
+    p->x = x;
+    p->y = y;
+    p->vy = 0;
+    p->on_ground = 0;
+    if (p->x < 0)
+        p->x = 0;
+    if (p->x > lv->width - PLAYER_W)
+        p->x = lv->width - PLAYER_W;
+    if (p->y < 0)
+        p->y = 0;
+}
+
+/* Posiciona os três vikings: usa os objetos de spawn do jogo
+ * (tipos 2087/2093/2095, slot = f5) e cai no piso central para os demais. */
+static void players_spawn(LevelInfo *lv)
+{
+    int cx = lv->width / 2;
+    int i;
+
+    for (i = 0; i < VIKING_COUNT; i++) {
+        g_vikings[i].strip = i < g_char_count ? i : -1;
+        g_vikings[i].x = cx - PLAYER_W / 2 + (i - 1) * 24;
+        g_vikings[i].y = floor_spawn_y(lv, cx);
+        g_vikings[i].vy = 0;
+        g_vikings[i].on_ground = 0;
+    }
+    for (i = 0; i < lv->object_count; i++) {
+        LevelObject *o = &lv->objects[i];
+        int slot, strip;
+
+        if (o->y < 0)
+            continue;
+        strip = strip_for_type(o->f6);
+        if (strip < 0)
+            continue;
+        slot = (o->f5 < VIKING_COUNT) ? (int)o->f5 : 0;
+        viking_place(lv, &g_vikings[slot],
+                     o->x + o->w / 2 - PLAYER_W / 2, o->y + o->h - PLAYER_H);
+        g_vikings[slot].strip = strip;
+    }
+}
+
+static void player_update(LevelInfo *lv, VPlayer *p, int dx, int jump)
+{
+    int feet = p->y + PLAYER_H;
 
     /* horizontal */
     if (dx) {
-        int nx = g_player.x + dx;
+        int nx = p->x + dx;
         int probe = dx > 0 ? nx + PLAYER_W - 1 : nx;
-        int surface = highest_surface(lv, probe, g_player.y, feet - 1);
+        int surface = highest_surface(lv, probe, p->y, feet - 1);
         if (surface >= feet) {
-            g_player.x = nx;
+            p->x = nx;
         } else if (feet - surface <= 6) { /* degrau/rampa: sobe */
-            g_player.x = nx;
-            g_player.y = surface - PLAYER_H;
+            p->x = nx;
+            p->y = surface - PLAYER_H;
         }
     }
 
     /* vertical */
-    g_player.vy += 1;
-    if (g_player.vy > 8)
-        g_player.vy = 8;
-    if (jump && g_player.on_ground) {
-        g_player.vy = -9;
-        g_player.on_ground = 0;
+    p->vy += 1;
+    if (p->vy > 8)
+        p->vy = 8;
+    if (jump && p->on_ground) {
+        p->vy = -9;
+        p->on_ground = 0;
     }
-    if (g_player.vy > 0) {
-        int ny = g_player.y + g_player.vy;
+    if (p->vy > 0) {
+        int ny = p->y + p->vy;
         int bottom = ny + PLAYER_H;
         int col;
         int best = 0x7FFFFFFF;
-        for (col = g_player.x; col < g_player.x + PLAYER_W; col += 4) {
+        for (col = p->x; col < p->x + PLAYER_W; col += 4) {
             int s = highest_surface(lv, col, feet, bottom);
             if (s < best)
                 best = s;
         }
         if (bottom > best) {
-            g_player.y = best - PLAYER_H;
-            g_player.vy = 0;
-            g_player.on_ground = 1;
+            p->y = best - PLAYER_H;
+            p->vy = 0;
+            p->on_ground = 1;
         } else {
-            g_player.y = ny;
-            g_player.on_ground = 0;
+            p->y = ny;
+            p->on_ground = 0;
         }
-    } else if (g_player.vy < 0) {
-        g_player.y += g_player.vy;
-        if (g_player.y < 0) {
-            g_player.y = 0;
-            g_player.vy = 0;
+    } else if (p->vy < 0) {
+        p->y += p->vy;
+        if (p->y < 0) {
+            p->y = 0;
+            p->vy = 0;
         }
-        g_player.on_ground = 0;
+        p->on_ground = 0;
     }
 
-    if (g_player.x < 0)
-        g_player.x = 0;
-    if (g_player.x > lv->width - PLAYER_W)
-        g_player.x = lv->width - PLAYER_W;
-    if (g_player.y > lv->height) /* caiu do mapa */
-        player_spawn(lv);
+    if (p->x < 0)
+        p->x = 0;
+    if (p->x > lv->width - PLAYER_W)
+        p->x = lv->width - PLAYER_W;
+    if (p->y > lv->height) /* caiu do mapa */
+        viking_place(lv, p, lv->width / 2 - PLAYER_W / 2, floor_spawn_y(lv, lv->width / 2));
 }
 
 /* ------------------------------------------------------------------- font */
@@ -1180,7 +1212,7 @@ int main(int argc, char *argv[])
         }
     }
     if (texture)
-        player_spawn(&info);
+        players_spawn(&info);
     if (list_sprites())
         load_sprites(renderer);
     load_font(renderer);
@@ -1242,8 +1274,7 @@ int main(int argc, char *argv[])
                     zoom = zoom % 3 + 1;
                     break;
                 case SDLK_c:
-                    if (g_char_count)
-                        g_player_char = (g_player_char + 1) % g_char_count;
+                    g_active = (g_active + 1) % VIKING_COUNT;
                     break;
                 case SDLK_ESCAPE:
                     done = 1;
@@ -1286,8 +1317,7 @@ int main(int argc, char *argv[])
                     } else if (b == 2) {
                         zoom = zoom % 3 + 1;
                     } else if (b == 3) {
-                        if (g_char_count)
-                            g_player_char = (g_player_char + 1) % g_char_count;
+                        g_active = (g_active + 1) % VIKING_COUNT;
                     }
                 }
                 break;
@@ -1310,7 +1340,7 @@ int main(int argc, char *argv[])
             info.objects = NULL;
             texture = load_level(renderer, current, &info);
             cam_x = cam_y = 0;
-            player_spawn(&info);
+            players_spawn(&info);
         }
 
         if (g_state == STATE_TITLE) {
@@ -1346,7 +1376,7 @@ int main(int argc, char *argv[])
             {
                 int jump = keys[SDL_SCANCODE_Z] || keys[SDL_SCANCODE_SPACE] ||
                            (joy && SDL_JoystickGetButton(joy, 0));
-                player_update(&info, pdx, jump);
+                player_update(&info, &g_vikings[g_active], pdx, jump);
             }
 
             view_w = SCREEN_W / zoom;
@@ -1355,8 +1385,8 @@ int main(int argc, char *argv[])
                 view_w = info.width;
             if (view_h > info.height)
                 view_h = info.height;
-            cam_x = g_player.x + PLAYER_W / 2 - view_w / 2;
-            cam_y = g_player.y + PLAYER_H / 2 - view_h / 2;
+            cam_x = g_vikings[g_active].x + PLAYER_W / 2 - view_w / 2;
+            cam_y = g_vikings[g_active].y + PLAYER_H / 2 - view_h / 2;
             if (cam_x > info.width - view_w) cam_x = info.width - view_w;
             if (cam_y > info.height - view_h) cam_y = info.height - view_h;
             if (cam_x < 0) cam_x = 0;
@@ -1375,13 +1405,28 @@ int main(int argc, char *argv[])
             SDL_RenderClear(renderer);
             SDL_RenderCopy(renderer, texture, &src, &dst);
             if (g_char_count > 0) {
-                SpriteStrip *s = &g_chars[g_player_char % g_char_count];
-                int frame = g_moving ? (SDL_GetTicks() / 100) % s->frame_count : 0;
-                SDL_Rect ssrc = {0, frame * s->frame_h, s->frame_w, s->frame_h};
-                SDL_Rect sdst = {dst.x + (g_player.x + PLAYER_W / 2 - 16 - cam_x) * zoom,
-                                 dst.y + (g_player.y + PLAYER_H - 32 - cam_y) * zoom,
-                                 s->frame_w * zoom, s->frame_h * zoom};
-                SDL_RenderCopyEx(renderer, s->texture, &ssrc, &sdst, 0, NULL, g_facing);
+                int vi;
+                for (vi = 0; vi < VIKING_COUNT; vi++) {
+                    VPlayer *v = &g_vikings[vi];
+                    SpriteStrip *s;
+                    int frame;
+                    SDL_Rect ssrc, sdst;
+                    if (v->strip < 0 || v->strip >= g_char_count)
+                        continue;
+                    s = &g_chars[v->strip];
+                    frame = (vi == g_active && g_moving)
+                                ? (SDL_GetTicks() / 100) % s->frame_count : 0;
+                    ssrc.x = 0;
+                    ssrc.y = frame * s->frame_h;
+                    ssrc.w = s->frame_w;
+                    ssrc.h = s->frame_h;
+                    sdst.x = dst.x + (v->x + PLAYER_W / 2 - 16 - cam_x) * zoom;
+                    sdst.y = dst.y + (v->y + PLAYER_H - 32 - cam_y) * zoom;
+                    sdst.w = s->frame_w * zoom;
+                    sdst.h = s->frame_h * zoom;
+                    SDL_RenderCopyEx(renderer, s->texture, &ssrc, &sdst, 0, NULL,
+                                     vi == g_active ? g_facing : SDL_FLIP_NONE);
+                }
             }
         } else {
             SDL_Rect full = {0, 0, SCREEN_W, SCREEN_H};
