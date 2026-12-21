@@ -148,6 +148,13 @@ completo não está mapeado.
 35 níveis em cada diretório, com os mesmos nomes, mas **nenhum arquivo é
 idêntico** entre as versões DOS e Windows.
 
+Os `.LVL` do DOS são o mesmo container `DATA` dos bancos de som, com um
+diretório nomeado no fim (antes do marcador `RRLC`): `MAPD` (mapa), `MOBD`
+(objetos móveis/entidades), `CPLC` (paleta), `BOXD` (em 33 dos 35) e `RECD`
+(em 7). Os ponteiros usam o mesmo estilo do `SLV` (entradas com bit 30 como
+flag). O `MOBD` é a base das entidades do jogo; o layout interno dos blocos
+ainda não está decodificado.
+
 ## Ferramenta
 
 ```powershell

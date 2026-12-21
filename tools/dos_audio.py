@@ -784,6 +784,45 @@ def parse_data_dat(data):
 
 
 # ---------------------------------------------------------------------------
+# níveis DOS: container DATA dos .LVL
+# ---------------------------------------------------------------------------
+
+
+def parse_lvl(data):
+    """Lê o diretório nomeado de um .LVL do DOS (container 'DATA').
+
+    O diretório fica antes do marcador 'RRLC', no fim do arquivo, com
+    entradas de 8 bytes [id de 4 letras][u32 offset]. Os blocos conhecidos:
+    MAPD (mapa), MOBD (objetos móveis), CPLC (paleta), BOXD e RECD.
+    """
+    if data[:4] != b"DATA":
+        raise ValueError("não é um LVL DATA")
+    rrlc = data.rfind(b"RRLC")
+    if rrlc < 0:
+        raise ValueError("sem RRLC")
+    chunks = {}
+    for pos in range(max(0, rrlc - 128), rrlc - 8, 4):
+        cid = data[pos:pos + 4]
+        if len(cid) == 4 and cid.isalpha() and cid.isupper():
+            off = u32le(data, pos + 4)
+            if off < len(data):
+                chunks.setdefault(cid.decode("ascii"), off)
+    return {"bytes": len(data), "rrlc_pos": rrlc, "chunks": chunks}
+
+
+def scan_dos_levels(dos):
+    folder = dos / "DOS"
+    levels = []
+    if not folder.is_dir():
+        return levels
+    for lvl_path in sorted(folder.glob("*.LVL")):
+        info = parse_lvl(lvl_path.read_bytes())
+        info["file"] = lvl_path.name
+        levels.append(info)
+    return levels
+
+
+# ---------------------------------------------------------------------------
 # níveis DOS/WIN95
 # ---------------------------------------------------------------------------
 
@@ -1022,9 +1061,17 @@ def main(argv=None):
 
     print("== níveis (DOS/WIN95) ==")
     index["levels"] = scan_levels(dos)
+    index["dos_levels"] = scan_dos_levels(dos)
     for sub in ("DOS", "WIN95"):
         if sub in index["levels"]:
             print("  %s: %d .LVL" % (sub, index["levels"][sub]["count"]))
+    if index["dos_levels"]:
+        ids = Counter()
+        for lvl in index["dos_levels"]:
+            ids.update(lvl["chunks"].keys())
+        print("  DOS .LVL: %d arquivos, blocos: %s" % (
+            len(index["dos_levels"]),
+            ", ".join("%s:%d" % (k, v) for k, v in sorted(ids.items()))))
 
     index_path = out / "index.json"
     index_path.write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
