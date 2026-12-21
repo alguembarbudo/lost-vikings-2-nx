@@ -40,6 +40,8 @@ typedef struct {
     char file[160];
     char short_name[48];
     int width, height;
+    int id;
+    int next;
 } LevelEntry;
 
 typedef struct {
@@ -115,13 +117,16 @@ static int read_manifest(void)
             if (eol)
                 *eol = '\0';
             if (line[0] && line[0] != '#' && g_level_count < MAX_LEVELS) {
-                char *fields[6];
-                if (split_tabs(line, fields, 6) == 6) {
+                char *fields[7];
+                int n = split_tabs(line, fields, 7);
+                if (n >= 6) {
                     LevelEntry *e = &g_levels[g_level_count++];
                     snprintf(e->short_name, sizeof(e->short_name), "%s", fields[1]);
                     snprintf(e->file, sizeof(e->file), "%s", fields[3]);
                     e->width = atoi(fields[4]);
                     e->height = atoi(fields[5]);
+                    e->id = atoi(fields[0]);
+                    e->next = (n >= 7) ? atoi(fields[6]) : -1;
                 }
             }
             line = eol ? eol + 1 : NULL;
@@ -242,8 +247,21 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     return texture;
 }
 
-static SDL_Texture *load_level(SDL_Renderer *renderer, int idx, LevelInfo *info)
+/* próximo nível na ordem do jogo (campo next_level do def), com fallback */
+static int next_level_index(int current)
 {
+    int nxt = g_levels[current].next;
+    int i;
+
+    if (nxt >= 0 && nxt != 0xFFFF) {
+        for (i = 0; i < g_level_count; i++)
+            if (g_levels[i].id == nxt)
+                return i;
+    }
+    return (current + 1) % g_level_count;
+}
+
+static SDL_Texture *load_level(SDL_Renderer *renderer, int idx, LevelInfo *info){
     char path[512];
     size_t size = 0;
     Uint8 *data;
@@ -1143,7 +1161,8 @@ int main(int argc, char *argv[])
                     if (current > 0) { current--; reload = 1; }
                     break;
                 case SDLK_e: case SDLK_PAGEDOWN:
-                    if (current + 1 < g_level_count) { current++; reload = 1; }
+                    current = next_level_index(current);
+                    reload = 1;
                     break;
                 case SDLK_LEFTBRACKET:
                     play_music((g_music_index - 1 + g_track_count) % g_track_count);
@@ -1202,8 +1221,8 @@ int main(int argc, char *argv[])
                     } else if (b == 6 && current > 0) { /* (L) */
                         current--;
                         reload = 1;
-                    } else if (b == 7 && current + 1 < g_level_count) { /* (R) */
-                        current++;
+                    } else if (b == 7) { /* (R): segue next_level do jogo */
+                        current = next_level_index(current);
                         reload = 1;
                     } else if (b == 2) {
                         zoom = zoom % 3 + 1;

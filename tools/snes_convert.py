@@ -845,6 +845,7 @@ def step_levels(dec_by_idx, names):
             tm, mw, mh, bgm if has_bg else None,
             r["bg_width"] if has_bg else 0, r["bg_height"] if has_bg else 0,
             pal, preview))
+        engine_index[-1]["next"] = r["next_level"]
         fg.save(os.path.join(ldir, "fg.png"))
         if has_bg:
             bg.save(os.path.join(ldir, "bg.png"))
@@ -896,10 +897,11 @@ def step_levels(dec_by_idx, names):
     json.dump({"count": len(index), "levels": index},
               open(os.path.join(outroot, "index.json"), "w"), indent=1)
     with open(os.path.join(engine_dir, "levels.txt"), "w", encoding="ascii") as f:
-        f.write("# id\tshort\tname\tfile\twidth\theight\n")
+        f.write("# id\tshort\tname\tfile\twidth\theight\tnext\n")
         for e in engine_index:
-            f.write("%d\t%s\t%s\tlevels/%s\t%d\t%d\n" % (
-                e["index"], e["short"], e["short"], e["file"], e["width"], e["height"]))
+            f.write("%d\t%s\t%s\tlevels/%s\t%d\t%d\t%d\n" % (
+                e["index"], e["short"], e["short"], e["file"], e["width"], e["height"],
+                e.get("next", -1)))
     print("levels: %d -> %s" % (len(index), outroot))
     print("engine: %d níveis -> %s" % (len(engine_index), engine_dir))
     return defs, palettes_out
