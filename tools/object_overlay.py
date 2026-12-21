@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Desenha a lista de objetos de um nível sobre o preview, colorindo por tipo.
+
+Uso:
+    python tools/object_overlay.py 063_w3_a3_drnk
+    python tools/object_overlay.py 063_w3_a3_drnk --scale 3 --out build/objects/overlay.png
+
+As caixas são coloridas pelo campo f6 (tipo da entidade) e rotuladas com ele;
+objetos fora da área visível (x/y negativos) são ignorados.
+"""
+import argparse
+import hashlib
+import json
+import os
+
+from PIL import Image, ImageDraw
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LEVELS = os.path.join(REPO, "build", "snes_assets", "levels")
+
+
+def color_for(value):
+    h = hashlib.md5(str(value).encode()).digest()
+    return (60 + h[0] % 196, 60 + h[1] % 196, 60 + h[2] % 196)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("level", help="nome do diretório do nível (ex. 063_w3_a3_drnk)")
+    ap.add_argument("--scale", type=int, default=2, help="fator de escala (default 2)")
+    ap.add_argument("--out", default=None, help="PNG de saída")
+    args = ap.parse_args()
+
+    level_dir = os.path.join(LEVELS, args.level)
+    meta = json.load(open(os.path.join(level_dir, "meta.json"), encoding="utf-8"))
+    img = Image.open(os.path.join(level_dir, "preview.png")).convert("RGB")
+    big = img.resize((img.width * args.scale, img.height * args.scale), Image.NEAREST)
+    draw = ImageDraw.Draw(big)
+    seen = {}
+    for obj in meta["objects"]:
+        x, y, w, h, _f5, f6, _f7 = obj
+        color = color_for(f6)
+        seen.setdefault(f6, color)
+        if x < 0 or y < 0:
+            continue
+        draw.rectangle([x * args.scale, y * args.scale,
+                        (x + w) * args.scale - 1, (y + h) * args.scale - 1],
+                       outline=color, width=2)
+        draw.text((x * args.scale, y * args.scale), str(f6), fill=color)
+    out = args.out or os.path.join(REPO, "build", "objects", args.level + "_objs.png")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    big.save(out)
+    print("%s -> %s" % (args.level, out))
+    print("tipos: %s" % ", ".join("%d" % k for k in sorted(seen)))
+
+
+if __name__ == "__main__":
+    main()
