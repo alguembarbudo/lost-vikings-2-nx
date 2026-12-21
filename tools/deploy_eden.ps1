@@ -12,6 +12,7 @@ param(
     [string]$Nro = (Join-Path $PSScriptRoot "..\engine\lost-vikings-2-nx.nro"),
     [string]$Assets = (Join-Path $PSScriptRoot "..\build\engine_assets"),
     [string]$DosAudio = (Join-Path $PSScriptRoot "..\build\dos_audio"),
+    [string]$DosRoot = "$env:USERPROFILE\Downloads\LV2iso",
     [switch]$SkipMedia
 )
 
@@ -57,6 +58,16 @@ if (-not $SkipMedia) {
         $dst = Join-Path $dest "assets\sfx\sound"
         New-Item -ItemType Directory -Force $dst | Out-Null
         Get-ChildItem $sfx -Filter "*.wav" | ForEach-Object { Copy-File $_.FullName (Join-Path $dst $_.Name) }
+    }
+    $fmv = Join-Path $DosRoot "FMV"
+    if (Test-Path $fmv) {
+        $dst = Join-Path $dest "assets\fmv"
+        New-Item -ItemType Directory -Force $dst | Out-Null
+        Get-ChildItem $fmv -Filter "*.VB" | ForEach-Object {
+            $target = Join-Path $dst ($_.Name.ToLower())
+            if ((Test-Path $target) -and ((Get-Item $target).Length -eq $_.Length)) { return }
+            Copy-File $_.FullName $target
+        }
     }
 }
 

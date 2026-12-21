@@ -4,12 +4,13 @@
  *
  * Loads SNES levels exported by tools/snes_convert.py (LVM2: indexed tiles
  * + foreground/background tilemaps) from the SD card, composites them once
- * into a texture and shows them with a pannable camera. Also loops the DOS
- * music tracks (WAV) found on the SD card.
+ * into a texture and shows them with a pannable camera. Loops the DOS music
+ * tracks (WAV), mixes SFX and can play the DOS FMV intro (VBV1).
  *
- * Controls: stick / D-pad / arrow keys pan, Q/E or L/R switches level,
- * ZL/ZR or [ ] switches music, A pauses the music, TAB cycles the zoom,
- * (+) exits.
+ * Controls: stick / D-pad / arrow keys move, A jumps, B plays the next SFX,
+ * C switches character, Q/E switches level, ZL/ZR switches music,
+ * P pauses the music, TAB cycles the zoom, (+) exits. On the title screen
+ * A/Start starts the game and Y plays the intro movie.
  */
 
 #include <ctype.h>
@@ -21,13 +22,16 @@
 #include <switch.h>
 #include <SDL.h>
 
+#include "vb.h"
+
 #define SCREEN_W 1280
 #define SCREEN_H 720
 #define MAX_LEVELS 256
 
 /* tried in order until assets/levels.txt is found */
+#define ASSET_ROOT "sdmc:/switch/lost-vikings-2-nx"
 static const char *ASSET_ROOTS[] = {
-    "sdmc:/switch/lost-vikings-2-nx",
+    ASSET_ROOT,
     "romfs:/",
     NULL,
 };
@@ -47,6 +51,27 @@ typedef struct {
 static LevelEntry g_levels[MAX_LEVELS];
 static int g_level_count;
 static char g_root[256];
+static FILE *g_log;
+
+/* além do log padrão, grava as mensagens em sdmc:/switch/lost-vikings-2-nx/engine.log */
+static void log_to_file(void *userdata, int category, SDL_LogPriority priority,
+                        const char *message)
+{
+    (void)userdata;
+    (void)category;
+    (void)priority;
+    if (g_log) {
+        fprintf(g_log, "%s\n", message);
+        fflush(g_log);
+    }
+}
+
+static void open_log(void)
+{
+    g_log = fopen(ASSET_ROOT "/engine.log", "w");
+    if (g_log)
+        SDL_LogSetOutputFunction(log_to_file, NULL);
+}
 
 static Uint16 rd16(const Uint8 *p)
 {
@@ -263,6 +288,9 @@ static int g_music_paused;
 static SDL_AudioDeviceID g_audio;
 static int g_audio_rate;
 static Voice g_voices[MAX_VOICES];
+static Track g_movie;
+static size_t g_movie_pos;
+static volatile int g_movie_active;
 
 static char g_sfx_names[1024][192];
 static int g_sfx_count;
@@ -407,7 +435,12 @@ static void audio_callback(void *userdata, Uint8 *stream, int len)
     (void)userdata;
     for (i = 0; i < n; i++) {
         Sint16 m = 0;
-        if (!g_music_paused && g_music.pcm && g_music.len) {
+        if (g_movie_active && g_movie.pcm) {
+            if (g_movie_pos < g_movie.len / 2)
+                m = ((const Sint16 *)g_movie.pcm)[g_movie_pos++];
+            else
+                g_movie_active = 0;
+        } else if (!g_music_paused && g_music.pcm && g_music.len) {
             size_t samples = g_music.len / 2;
             if (g_music_pos >= samples)
                 g_music_pos = 0;
@@ -897,6 +930,126 @@ static void draw_title(SDL_Renderer *renderer)
         draw_text_centered(renderer, SCREEN_H - 72, 2, "PRESS START");
 }
 
+/* ------------------------------------------------------------------ movies */
+
+static void movie_audio_start(const Uint8 *pcm, size_t len, int rate)
+{
+    SDL_AudioCVT cvt;
+    int needed;
+
+    if (!g_audio || !pcm || !len)
+        return;
+    needed = SDL_BuildAudioCVT(&cvt, AUDIO_U8, 1, rate, AUDIO_S16SYS, 1, g_audio_rate);
+    if (needed < 0)
+        return;
+    cvt.len = (int)len;
+    cvt.buf = SDL_malloc((size_t)len * (needed ? cvt.len_mult : 1));
+    if (!cvt.buf)
+        return;
+    memcpy(cvt.buf, pcm, len);
+    if (needed)
+        SDL_ConvertAudio(&cvt);
+    SDL_LockAudioDevice(g_audio);
+    SDL_free(g_movie.pcm);
+    g_movie.pcm = cvt.buf;
+    g_movie.len = needed ? cvt.len_cvt : (Uint32)len;
+    g_movie_pos = 0;
+    g_movie_active = 1;
+    SDL_UnlockAudioDevice(g_audio);
+}
+
+static void movie_audio_stop(void)
+{
+    if (!g_audio)
+        return;
+    SDL_LockAudioDevice(g_audio);
+    g_movie_active = 0;
+    SDL_UnlockAudioDevice(g_audio);
+    SDL_free(g_movie.pcm);
+    g_movie.pcm = NULL;
+    g_movie.len = 0;
+}
+
+/* toca um filme VBV1 (B/Start/Esc pulam) */
+static void play_movie(SDL_Renderer *renderer, const char *path)
+{
+    VbMovie movie;
+    SDL_Texture *texture;
+    Uint32 *argb;
+    SDL_Rect dst;
+    Uint32 start, elapsed = 0;
+    int scale, w, h, was_paused;
+
+    SDL_Log("filme: %s", path);
+    if (!vb_open(&movie, path)) {
+        SDL_Log("falha ao abrir %s", path);
+        return;
+    }
+    w = movie.width;
+    h = movie.height;
+    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
+                                SDL_TEXTUREACCESS_STREAMING, w, h);
+    argb = SDL_malloc((size_t)w * h * 4);
+    if (!texture || !argb) {
+        SDL_free(argb);
+        if (texture)
+            SDL_DestroyTexture(texture);
+        vb_close(&movie);
+        return;
+    }
+    scale = SCREEN_W / w;
+    if (SCREEN_H / h < scale)
+        scale = SCREEN_H / h;
+    if (scale < 1)
+        scale = 1;
+    dst.w = w * scale;
+    dst.h = h * scale;
+    dst.x = (SCREEN_W - dst.w) / 2;
+    dst.y = (SCREEN_H - dst.h) / 2;
+
+    was_paused = g_music_paused;
+    g_music_paused = 1;
+    movie_audio_start(movie.audio, movie.audio_size, movie.rate);
+
+    start = SDL_GetTicks();
+    for (;;) {
+        SDL_Event ev;
+        Uint32 dur = vb_next_frame(&movie);
+        int skip = 0;
+
+        if (dur == 0)
+            break;
+        vb_frame_argb(&movie, argb);
+        SDL_UpdateTexture(texture, NULL, argb, w * 4);
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        SDL_RenderClear(renderer);
+        SDL_RenderCopy(renderer, texture, NULL, &dst);
+        SDL_RenderPresent(renderer);
+        elapsed += dur;
+        while ((SDL_GetTicks() - start) < elapsed) {
+            if (SDL_PollEvent(&ev)) {
+                if (ev.type == SDL_QUIT ||
+                    (ev.type == SDL_KEYDOWN &&
+                     (ev.key.keysym.sym == SDLK_ESCAPE || ev.key.keysym.sym == SDLK_RETURN)) ||
+                    (ev.type == SDL_JOYBUTTONDOWN && ev.jbutton.which == 0 &&
+                     (ev.jbutton.button == 1 || ev.jbutton.button == 10))) {
+                    skip = 1;
+                    break;
+                }
+            }
+            SDL_Delay(2);
+        }
+        if (skip)
+            break;
+    }
+    movie_audio_stop();
+    g_music_paused = was_paused;
+    SDL_Log("filme: fim");
+    SDL_free(argb);
+    SDL_DestroyTexture(texture);
+    vb_close(&movie);
+}
+
 int main(int argc, char *argv[])
 {
     SDL_Window *window;
@@ -913,6 +1066,7 @@ int main(int argc, char *argv[])
     (void)argc;
     (void)argv;
 
+    open_log();
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK) < 0) {
         SDL_Log("SDL_Init: %s", SDL_GetError());
@@ -964,6 +1118,7 @@ int main(int argc, char *argv[])
 
     while (!done) {
         int reload = 0;
+        int want_movie = 0;
 
         while (SDL_PollEvent(&event)) {
             switch (event.type) {
@@ -976,6 +1131,8 @@ int main(int argc, char *argv[])
                     if (sym == SDLK_RETURN || sym == SDLK_SPACE || sym == SDLK_a) {
                         g_state = STATE_GAME;
                         reload = 1;
+                    } else if (sym == SDLK_v) {
+                        want_movie = 1;
                     } else if (sym == SDLK_ESCAPE) {
                         done = 1;
                     }
@@ -1024,6 +1181,8 @@ int main(int argc, char *argv[])
                         if (b == 0 || b == 10) {
                             g_state = STATE_GAME;
                             reload = 1;
+                        } else if (b == 3) {
+                            want_movie = 1;
                         }
                         break;
                     }
@@ -1059,6 +1218,11 @@ int main(int argc, char *argv[])
             }
         }
 
+        if (want_movie) {
+            char path[512];
+            snprintf(path, sizeof(path), "%s/assets/fmv/intro.vb", g_root);
+            play_movie(renderer, path);
+        }
         if (reload) {
             if (texture)
                 SDL_DestroyTexture(texture);
@@ -1190,5 +1354,7 @@ int main(int argc, char *argv[])
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
+    if (g_log)
+        fclose(g_log);
     return 0;
 }

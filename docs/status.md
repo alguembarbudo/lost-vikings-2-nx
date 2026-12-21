@@ -33,17 +33,21 @@ Atualizado em 2026-12.
 ### Motor (Switch)
 
 - Esqueleto do motor em `engine/` (C, SDL2 + libnx): tela inicial (arte do
-  menu + título), e no jogo lê os 47 níveis SNES exportados (`LVM2`: tiles
-  indexados + tilemaps) do SD card, compõe a imagem, desenha um viking
-  controlável (`LSP2`) com física de plataforma (gravidade, pulo, colisão
-  com chão e rampas), escreve o nome do nível com a fonte do jogo (`LFT2`)
-  e toca as músicas DOS em loop, com mixer de SFX (8 vozes) e audição dos
-  sons extraídos. Compila para `lost-vikings-2-nx.nro` com devkitA64.
+  menu + título + intro em FMV), e no jogo lê os 47 níveis SNES exportados
+  (`LVM2`: tiles indexados + tilemaps) do SD card, compõe a imagem, desenha
+  um viking controlável (`LSP2`) com física de plataforma (gravidade, pulo,
+  colisão com chão e rampas), escreve o nome do nível com a fonte do jogo
+  (`LFT2`) e toca as músicas DOS em loop, com mixer de SFX (8 vozes) e
+  audição dos sons extraídos. Compila para `lost-vikings-2-nx.nro` com
+  devkitA64.
+- Decodificador VBV1 em C (`engine/source/vb.c`), validado hash a hash
+  contra a implementação em Python (1205 quadros do INTRO).
 
 ## Pendente
 
 ### Motor (Switch)
 
+- Tela cheia/modo dock, configurações e menu de opções.
 - Colisão de teto e dos demais atributos do tilemap (água/perigo/escada).
 - Desenhar os objetos do nível (os 3 últimos campos da lista ainda não
   estão mapeados - parecem referenciar VRAM em runtime).
