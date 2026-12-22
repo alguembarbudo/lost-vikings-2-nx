@@ -98,8 +98,9 @@ global de despacho de entidades.
   `param2`, mantendo o layout binário LVM2 inalterado.
 - Os spawns identificam a família de sprite por `param1` e escolhem o slot
   por `kind`.
-- A interação de InfoBox exige `param1 = 36` e procura o texto de `param2`
-  em `TXT2`.
+- A interação ainda usa `param1=36` como filtro provisório observado no
+  STRT. O ID de cadeia `param2` só é convertido para texto por crosswalk
+  explícito; atualmente apenas `0x106 -> TXT2[31]` está documentado.
 - O overlay de depuração mostra `kind/param1/param2` e usa os deslocamentos
   centrais para desenhar a caixa aproximada.
 
