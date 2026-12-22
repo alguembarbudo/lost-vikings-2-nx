@@ -147,7 +147,10 @@ superior em potências de dois (por exemplo `0x0200`, `0x0400`, ...,
 o ID da mensagem e que o byte superior carregue flags/qualificadores. A
 função exata de cada bit do byte superior ainda não foi identificada, e a
 validação de todas as 565 entradas continua pendente. Não apagar nem
-normalizar o byte superior ao analisar outros comportamentos.
+normalizar o byte superior ao analisar outros comportamentos. A ferramenta
+`tools/audit_snes_object_param2.py` foi adicionada para cruzar os metadados
+dos 47 níveis com `text/texts.json`, gerando CSV, resumo JSON e relatório
+agrupado por `param1/kind` e byte baixo.
 
 O motor agora tenta resolver o byte baixo para objetos filtrados pela
 heurística provisória `param1=36`, registra o valor bruto, byte superior,
