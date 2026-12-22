@@ -100,7 +100,7 @@ O passo `levels` também grava `build/engine_assets/`, consumido por
   `bg_h`, `bpp`) seguido da paleta RGB, do tilemap de frente, do tilemap de
   fundo (se houver), dos tiles indexados (transparente = índice 0) e, no fim,
   a lista de objetos do nível: `u16 nº` + por objeto
-  `i16 x, i16 y, u16 w, u16 h, u16 f5, u16 f6, u16 f7`.
+  `i16 x, i16 y, u16 center_x, u16 center_y, u16 kind, u16 param1, u16 param2`.
 
 O motor compõe a imagem a partir dos tilemaps (fundo primeiro, frente por
 cima) e aplica flip só nos níveis 8bpp - o tilemap 4bpp ignora atributos. A
