@@ -465,3 +465,51 @@ O despacho em 0x4966 é por **opcode de script**, não por `kind` diretamente: o
 5. Manter separados o dispatcher de bytecode e o carregamento dos registros de sete words até que o elo entre eles seja demonstrado.
 
 A suíte automatizada do disassembler passou no GitHub Actions run #21 (workflow “65C816 disassembler tests”) para o commit `b6d1ef1ec2a0b1cad03f61929c7cde08c5320d2f`. Isso valida os testes da ferramenta, não a análise local da ROM.
+
+
+## Cadeia parcial de ponteiro de script no banco $82 (2026-12-22; evidência local OpenCode)
+
+A atualização mais recente da investigação local acrescenta uma ligação concreta
+entre a rotina de preparação e o interpretador:
+
+- Em `0x7541` (`$80:D541`), a sequência reportada é
+  `JSR $915F; CLC; ADC #$8000; STA $26; LDA #$0082; STA $28; RTS`.
+  O ponteiro longo `$26/$27/$28` é montado com banco `$82` e offset derivado
+  do retorno de `$915F`, acrescido de `$8000`.
+- Em `0x4949..0x494E`, `LDY #$0003; LDA [$26],Y; STA $0DB7,X` copia
+  o word no deslocamento +3 do registro apontado por `$26` para
+  `$0DB7/$0DB8`.
+- Em `0x492F..0x4934`, `LDA $0DDF,X; STA $66` coloca o byte de
+  `$0DDF,X` no byte de banco do ponteiro de script `$64..$66`.
+  O teste `BEQ` no caminho espacial é compatível com banco zero significando
+  ausência de script, mas essa interpretação ainda precisa ser confirmada
+  contra todos os escritores/consumidores.
+- Em `0x4934..0x4944`, a condição baseada em `$100F,X & $0200` decide
+  se consulta `$1177,X`; o bit de sinal de `$1177,X` encerra o script
+  daquela entidade.
+
+Modelo parcial atualizado:
+
+```
+seleção de registro -> $26/$28 (banco $82, origem via $915F)
+                  -> [$26]+3 -> $0DB7/$0DB8 (offset)
+                  -> $0DDF,X -> $66 (banco)
+                  -> $64..$66 -> leitura de opcode -> JSR ($E06C,X)
+```
+
+O elo inicial (quem seleciona o registro e prepara `$26/$28`) e a origem
+dos valores gravados em `$0DDF` ainda não foram demonstrados. Portanto,
+não afirmar ainda que o offset +3 ou o banco sejam campos diretos do registro
+STRT de sete words.
+
+### Correção sobre os destinos da tabela
+
+A tabela de dispatch aceita endereços que não são necessariamente limites
+independentes de função. A análise corrigida encontrou compartilhamento de
+cauda em `$C97B/$C97C` e entrada sobreposta em `$E990/$E992` (neste
+último caso, o segundo destino começa em byte que também é operando da
+instrução iniciada em `$E990`). Logo, a contagem de 232 destinos distintos
+não equivale a 232 handlers independentes. A validação deve classificar
+cada destino como início, cauda compartilhada, entrada sobreposta ou ainda
+não resolvido.
+
