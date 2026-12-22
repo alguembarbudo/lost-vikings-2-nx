@@ -103,3 +103,35 @@ Para `JSR (abs,X)`, a tabela indireta é lida no Program Bank. A caveat 7.9, p. 
 ## Segurança de dados
 
 Este documento contém apenas resumo técnico e endereços reportados. Não adicionar ROM, ISO, WAV, executáveis, dumps integrais ou relatórios privados de análise.
+
+
+## Região de código compartilhado `$E2F8-$EEDF` e tabela `$8960`
+
+> Atualização reportada em 2026-12-22; proveniência e limitações iguais às da seção inicial. Esta é uma análise estática local fornecida pelo usuário/OpenCode, não reproduzida independentemente.
+
+Foi identificada em `$80:8960` uma sequência de 53 ponteiros para endereços entre `$E2F8` e `$EEDF`. Os valores são estritamente crescentes e distintos. Isso é compatível com uma jump table de rotinas contíguas, mas o índice, o consumidor e a semântica não foram demonstrados; também permanece possível que os valores sejam offsets ou outra estrutura de dados. A classificação fica como **hipótese forte, não fato confirmado**.
+
+Cruzamento dos 232 destinos reportados da tabela `$E06C` com os 53 endereços de `$8960`:
+
+- Nenhum destino de handler coincide exatamente com uma das 53 entradas.
+- 27 handlers saltam para dentro do intervalo `$E2F8-$EEDF`.
+- O mapeamento desses 27 saltos indica que **todos chegam ao meio de trechos associados às entradas**, não ao início de uma das 53 entradas.
+- Tipos: 23 branches (`BEQ` 15, `BNE` 6, `BCC` 2) e 4 chamadas `JSR`.
+- O endereço `$E4C7` (entrada 7 na sequência de 53, segundo a indexação reportada) é alcançado por seis handlers: opcodes 23, 41, 46, 159, 168 e 169. `$EE3F` (entrada 49) é alcançado por dois; a entrada 31 também por dois; os demais destinos reportados aparecem uma vez cada.
+
+### Interpretação conservadora
+
+A evidência favorece que `$E2F8-$EEDF` seja uma região ampla de código auxiliar compartilhado, com handlers da VM entrando em pontos internos para reutilizar lógica ou caminhos específicos. Isso não estabelece que a tabela `$8960` seja um subdispatcher de `$E06C`: a interseção de destinos exatos é zero e os saltos observados não chegam ao início das 53 entradas.
+
+O fato de todos os saltos caírem em posições internas também não prova, por si só, que os 53 valores sejam inícios de rotina. Portanto, não nomear nem atribuir função à tabela sem localizar seu consumidor e observar como o índice é calculado.
+
+### Próxima análise candidata
+
+Examinar os quatro `JSR` que chamam `$E4C7` e comparar com os handlers que chegam a essa região por branch:
+
+1. registrar o contexto de A, X, Y e flags antes da chamada/branch;
+2. identificar leituras de RAM ou argumentos indiretos no trecho compartilhado;
+3. observar efeitos em memória e registradores, e o que os callers usam após o retorno;
+4. comparar os seis handlers para separar contrato comum de diferenças de entrada.
+
+Esse trabalho pode caracterizar `$E4C7` como helper compartilhado e talvez revelar a origem de parâmetros/índice. Não resolve automaticamente o consumidor da tabela `$8960`.
