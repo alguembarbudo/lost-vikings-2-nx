@@ -161,6 +161,13 @@ diretório nomeado no fim (antes do marcador `RRLC`): `MAPD` (mapa), `MOBD`
 flag). O `MOBD` é a base das entidades do jogo; o layout interno dos blocos
 ainda não está decodificado.
 
+`parse_lvl()` agora percorre as entradas nomeadas de 8 bytes para trás a
+partir do alinhamento antes de `RRLC`, preservando a posição e o offset de
+cada entrada em `index.json`. A leitura foi conferida contra os 35 níveis da
+instalação DOS local; os nomes e offsets coincidem com o inventário anterior.
+Isso só fecha a camada externa do contêiner: não decodifica os dados internos
+de `MAPD` ou `MOBD`.
+
 ## Ferramenta
 
 ```powershell

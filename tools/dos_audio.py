@@ -806,22 +806,49 @@ def parse_lvl(data):
     """Lê o diretório nomeado de um .LVL do DOS (container 'DATA').
 
     O diretório fica antes do marcador 'RRLC', no fim do arquivo, com
-    entradas de 8 bytes [id de 4 letras][u32 offset]. Os blocos conhecidos:
-    MAPD (mapa), MOBD (objetos móveis), CPLC (paleta), BOXD e RECD.
+    entradas contíguas de 8 bytes [id de 4 letras][u32 offset], precedidas
+    por até 8 bytes zero de alinhamento. Os blocos conhecidos: MAPD (mapa),
+    MOBD (objetos móveis), CPLC (paleta), BOXD e RECD.
     """
     if data[:4] != b"DATA":
         raise ValueError("não é um LVL DATA")
     rrlc = data.rfind(b"RRLC")
     if rrlc < 0:
         raise ValueError("sem RRLC")
-    chunks = {}
-    for pos in range(max(0, rrlc - 128), rrlc - 8, 4):
+
+    # Walk backward from the directory trailer. Unlike scanning every four
+    # bytes in a broad window, this follows the observed 8-byte record layout
+    # and cannot mistake a FourCC embedded in a level payload for a directory
+    # entry. The observed files have zero padding immediately before RRLC.
+    pos = rrlc - 8
+    while pos >= 0 and data[pos:pos + 8] == b"\0" * 8:
+        pos -= 8
+
+    entries = []
+    while pos >= 0 and pos + 8 <= rrlc:
         cid = data[pos:pos + 4]
-        if len(cid) == 4 and cid.isalpha() and cid.isupper():
-            off = u32le(data, pos + 4)
-            if off < len(data):
-                chunks.setdefault(cid.decode("ascii"), off)
-    return {"bytes": len(data), "rrlc_pos": rrlc, "chunks": chunks}
+        off = u32le(data, pos + 4)
+        if not (cid.isalpha() and cid.isupper() and off < len(data)):
+            break
+        entries.append({
+            "name": cid.decode("ascii"),
+            "offset": off,
+            "directory_pos": pos,
+        })
+        pos -= 8
+
+    entries.reverse()
+    if not entries:
+        raise ValueError("diretório nomeado não encontrado antes de RRLC")
+    chunks = {}
+    for entry in entries:
+        chunks.setdefault(entry["name"], entry["offset"])
+    return {
+        "bytes": len(data),
+        "rrlc_pos": rrlc,
+        "directory_entries": entries,
+        "chunks": chunks,
+    }
 
 
 def scan_dos_levels(dos):

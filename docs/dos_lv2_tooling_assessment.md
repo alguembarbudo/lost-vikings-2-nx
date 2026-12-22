@@ -16,7 +16,9 @@ A instalação indicada pelo usuário está presente em `C:\Users\dias\Downloads
 - `SPEECH/`: 725 arquivos WAV;
 - executáveis `LOSTV.EXE` e `LOSTV95.EXE`.
 
-`tools/dos_audio.py` já lê o diretório nomeado no fim dos `.LVL` e identifica `MAPD`, `MOBD`, `CPLC`, `BOXD` e `RECD`. A leitura atual é de inventário: os blocos internos de mapa e objetos ainda não viraram uma representação visual ou semântica. O código também usa uma busca heurística numa janela final de 128 bytes para achar as entradas.
+`tools/dos_audio.py` já lê o diretório nomeado no fim dos `.LVL` e identifica `MAPD`, `MOBD`, `CPLC`, `BOXD` e `RECD`. A leitura atual é de inventário: os blocos internos de mapa e objetos ainda não viraram uma representação visual ou semântica. O parser agora segue os registros contíguos de 8 bytes antes de `RRLC` e preserva posição e offset. Conferi com os 35 níveis DOS e os 35 Windows; as entradas e sua ordem coincidiram com o inventário anterior.
+
+Uma busca exploratória por bytes `LRCS` encontrou quatro ocorrências em 33 níveis e uma em `DEATH.LVL` e `WAIT.LVL`. Em `D1.LVL`, alvos de ponteiros de `MAPD` e `MOBD` levam a estruturas que começam com oito bytes seguidos de `LRCS`, campos little-endian e uma tabela de offsets. `LRCS` pode representar um FourCC `SCRL` guardado little-endian, mas sua função ainda é hipótese. Esse marcador não prova que a compressão LV1 se aplica aos dados LV2.
 
 ## O que pode ser reaproveitado
 
@@ -26,8 +28,8 @@ A estrutura externa não é diretamente compatível: a biblioteca LV1 espera `DA
 
 ## Caminho técnico recomendado
 
-1. Tornar o leitor de `.LVL` explícito e verificável: localizar e validar as entradas `tag + offset`, calcular limites seguros e reportar referências sem extrair bytes proprietários.
-2. Decodificar primeiro um `MAPD` de uma fase DOS e produzir um preview de mapa. Reutilizar a descompressão LV1 somente se um bloco real passar uma validação de ida e volta/estrutura.
+1. Decodificar o registro apontado por `MAPD` em `D1.LVL`: documentar os campos e as tabelas de ponteiros sem assumir a semântica do marcador `LRCS`.
+2. Identificar o bloco que contém células/tiles e produzir um preview inicial de mapa. Reutilizar a descompressão LV1 somente se um bloco real passar validações estruturais.
 3. Fazer um viewer mínimo para comparar `MAPD`, paleta `CPLC` e caixas `BOXD` entre níveis. Deixar renderização de sprites e VM para depois de provar os formatos.
 4. Decodificar `MOBD` em seguida e gerar uma tabela de instâncias e tipos de objetos; comparar essas pistas com a matriz de entidades SNES.
 5. Manter isso inicialmente em `tools/` neste repo. Abrir um repositório separado só se surgir uma ferramenta DOS independente que tenha usuários e ciclo próprio.
