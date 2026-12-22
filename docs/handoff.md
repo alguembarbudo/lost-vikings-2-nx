@@ -111,9 +111,12 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
   retângulos de destaque/debug em `engine/source/main.c`; isso confunde
   offsets com meia dimensão. É uma inconsistência identificada, ainda não
   corrigida. Para outros kinds, dimensões permanecem desconhecidas.
-- Os marcadores de spawn STRT continuam em `y=-128` e são ignorados pelo
-  port; a fórmula de posicionamento não está validada. Não extrapolar a
-  regra geométrica do InfoBox para os vikings.
+- **Spawn dos vikings:** `entityVikingCreate()` na referência usa
+  `uwPosX/uwPosY` diretamente e ignora `uwCenterX/uwCenterY`. A fórmula
+  atual do port que soma offsets ao spawn não é sustentada e precisa ser
+  removida quando o fluxo for corrigido. Os marcadores STRT têm `y=-128`
+  e são ignorados; a transformação dessa coordenada ainda precisa ser
+  descoberta. Não alterar spawn sem validar esse caso no Eden.
 
 ## Bloqueios
 
