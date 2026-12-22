@@ -414,3 +414,19 @@ A evidência útil permanece delimitada:
 - Demais kinds/objetos: sem mapeamento de arquivo para entidade na referência. Coocorrências com assets continuam evidência empírica, não dispatcher.
 
 Próximo passo de engenharia reversa: obter o caminho de carregamento/dispatch do executável original (LOSTV.EXE, LOSTV95.EXE ou leitor de listas de objetos SNES), ou uma observação dinâmica equivalente. Não implementar handlers com base no enum interno do AmiVikings2.
+
+## Nova evidência do dispatcher SNES (2026-12-22; análise local em andamento)
+
+O usuário/OpenCode reportou uma nova sequência na região ROM 0x492A–0x4966:
+
+- Em 0x492A, STX $003E, seguido por STZ $0378 e LDA $0DDF,X.
+- Em 0x4966, JSR ($E06C,X) — chamada indireta indexada por X, candidata a despacho por tabela.
+- O índice/valor usado no caminho parece ser obtido por meio de ponteiros por entidade em $0DB7/$0E07; a extração da tabela em $E06C e o cross-reference completo ainda estão em andamento.
+
+**Classificação atual:** evidência forte de que existe um caminho de despacho indireto nessa região, desde que os limites de instrução e o fluxo local sejam confirmados. Ainda não está demonstrado que $E06C contenha exatamente 256 handlers, nem que o índice corresponda diretamente a kind, param1 ou a um ID de entidade. A descoberta não contradiz a busca anterior de zero opcodes indiretos no subgrafo alcançável 80:915F..F779: 0x492A–0x4966 fica fora daquela região analisada.
+
+### Hipótese de trabalho e verificações pendentes
+
+A sequência sugere que $003E preserva o valor de X usado no processamento de uma entidade, enquanto $0DDF,X consulta metadados/flags associados ao mesmo seletor. O despacho em $E06C pode então selecionar uma rotina por uma chave carregada via $0DB7/$0E07. Isso ainda é hipótese: precisamos confirmar a largura e o domínio de X, a origem exata do índice, o stride dos ponteiros, o número real de entradas válidas, os destinos e se cada destino é código executável.
+
+Próxima evidência necessária: tabela de $E06C com limites comprovados, xref de $003E, contexto completo de 0x492A–0x4966, destinos efetivos e ligação (ou ausência dela) com os registros SNES de sete words. Nenhum handler deve ser implementado com base apenas nesta sequência.
