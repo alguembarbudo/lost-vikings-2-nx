@@ -82,11 +82,12 @@ Implicações para o runtime:
   mas ainda não devem ser convertidos diretamente em “liga/desliga perigo”
   sem decodificar os operandos e o intervalo;
 - o opcode 168 é a ponte confirmada entre o bytecode e o registro espacial:
-  consome 3 bytes do script, calcula a posição em `$60/$62` por meio de
-  `$DFBE/$DFBB`, grava o id em `$036A`, ajusta os bits `0x0801` de `$100F,X`
-  e chama `$F041`. A leitura funcional indica criação de entidade interativa
-  (conversável/inimigo com id de mensagem), mas a semântica exata das rotinas de
-  conversão de coordenadas ainda é desconhecida;
+  consome 3 bytes do script, passa cada byte por `$DFBB/$DFBE` para extrair um
+  campo de tamanho e buscar o operando correspondente, grava o id em `$036A`,
+  ajusta os bits `0x0801` de `$100F,X` e chama `$F041`. A leitura funcional
+  indica criação de entidade interativa (conversável/inimigo com id de
+  mensagem); os casos de largura de operando ainda estão parcialmente
+  decodificados.
 - o opcode 244 não deve ser classificado como comando de paleta: `$8D20` é uma
   cauda de rotina. Os bytes observados são `1F 8D 22 21`, `9C 22 21`, `REP` e
   `RTS`; o `STZ $2122` nessa cauda não prova uma escrita de cor;
@@ -98,6 +99,27 @@ Implicações para o runtime:
   disassembler invente uma rotina em cima de texto;
 - a matriz de entidades e o dispatcher do motor não devem usar a simples
   presença de um ponteiro como evidência de comportamento.
+
+### Despacho de operando variável (`$DFBB/$DFBE`)
+
+Essas rotinas não convertem coordenadas. Elas selecionam um formato de
+operando a partir de um byte de controle:
+
+- `$DFBB`: `LSR A` três vezes; seleciona bits 3..5;
+- `$DFBE`: `AND #$0007`; seleciona bits 0..2, multiplica o índice por 2 e faz
+  `JMP ($DFC6,X)`;
+- `$DFC6` contém oito entradas de despacho, incluindo `$DFD5`, `$DFE7`,
+  `$DFEF`, `$DFD0` e `$920F`;
+- o despacho com `X = 6` (`$DFD0`) lê um word do script e avança dois bytes;
+- o despacho com `X = 8` (`$DFD5`) lê um byte, mascara para 8 bits, indexa
+  `$F7BA` e soma `$3E`;
+- o corpo apontado por `$920F` ainda não foi decodificado, e os oito casos
+  ainda não estão completamente mapeados.
+
+Assim, os três bytes consumidos pelo opcode 168 codificam seletores de campos
+de tamanho e valores; o avanço do cursor depende do caso escolhido e pode ser
+de um ou dois bytes. Não se deve tratar cada seletor como um argumento de
+coordenada nem assumir que todos os casos têm a mesma largura.
 
 ## Colisão (tilemap SNES)
 
@@ -134,14 +156,17 @@ Implicações para o runtime:
 
 ## Próximos passos
 
-1. Decodificar `$DFBE/$DFBB` (conversão de coordenadas usada pelo opcode 168)
-   e os corpos dos opcodes 47/164 (mapa de tiles), mantendo operandos, largura
-   de acesso e limites de intervalo separados da hipótese de alto nível.
-2. Agrupar os demais handlers por família e classificar o opcode 244 como
+1. Mapear os oito casos de `$DFC6` usados por `$DFBB/$DFBE`, incluindo o
+   corpo ainda desconhecido em `$920F`, consumo de bytes e transformação do
+   valor de cada formato.
+2. Decodificar os corpos dos opcodes 47/164 (mapa de tiles), mantendo
+   operandos, largura de acesso e limites de intervalo separados da hipótese
+   de alto nível.
+3. Agrupar os demais handlers por família e classificar o opcode 244 como
    cauda/retorno, não como escritora de paleta.
-3. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
+4. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
    apontados (objdump i386 já disponível no devkitPro).
-4. Achar como a string "CRETIN..." é referenciada (relocations `.reloc`).
-5. Se o estático não bastar: rodar o jogo com breakpoint (DOSBox-X com
+5. Achar como a string "CRETIN..." é referenciada (relocations `.reloc`).
+6. Se o estático não bastar: rodar o jogo com breakpoint (DOSBox-X com
    debug, ou emulador com debugger) para ver qual handler é chamado por
    tipo de objeto.
