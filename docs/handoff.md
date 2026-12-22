@@ -86,6 +86,8 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
   ID da mensagem tem cinco amostras positivas; byte alto ainda sem semântica.
   A tabela global `param1 -> comportamento` continua pendente. A evidência
   `kind -> asset` é correlação visual, não prova de índice direto de sprite.
+  A ferramenta `tools/audit_snes_object_param2.py` cruza os metadados locais
+  exportados com `text/texts.json`; execute após `snes_convert.py levels text`.
 
 - Colisão: `attr = v >> 10` no tilemap - `0x01` chão plano, `0x30..0x35`
   rampas; `0x10`, `0x03`, `0x20`, `0x0C` ainda sem semântica.
