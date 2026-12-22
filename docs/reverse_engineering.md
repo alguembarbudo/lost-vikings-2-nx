@@ -162,6 +162,53 @@ ROM permanecem locais e não foram enviados ao repositório.
 
 A posição exata dos vikings no motor continua provisória. No STRT, os três registros têm `y=-128`; o motor atual ainda os ignora por coordenada negativa e usa o spawn genérico. A semântica dessa coordenada e a âncora correta precisam ser confirmadas antes de remover o filtro. O AmiVikings2 usa `uwPosX/uwPosY` diretamente ao criar o viking, mas não implementa o carregamento genérico dessa lista.
 
+### Texto, voz e turnos de diálogo (versão DOS)
+
+A auditoria local dos arquivos SPEECH/*.WAV encontrou a convenção
+<id_texto><personagens>.WAV: o prefixo numérico se relaciona ao índice do
+texto e o sufixo identifica um ou mais falantes. O inventário relatado cobre
+445 dos 478 textos extraídos; 33 não têm voz correspondente identificada.
+
+| Sufixo | Falante |
+|---|---|
+| B/E/F/O/S | os cinco personagens jogáveis |
+| N | narrador |
+| T | Tomator |
+| G | Gypsy |
+| TM/SO/TR/DA | outros personagens |
+
+A sequência de IDs 261–263 foi identificada como exemplo de conversa com
+alternância de falantes ("I'm rubber..." / "Does not!" / "Does too!").
+Isso oferece um caminho para reconstruir turnos: cruzar índice de texto,
+arquivo de voz e identidade do falante; depois agrupar sequências candidatas.
+Não inferir diálogo apenas por IDs adjacentes: confirmar também coerência
+textual, alternância de personagens e, quando possível, gatilho/nível de
+origem. Preservar o sufixo de personagens no modelo de áudio, em vez de
+reduzir cada ID a um único WAV sem verificar se há múltiplas variantes.
+
+Esses números e exemplos são resultados da auditoria local relatada pelo
+usuário/OpenCode. WAVs, tabelas derivadas e relatórios da instalação privada
+não foram commitados.
+
+### Refinamento das hipóteses de param2
+
+A auditoria adicional relatada para os 68 objetos kind=36 observou que
+todos os bytes baixos são pares. Isso reforça que esse campo não deve ser
+interpretado como ID simples de texto. Uma hipótese em aberto é que os dois
+bytes codifiquem subcampos (por exemplo, animação e quadro), mas não há
+evidência suficiente para nomeá-los ou implementar essa leitura.
+
+Para kind=21/24, os valores observados são potências de dois isoladas
+(1, 2, 4, 8, ... 0x8000); quando um bit do byte alto está setado, o byte
+baixo é zero. O padrão é compatível com flags/capacidades, e não com IDs de
+texto. Ainda é necessário identificar o significado de cada bit e confirmar
+se os dois kinds compartilham a mesma enumeração.
+
+Não usar a estimativa 2^-68 como prova estatística sem definir um modelo
+nulo para a distribuição dos valores. A conclusão operacional segura é
+empírica: todos os 68 casos observados têm byte baixo par e, portanto, a
+hipótese de ID simples de texto deve permanecer desabilitada.
+
 ## Colisão (tilemap SNES)
 
 `attr = v >> 10` no tilemap de frente:
