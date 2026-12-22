@@ -159,8 +159,9 @@ enganosa.
 
 - A estrutura interna agora chama os campos de `kind`, `param1` e
   `param2`, mantendo o layout binário LVM2 inalterado.
-- Os spawns identificam a família de sprite por `param1` e escolhem o slot
-  por `kind`.
+- Os spawns ainda identificam a família de sprite por `param1` e escolhem o
+  slot por `kind` no código atual; essa regra é provisória e está em conflito
+  com a nova hipótese visual `kind -> asset`.
 - A interação ainda usa `param1=36` como filtro provisório observado no
   STRT. O ID de cadeia `param2` só é convertido para texto por crosswalk
   explícito; atualmente apenas `0x106 -> TXT2[31]` está documentado.
