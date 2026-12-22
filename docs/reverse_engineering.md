@@ -441,3 +441,27 @@ A tabela reportada ocupa `$80:E06C..$80:E26B` (256 palavras u16, 512 bytes). Ope
 A sequência confirma dispatch por opcode do script; ainda não demonstra que o opcode seja `kind` ou `param1`. A ligação do script aos registros de nível e a inicialização de `$0DB7/$0E07` permanecem abertas. `STX $3E` em `0x492A` é Direct Page; sua largura depende do X flag naquele bloco e o endereço efetivo depende de D (é `$003E` somente se D=0). Não inferir estado de 0x495B para 0x492A sem fluxo/estado contínuo demonstrado.
 
 Próximos passos: classificar os 24 slots não válidos; validar limites e convenções dos handlers; seguir a inicialização dos ponteiros de script; rastrear a origem do byte de opcode e provar a ligação com os objetos do nível.
+
+## Refinamento do dispatcher de bytecode SNES (2026-12-22)
+
+A análise local mais recente de OpenCode classifica a tabela `$80:E06C..$80:E26B` como 256 palavras u16: 232 valores levam a 232 destinos distintos no banco $80; 24 valores não foram validados como destinos de handler nesse banco. Um dos 24 é `$0000`; os outros 23 incluem valores em faixas semelhantes a RAM e ROM, mas não há evidência suficiente para lhes atribuir semântica.
+
+**Terminologia conservadora:** os 24 são *slots sem handler válido identificado*, não “opcodes não implementados” confirmados. Podem ser sentinelas, slots reservados, entradas inválidas ou dados. A classificação exige rastrear usos e condições de seleção.
+
+Dos 232 destinos, 162 são precedidos por uma instrução terminadora (RTS/RTL/RTI/BRA/JMP/JML), enquanto 70 não são. Esse critério é apenas evidência de fronteira: não prova sozinho que um destino seja início de handler. A validação deve considerar o CFG, referências de entrada, compartilhamento de código e fluxo que pode saltar para dentro de blocos.
+
+A amostra de famílias de primeiro opcode reportada por OpenCode é: `B7` (61 destinos), `20` (61), `A6` (32), `F4` (26), `98` (8) e `A5` (6). Isso sugere handlers com convenções diferentes; não se deve agrupar apenas pelo primeiro byte. O agrupamento útil precisa considerar consumo de operandos, avanço de Y, alterações em `$64..$66`, `$3E`, `$7A`, stack e chamadas/saltos.
+
+### Modelo de execução mais provável
+
+O despacho em 0x4966 é por **opcode de script**, não por `kind` diretamente: o byte em `[$64],Y` é limitado a 0..255, multiplicado por dois e usado como offset na tabela de ponteiros. Os handlers amostrados leem operandos do mesmo script e modificam estado indexado por `$3E`. A hipótese mais forte é um interpretador com cursor de script por entidade, mas a associação entre `$0DB7/$0E07`, `$64..$66` e registros STRT ainda precisa ser localizada.
+
+### Próximos passos discriminantes
+
+1. Identificar handlers que mudam `$64..$66` ou Y de modo não linear; podem implementar saltos, chamadas ou troca de script.
+2. Reconstruir as convenções de entrada/saída e agrupar handlers por efeitos e operandos, não só pelo primeiro opcode.
+3. Seguir escritores de `$0DB7/$0E07` e a preparação de `$64..$66` até a rotina que associa script e entidade.
+4. Completar o xref de DP para `$3E` com estado E/M/X/D rastreado no fluxo; `STX $3E` pode gravar dois bytes e o endereço efetivo é D+$3E.
+5. Manter separados o dispatcher de bytecode e o carregamento dos registros de sete words até que o elo entre eles seja demonstrado.
+
+A suíte automatizada do disassembler passou no GitHub Actions run #21 (workflow “65C816 disassembler tests”) para o commit `b6d1ef1ec2a0b1cad03f61929c7cde08c5320d2f`. Isso valida os testes da ferramenta, não a análise local da ROM.
