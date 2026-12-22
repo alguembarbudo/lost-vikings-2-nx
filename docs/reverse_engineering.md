@@ -1,48 +1,98 @@
 # Engenharia reversa das entidades
 
-Notas do que já foi descoberto (e do que já falhou) sobre as entidades do
-LV2: inimigos, itens, portas, gatilhos e afins.
+Notas sobre os objetos do LV2: inimigos, vikings, itens, portas, gatilhos e
+caixas de dica. Os campos abaixo foram reinterpretados à luz da implementação
+independente AmiVikings2, que documenta o mesmo formato de nível SNES.
 
 ## SNES: lista de objetos do nível
 
-- Fica no asset `level_..._defs`, depois de `unk1..unk4`; termina quando
-  `x = -1`.
-- Registro: 7 u16 - `x` (i16), `y` (i16), `w`, `h`, `f5`, `f6`, `f7`.
-- 1718 objetos nos 47 níveis, 47 valores distintos em `f6`.
+A lista fica no asset `level_..._defs`, depois dos quatro campos desconhecidos
+do cabeçalho, e termina quando `x = -1`. Cada registro contém sete palavras
+little-endian (14 bytes):
 
-### O que já foi identificado
+`x (i16), y (i16), center_x (u16), center_y (u16), kind (u16), param1 (u16), param2 (u16)`.
 
-| `f6` | significado | evidência |
-|---|---|---|
-| 2087/2093/2095 | spawn dos três vikings | posições nas fases, `f5` = slot 0..2 |
-| 2091 | Scorch | 100% dos níveis com ele pré-carregam `frames_scorch` |
-| 2153 | Fang | 100% com `frames_fang` |
-| 2088 | marcador ligado a `enemy_poof` | 97% de co-ocorrência |
-| 2096 | tela de senha | `logo_lv2`, `cursor_password` |
-| 2080/2081/2083 | continue / game over | telas correspondentes |
-| 2071 | cutscene | `cutscene_fist`, `cutscene_screens` |
-| 2159/2095 (continue) | slots de personagem | `f7` = 0..3 |
+**Correção importante:** `center_x/center_y` não são largura/altura; e
+`kind/param1/param2` não são `f5/f6/f7` com o significado que este documento
+atribuía anteriormente. A implementação AmiVikings2 nomeia os mesmos campos
+`wX, wY, wCenterX, wCenterY, uwEntityKind, uwParam1, uwParam2` em
+[level_def.hpp](https://github.com/Last-Minute-Creations/AmiVikings2/blob/main/deps/lv2/inc/lv2/level/level_def.hpp).
 
-- `f5` varia por instância (provável animação/estado), `f7` = slot/subtipo.
-- Os tipos altos têm o bit `0x800` setado; `f6 & 0x7FF` cai numa faixa baixa.
+### Evidência concreta
+
+O dossiê [tech_info.md do AmiVikings2](https://github.com/Last-Minute-Creations/AmiVikings2/blob/main/doc/tech_info.md)
+transcreve registros do nível STRT:
+
+| Objeto | x/y | center_x/y | kind | param1 | param2 |
+|---|---:|---:|---:|---:|---:|
+| Erik | 80 / -128 | 16 / 16 | 0 | 0x0827 (2087) | 1 |
+| Baelog | 48 / -128 | 16 / 16 | 1 | 0x082D (2093) | 1 |
+| Olaf | 16 / -128 | 16 / 16 | 2 | 0x082F (2095) | 1 |
+| Help / InfoBox | 128 / 104 | 8 / 8 | 0x001F (31) | 0x0024 (36) | 0x0106 (262) |
+
+A implementação de [entity_info_box.cpp](https://github.com/Last-Minute-Creations/AmiVikings2/blob/main/src/game/entity/entity_info_box.cpp)
+recebe `param1` e `param2` separadamente, cria uma caixa 16x16 posicionada a
+partir de `x-center_x, y-center_y` e guarda o segundo parâmetro como
+`uwDialogueId`. Isso confirma, ao menos para esse tipo de objeto, que o
+identificador de diálogo está em `param2`, não no campo `kind`.
+
+O AmiVikings2 é uma implementação independente da versão SNES e ainda marca
+o carregamento genérico de entidades a partir dos níveis como pendente. Seus
+arquivos de formato e o exemplo STRT, porém, fornecem evidência direta para a
+interpretação dos sete campos. A leitura de todos os tipos ainda precisa ser
+validada com os dados locais.
+
+### Mapeamento atual (com níveis de confiança)
+
+- `kind = 0/1/2` nos registros STRT distingue Erik/Baelog/Olaf.
+- `param1 = 2087/2093/2095` identifica os quadros/sprites dos três vikings.
+- `param1 = 36` aparece no exemplo documentado de InfoBox; nesse registro,
+  `param2 = 262` é o identificador do diálogo.
+- `param1 = 2091` (Scorch), `2153` (Fang), `2088` (marcador associado a
+  `enemy_poof`), `2096` (tela de senha), `2080/2081/2083` (continue/game
+  over) e `2071` (cutscene) continuam sendo associações observadas com
+  gráficos/telas pré-carregados. Não devem ser tratados como IDs globais de
+  classe sem mapear primeiro o campo `kind`.
+- Os 47 valores distintos anteriormente contados em `f6` são valores de
+  `param1`, não prova de 47 classes de entidade.
+- A hipótese anterior de que `f5` era índice de texto foi descartada como
+  interpretação geral. A coincidência de valores `kind` com a faixa de
+  índices de `TXT2` não é evidência de vínculo com diálogo.
+
+### Alteração aplicada no motor
+
+- A estrutura interna agora chama os campos de `kind`, `param1` e
+  `param2`, mantendo o layout binário LVM2 inalterado.
+- Os spawns identificam a família de sprite por `param1` e escolhem o slot
+  por `kind`.
+- A interação de InfoBox exige `param1 = 36` e procura o texto de `param2`
+  em `TXT2`.
+- O overlay de depuração mostra `kind/param1/param2` e usa os deslocamentos
+  centrais para desenhar a caixa aproximada.
+
+A posição exata dos vikings no motor continua provisória: os deslocamentos
+centrais foram preservados na fórmula de spawn já existente para evitar
+alterar a física/âncora sem uma comparação visual no Eden.
 
 ## Colisão (tilemap SNES)
 
 `attr = v >> 10` no tilemap de frente:
 
-- `0x01` chão plano, `0x30`..`0x35` rampas (tabela de altura por x);
-- `0x10`, `0x03`, `0x20`, `0x0C` aparecem bastante, semântica desconhecida.
+- `0x01`: chão plano;
+- `0x30`.. `0x35`: rampas (tabela de altura por x);
+- `0x10`, `0x03`, `0x20`, `0x0C`: aparecem nos mapas, mas ainda sem semântica
+  confirmada.
 
-## Buscas já feitas (sem resultado)
+## Buscas já feitas
 
-- Tabela indexada por `f6` (ou `f6 & 0x7FF`) contendo índices de gfx:
-  varredura na ROM com strides 2..32 - nenhum candidato.
-- Tabela de ponteiros para código com ~2160 entradas: as maiores sequências
-  de ponteiros válidos têm 196 entradas (ROM) - não é uma dispatch table.
-- Nomes de criaturas nos EXEs: só aparecem em strings de diálogo.
-- Projeto AmiVikings2: só implementa poucas entidades (não tem a tabela).
-- Projeto do LV1 na máquina: decompilação do EXE do primeiro jogo, engine
-  diferente - não transplantável.
+- Uma tabela indexada pelos valores altos de `param1` (antes chamados
+  `f6`) não foi confirmada por varreduras com strides 2..32.
+- Uma tabela de ponteiros para código com cerca de 2160 entradas não produziu
+  uma dispatch table convincente.
+- Nomes de criaturas nos executáveis DOS aparecem apenas em strings de diálogo.
+- O AmiVikings2 implementa algumas entidades manualmente, mas ainda não carrega
+  a lista completa de entidades do arquivo de nível.
+- O projeto do LV1 encontrado na máquina usa outra engine e não é transplantável.
 
 ## DOS
 
@@ -53,17 +103,20 @@ LV2: inimigos, itens, portas, gatilhos e afins.
 - `LOSTV.EXE` tem as strings `dosMAPD`, `lvLoadLevel(%s) failed`,
   `CRETIN says, 'This object has me stumped boss'.` e
   `XXXGET_OBJECT_MAP` - nomes internos do sistema de objetos.
-- `LOSTV95.EXE` é PE 32-bit; tem quatro tabelas de 43 ponteiros para
-  `.text` (0x0063c0, 0x006754, 0x00e518, 0x0103bc) - candidatas a switches
-  de tipos.
-- A string "CRETIN..." não tem nenhuma referência absoluta no PE (pode ser
-  acessada via ponteiro relocado).
+- `LOSTV95.EXE` é PE 32-bit; foram identificadas quatro tabelas de 43
+  ponteiros para `.text` (0x0063c0, 0x006754, 0x00e518, 0x0103bc), ainda
+  candidatas a switches/dispatchers.
+- A string `CRETIN...` não tem referência absoluta óbvia no PE; pode ser
+  acessada via ponteiro relocado.
 
 ## Próximos passos
 
-1. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
-   apontados (objdump i386 já disponível no devkitPro).
-2. Achar como a string "CRETIN..." é referenciada (relocations `.reloc`).
-3. Se o estático não bastar: rodar o jogo com breakpoint (DOSBox-X com
-   debug, ou emulador com debugger) para ver qual handler é chamado por
-   tipo de objeto.
+1. Extrair amostras de `kind/param1/param2` por nível e mapear o despacho
+   `kind -> comportamento`.
+2. Comparar o InfoBox de STRT (diálogo 262) com o export `TXT2` e confirmar
+   outras caixas de diálogo.
+3. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
+   apontados.
+4. Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
+5. Implementar inimigos, itens, portas, objetivos e habilidades por viking.
+6. Codificar áudio para formato compacto adequado ao port.
