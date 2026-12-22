@@ -613,6 +613,7 @@ static void play_music(int idx)
 static int g_sfx_land = -1;
 static int g_sfx_hit = -1;
 static int g_sfx_pickup = -1;
+static int g_sfx_sword = -1;
 
 static int sfx_by_name(const char *needle)
 {
@@ -888,6 +889,7 @@ typedef struct {
     int on_ground;
     int strip; /* índice em g_chars, -1 = sem sprite */
     int hp;
+    int jump_power;
     int spawn_x, spawn_y;
     Uint32 invuln; /* ms até poder tomar dano de novo */
 } VPlayer;
@@ -974,6 +976,7 @@ static void players_spawn(LevelInfo *lv)
     }
     for (i = 0; i < VIKING_COUNT; i++) {
         g_vikings[i].hp = 3;
+        g_vikings[i].jump_power = (i == 0) ? 12 : 9; /* Erik pula mais alto */
         g_vikings[i].invuln = 0;
         g_vikings[i].spawn_x = g_vikings[i].x;
         g_vikings[i].spawn_y = g_vikings[i].y;
@@ -1001,7 +1004,7 @@ static void player_update(LevelInfo *lv, VPlayer *p, int dx, int jump){
     if (p->vy > 8)
         p->vy = 8;
     if (jump && p->on_ground) {
-        p->vy = -9;
+        p->vy = -p->jump_power;
         p->on_ground = 0;
     }
     if (p->vy > 0) {
@@ -2115,6 +2118,7 @@ int main(int argc, char *argv[])
         g_sfx_land = sfx_by_name("blkland");
         g_sfx_hit = sfx_by_name("vikhit");
         g_sfx_pickup = sfx_by_name("pickup");
+        g_sfx_sword = sfx_by_name("swrdsw2");
         SDL_Log("%d SFX disponiveis", g_sfx_count);
     }
     if (list_music())
@@ -2391,7 +2395,27 @@ int main(int argc, char *argv[])
                 int frozen = (g_paused && g_pause_on_menu) || g_inventory || g_message >= 0;
                 int jump = keys[SDL_SCANCODE_Z] || keys[SDL_SCANCODE_SPACE] ||
                            (joy && SDL_JoystickGetButton(joy, 1));
+                int attack = 0;
                 g_moving = !frozen && (pdx != 0 || pdy != 0);
+                if (jump && g_active == 1) { /* Baelog: espada em inimigo proximo */
+                    int i;
+                    int px = g_vikings[1].x + PLAYER_W / 2;
+                    int py = g_vikings[1].y + PLAYER_H / 2;
+                    for (i = 0; i < g_entity_count; i++) {
+                        Entity *e = &g_entities[i];
+                        int role = (e->def.kind >= 0 && e->def.kind < 256)
+                                       ? g_entity_sprites[e->def.kind].role : ROLE_OTHER;
+                        if (!e->active || role != ROLE_ENEMY)
+                            continue;
+                        if (abs(e->def.x - px) < 28 && abs(e->def.y - py) < 28) {
+                            e->active = 0;
+                            attack = 1;
+                            if (g_sfx_sword >= 0)
+                                play_sfx(g_sfx_sword);
+                            break;
+                        }
+                    }
+                }
                 if (!frozen) {
                     if (g_fly) { /* modo de depuracao: voa livre pelo mapa */
                         g_vikings[g_active].x += pdx * 2;
@@ -2406,7 +2430,7 @@ int main(int argc, char *argv[])
                             g_vikings[g_active].y = info.height - PLAYER_H;
                         g_vikings[g_active].vy = 0;
                     } else {
-                        player_update(&info, &g_vikings[g_active], pdx, jump);
+                        player_update(&info, &g_vikings[g_active], pdx, jump && !attack);
                     }
                 }
             }
@@ -2492,7 +2516,8 @@ int main(int argc, char *argv[])
                         exit_level = 1;
                     } else if (act == ENT_HIT) {
                         VPlayer *v = &g_vikings[g_active];
-                        if (SDL_GetTicks() >= v->invuln) {
+                        int shielding = g_active == 2 && joy && SDL_JoystickGetButton(joy, 3);
+                        if (!shielding && SDL_GetTicks() >= v->invuln) {
                             v->hp--;
                             v->invuln = SDL_GetTicks() + 1000;
                             if (g_sfx_hit >= 0)
