@@ -49,19 +49,22 @@ Atualizado em 2026-12.
 ### Qualidade e reprodutibilidade
 
 - Validador padrão para os contratos `LVM2`, `LSP2`, `LFT2` e `TXT2` em
-  `tools/validate_engine_assets.py`.
-- Testes Python executáveis sem ROM em `tests/test_engine_formats.py`.
-- Dependência Pillow declarada em `requirements.txt` e verificações básicas
+  `tools/validate_engine_assets.py`, com testes negativos e execução sem ROM
+  em `tests/test_engine_formats.py`.
+- Dependência Pillow declarada em `requirements.txt` e verificações
   automatizadas em `.github/workflows/ci.yml`.
 
 ### Motor (Switch)
 
 - Tela cheia/modo dock, configurações e menu de opções.
 - Colisão de teto e dos demais atributos do tilemap (água/perigo/escada).
-- Completar o dispatcher dos objetos do nível: `kind/param1/param2` já têm
-  regra auditada para visual, classe e texto, mas ainda faltam os
-  comportamentos de inimigos, itens, portas e gatilhos.
-- Inimigos, itens e HUD.
+- Runtime inicial de entidades: lista separada de `LevelObject`, papel derivado
+  do asset, coletável confirmado (`kind=29/param1=32`), contador de chaves e
+  transição mínima por porta/saída.
+- Completar o dispatcher dos objetos do nível: inimigos com dano/morte, itens
+  além da chave, portas condicionais, gatilhos e semântica dos parâmetros ainda
+  precisam de evidência e implementação.
+- HUD completo, inventário real, habilidades dos vikings e save/senhas.
 - Reproduzir SFX e voz (WAV/ADPCM).
 
 ### Vídeo

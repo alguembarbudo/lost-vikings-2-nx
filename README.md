@@ -21,6 +21,7 @@ engine/
 docs/
   snes_formats.md   formatos da versão SNES
   dos_audio.md      formatos de áudio/vídeo da versão DOS
+  related_projects.md referências de engenharia e decisões do roadmap
   status.md         o que já está feito e o que falta
 ```
 
@@ -99,6 +100,8 @@ Para validar os formatos binários exportados sem ROM ou toolchain do Switch:
 python tools/validate_engine_assets.py --self-test
 python tools/validate_engine_assets.py build/engine_assets
 ```
+
+Os mesmos contratos e testes rodam automaticamente em `.github/workflows/ci.yml`.
 
 Para copiar o NRO + assets para o SD do Eden (e poder abrir pelo menu em
 `sdmc:/switch/lost-vikings-2-nx/lost-vikings-2-nx.nro`):
