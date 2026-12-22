@@ -29,13 +29,13 @@ A private local report supplied by the user/OpenCode classifies all 256 slots as
 
 | Reported status | Count | Meaning / examples |
 |---|---:|---|
-| **Confirmed** | 6 | Body read and effect demonstrated; opcodes 32, 47, 164, 168, 169, 244 |
-| **Partial** | 219 | Effect observed, full semantics still open; examples include 0–17 |
+| **Confirmed** | 7 | Body read and effect demonstrated; opcodes 24, 32, 47, 164, 168, 169, 244 |
+| **Partial** | 218 | Effect observed, full semantics still open; examples include 0–17 (excluding opcode 24, now confirmed) |
 | **Unresolved** | 6 | No effect observed in trace; opcodes 18, 28, 102, 103, 110, 111 |
 | **Invalid — not code in bank `$80`** | 24 | Examples include 158, 219, 221, 223 |
 | **Invalid — points to text** | 1 | Opcode 242 |
 
-These categories sum to 256. They describe the supplied report's classification, not an independently reproduced trace. “No effect in trace” does not prove a handler is inert or unreachable; “partial” does not mean its entire behavior is known. Preserve the report's definitions when comparing future results.
+The source inventory originally reported 6 confirmed and 219 partial. After the full opcode 24 body and stack effect were supplied, this ledger promotes opcode 24 from partial to confirmed: 7 confirmed and 218 partial, with the other categories unchanged. These categories still sum to 256. They describe the supplied static analysis, not an independently reproduced trace. “No effect in trace” does not prove a handler is inert or unreachable; “partial” does not mean its entire behavior is known. Preserve the report's definitions when comparing future results.
 
 ## Evidence labels
 
@@ -174,10 +174,10 @@ Commit only concise technical summaries, addresses, evidence labels, and reprodu
 
 The compact inventory below was published to the coordination channel from the private `handler_status.csv`. It makes the status map available to this ledger without committing the CSV or other private analysis artifacts. Handler addresses are bank-$80 offsets as reported; status reflects the supplied static-analysis report and is not independently reproduced here.
 
-### Partial (219)
+### Partial (218; opcode 24 promoted to confirmed below)
 
 ```text
-0:CD70 1:CD94 2:CDAE 3:E66B 4:E534 5:E784 6:CD63 7:CD87 8:CDA1 9:CE2F 10:CE46 11:CE52 12:ADA4 13:CA25 14:FA52 15:A13F 16:A11E 17:D47E 19:EE3D 20:D5BA 21:D60C 22:D5DC 23:EF40 24:C96C 25:CA00 26:E4DE 27:CBAE 29:CEA9 30:CEC0 31:CECC 33:CB90 34:CB3E 35:CB9F 36:CB67 37:EC9B 38:D68B 39:D63C 40:D4A4 41:EF2A 42:EE32 43:EE27 44:C97C 45:C985 46:EF35 48:E88D 49:A294 50:CA53 51:D08D 52:D09A 53:D0A7 54:D080 55:D37B 56:D388 57:D395 58:D36E 59:D10F 60:D11C 61:D129 62:D102 63:D403 64:D410 65:D41D 66:D3F6 67:CEF7 68:CF08 69:CF19 70:CEE6 71:CFA8 72:CFC0 73:CFD8 74:CF90 75:A1E0 76:A23A 77:CF4C 78:CF5D 79:CF6E 80:CF3B 81:D020 82:D038 83:D050 84:D008 85:D0CE 86:D0DB 87:D0E8 88:D0C1 89:D3BF 90:D3CC 91:D3D9 92:D3B2 93:D150 94:D15D 95:D16A 96:D143 97:D447 98:D454 99:D461 100:D43A 101:CA5D 104:D576 105:CA89 106:CAEB 107:CAA3 108:CAC7 109:CA6F 112:D571 113:AC59 114:CA84 115:CAE6 116:ABFA 117:CA9E 118:CAC2 119:CA6A 120:CA43 121:CD0E 122:975E 123:CCD3 124:CCE7 125:CCF1 126:CCCC 127:D18A 128:D190 129:D196 130:D184 131:CCB5 132:CD1E 133:CD3A 134:CD4C 135:D1A5 136:D1D3 137:D1F6 138:CC9E 139:E99F 140:C9B6 141:CE6C 142:CE83 143:CE8F 144:C995 145:C98D 146:D4C0 147:CC1E 148:97AE 149:CC19 150:CC0F 151:CC14 152:E986 153:E80F 154:EC7C 155:E6C0 156:E57D 157:E907 159:E860 160:E957 161:E7D9 162:D7FF 163:D814 165:E8CA 166:D6DE 167:D6FE 170:D6F2 171:D71A 172:CDD5 173:CDFA 174:CE14 175:CDC8 176:CDED 177:CE07 178:C9D7 179:D596 180:E992 181:A07D 182:A05C 183:D766 184:D794 185:D7CC 186:D738 187:D761 188:D78F 189:D7C7 190:D733 191:A8B9 192:A8B2 193:A947 194:A940 195:A8A7 196:A935 197:CB1E 198:CB23 199:CD16 200:CD32 201:CD44 202:9661 203:96E9 204:94A0 205:947C 206:96AA 207:9699 208:96C3 209:961E 210:971F 211:CD08 212:E5F5 213:D91C 214:D966 215:E6F6 216:FA40 217:DDF1 218:CBF6 220:D003 222:9C60 224:AEAD 225:8D1A 230:C242 232:AD60 237:AD03 243:A920 249:9E00 251:CACA 252:F910 254:9C03
+0:CD70 1:CD94 2:CDAE 3:E66B 4:E534 5:E784 6:CD63 7:CD87 8:CDA1 9:CE2F 10:CE46 11:CE52 12:ADA4 13:CA25 14:FA52 15:A13F 16:A11E 17:D47E 19:EE3D 20:D5BA 21:D60C 22:D5DC 23:EF40 25:CA00 26:E4DE 27:CBAE 29:CEA9 30:CEC0 31:CECC 33:CB90 34:CB3E 35:CB9F 36:CB67 37:EC9B 38:D68B 39:D63C 40:D4A4 41:EF2A 42:EE32 43:EE27 44:C97C 45:C985 46:EF35 48:E88D 49:A294 50:CA53 51:D08D 52:D09A 53:D0A7 54:D080 55:D37B 56:D388 57:D395 58:D36E 59:D10F 60:D11C 61:D129 62:D102 63:D403 64:D410 65:D41D 66:D3F6 67:CEF7 68:CF08 69:CF19 70:CEE6 71:CFA8 72:CFC0 73:CFD8 74:CF90 75:A1E0 76:A23A 77:CF4C 78:CF5D 79:CF6E 80:CF3B 81:D020 82:D038 83:D050 84:D008 85:D0CE 86:D0DB 87:D0E8 88:D0C1 89:D3BF 90:D3CC 91:D3D9 92:D3B2 93:D150 94:D15D 95:D16A 96:D143 97:D447 98:D454 99:D461 100:D43A 101:CA5D 104:D576 105:CA89 106:CAEB 107:CAA3 108:CAC7 109:CA6F 112:D571 113:AC59 114:CA84 115:CAE6 116:ABFA 117:CA9E 118:CAC2 119:CA6A 120:CA43 121:CD0E 122:975E 123:CCD3 124:CCE7 125:CCF1 126:CCCC 127:D18A 128:D190 129:D196 130:D184 131:CCB5 132:CD1E 133:CD3A 134:CD4C 135:D1A5 136:D1D3 137:D1F6 138:CC9E 139:E99F 140:C9B6 141:CE6C 142:CE83 143:CE8F 144:C995 145:C98D 146:D4C0 147:CC1E 148:97AE 149:CC19 150:CC0F 151:CC14 152:E986 153:E80F 154:EC7C 155:E6C0 156:E57D 157:E907 159:E860 160:E957 161:E7D9 162:D7FF 163:D814 165:E8CA 166:D6DE 167:D6FE 170:D6F2 171:D71A 172:CDD5 173:CDFA 174:CE14 175:CDC8 176:CDED 177:CE07 178:C9D7 179:D596 180:E992 181:A07D 182:A05C 183:D766 184:D794 185:D7CC 186:D738 187:D761 188:D78F 189:D7C7 190:D733 191:A8B9 192:A8B2 193:A947 194:A940 195:A8A7 196:A935 197:CB1E 198:CB23 199:CD16 200:CD32 201:CD44 202:9661 203:96E9 204:94A0 205:947C 206:96AA 207:9699 208:96C3 209:961E 210:971F 211:CD08 212:E5F5 213:D91C 214:D966 215:E6F6 216:FA40 217:DDF1 218:CBF6 220:D003 222:9C60 224:AEAD 225:8D1A 230:C242 232:AD60 237:AD03 243:A920 249:9E00 251:CACA 252:F910 254:9C03
 ```
 
 ### Unresolved (6)
@@ -195,13 +195,13 @@ The compact inventory below was published to the coordination channel from the p
 242:E221 (text target; not code)
 ```
 
-### Confirmed (6)
+### Confirmed (7; includes opcode 24 promoted from partial)
 
 ```text
-32:C9E1 47:CBBF 164:CBD9 168:D519 169:D4EA 244:8D20
+24:C96C 32:C9E1 47:CBBF 164:CBD9 168:D519 169:D4EA 244:8D20
 ```
 
-The inventory accounts for all 256 opcode slots: 219 partial + 6 unresolved + 25 invalid + 6 confirmed. “Partial” means an effect/signature was seen but full semantics remain open; “unresolved” means no effect was observed in the reported trace, not that the handler is inert or unreachable. This inventory is a prioritization index, not a complete behavioral specification.
+The updated inventory accounts for all 256 opcode slots: 218 partial + 6 unresolved + 25 invalid + 7 confirmed. The original private CSV had 219 partial and 6 confirmed; opcode 24 is moved to confirmed here based on the subsequently supplied complete body and stack explanation. “Partial” means an effect/signature was seen but full semantics remain open; “unresolved” means no effect was observed in the reported trace, not that the handler is inert or unreachable. This inventory is a prioritization index, not a complete behavioral specification.
 
 ### Batch-analysis protocol
 
@@ -228,4 +228,5 @@ $C97B: RTS          ; stack-adjusted return out of VM loop
 - **Control-flow explanation:** the indirect dispatch `JSR ($E06C,X)` reportedly pushes return address `$4969`; the handler's `PLA` removes the low byte, and `RTS` consumes the remaining stack return in a way that exits the VM loop at `$495E`, rather than returning to the dispatcher's ordinary next-opcode path.
 - **Evidence:** instruction sequence reported as fully read; stack/control-flow interpretation follows 65816 semantics. Mark as **confirmed static (reported)**, not dynamic-confirmed.
 - **Revision to prior hypothesis:** stack manipulation in a handler is now the reported explanation for script termination. The earlier “termination not statically demonstrated” status is superseded, pending independent review.
+- **Dispatch overlap:** the status inventory maps opcode 18 to `$C97B`, exactly the address of opcode 24's final `RTS`. Thus opcode 18 enters the shared return instruction, not a distinct body at that address. Its behavior is context-dependent on the stack/caller; this explains why a linear handler view can misleadingly label it unresolved. Keep opcode 18 unresolved semantically until its dispatch-time stack contract is established.
 - **Remaining check:** document the loop's exact entry/caller and confirm the saved cursor/state contract for the entity arrays.
