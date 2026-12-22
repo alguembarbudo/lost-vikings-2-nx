@@ -91,11 +91,19 @@ O modelo de trabalho passa a separar duas dimensões:
 
 - `kind`: provável seletor/chave da aparência ou animação, conforme as
   coocorrências acima;
-- `param1`: provável classe/identificador de comportamento. Os valores 36
-  (InfoBox no exemplo STRT) e 2087/2093/2095 (marcadores de spawn observados)
-  são exemplos, mas o mapa completo ainda não existe;
+- `param1`: provável classe/identificador do objeto ou comportamento. O
+  valor 36 acompanha o Help/InfoBox de STRT; 2087/2093/2095 acompanham os
+  marcadores de spawn dos vikings. O mapa global ainda não existe;
 - `param2`: parâmetro da classe. Para InfoBox, a referência confirma que é
   um ID de cadeia de diálogo, não um índice direto de `TXT2`.
+
+**Ponto ainda inconsistente no motor:** `strip_for_param1()` atualmente usa
+2087/2093/2095 para escolher as tiras de Erik/Baelog/Olaf, enquanto a hipótese
+nova atribui a escolha visual a `kind`. Isso não está resolvido. A seleção de
+sprite desses marcadores permanece provisória e não deve ser usada como prova
+da semântica global de `param1` ou `kind`. Antes de alterar esse caminho,
+precisamos cruzar também os registros de spawn com a tabela visual completa e
+validar o resultado no Eden.
 
 A referência AmiVikings2 nomeia o campo bruto como `uwEntityKind` e possui
 uma enumeração interna própria. Portanto, a associação visual acima deve ser
