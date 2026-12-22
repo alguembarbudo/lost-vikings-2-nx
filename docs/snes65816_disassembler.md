@@ -35,3 +35,8 @@ python -m py_compile tools\snes65816_disasm.py
 \`\`\`
 
 Os testes usam ROMs sintéticas e não exigem nem publicam a ROM comercial.
+
+
+## Referência do conjunto de instruções
+
+A matriz de opcodes e modos foi conferida contra o datasheet WDC W65C816S, tabelas 5-4 e 5-5: https://laughtonelectronics.com/Arcana/Visualizing%2065xx%20Timing/w65c816s%202010Sep.pdf
