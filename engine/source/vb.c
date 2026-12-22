@@ -188,9 +188,9 @@ int vb_open(VbMovie *movie, const char *path)
     movie->size = size;
     movie->width = rd16(data + 0x16);
     movie->height = rd16(data + 0x18);
-    movie->audio_bits = data[0x1C];
-    movie->audio_flags = data[0x1D];
-    movie->rate = rd16(data + 0x1E);
+    movie->audio_bits = data[0x20];
+    movie->audio_flags = data[0x21];
+    movie->rate = rd16(data + 0x22);
     body_size = rd32be(data + 0x38);
     if (0x3C + body_size > size) {
         vb_close(movie);

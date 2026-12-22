@@ -1886,6 +1886,8 @@ static int run_self_test(void)
             }
             ST_CHECK(frames == 1205, "vb total de quadros");
             ST_CHECK(total == 100416, "vb duracao total");
+            ST_CHECK(fabs(m.audio_size / (double)m.rate - total / 1000.0) < 1.0,
+                     "vb audio acompanha o video");
             vb_close(&m);
         } else {
             ST_CHECK(0, "vb abre intro.vb");
