@@ -89,3 +89,23 @@ assert (0x80,0x8010) in decoded
 assert (0x80,0x8003) not in decoded
 assert any("caller fallthrough stopped" in message for _,_,message in unresolved)
 print("PASS: direct-call target explored; unproven caller return state is not propagated")
+
+
+# REP clears selected M/X bits only; unmasked bits preserve current widths in native mode.
+for initial, opcode, mask, expected in (
+    (d.State(8,16,0), 0xC2, 0x20, d.State(16,16,0)),  # REP M -> 16-bit M, X unchanged
+    (d.State(16,8,0), 0xC2, 0x10, d.State(16,16,0)),  # REP X -> 16-bit X, M unchanged
+    (d.State(16,16,0), 0xE2, 0x20, d.State(8,16,0)),  # SEP M -> 8-bit M, X unchanged
+    (d.State(16,16,0), 0xE2, 0x10, d.State(16,8,0)),  # SEP X -> 8-bit X, M unchanged
+):
+    image=bytearray(0x8000); image[:3]=bytes([opcode,mask,0xEA])
+    decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],initial,100,0)
+    assert decoded[(0x80,0x8002)].state==expected,(initial,opcode,mask,decoded[(0x80,0x8002)].state)
+print("PASS: native REP/SEP only alter selected M/X flags")
+
+# E=1 forces both width flags to 8-bit even when REP targets just one flag.
+for mask in (0x10,0x20,0x30):
+    image=bytearray(0x8000); image[:3]=bytes([0xC2,mask,0xEA])
+    decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],d.State(8,8,1),100,0)
+    assert decoded[(0x80,0x8002)].state==d.State(8,8,1)
+print("PASS: REP cannot clear M/X in emulation mode")
