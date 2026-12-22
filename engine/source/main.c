@@ -1098,10 +1098,9 @@ static int text_pos_by_index(int index)
     return -1;
 }
 
-/* Working hypothesis from SNES object samples:
- * param2 = (upper-byte flags/qualifier << 8) | lower-byte TXT2 message ID.
- * A zero lower byte means no dialogue. Keep the upper byte for diagnostics;
- * its individual bits/semantics are not decoded yet. */
+/* Conservative text lookup: param2 is kind-dependent, not a universal
+ * packed TXT2 ID. Only the observed param1=36 + kind=29/30/31 cases below
+ * are enabled; kind 31 uses the low byte for the confirmed STRT Help chain. */
 static int dialogue_text_index(int kind, int param1, int param2)
 {
     int message_id;
@@ -1122,8 +1121,8 @@ static int dialogue_text_index(int kind, int param1, int param2)
     return message_id > 0 && message_id <= 0x00FF ? message_id : -1;
 }
 
-/* Report both bytes for every candidate; message lookup below deliberately
- * uses only the empirically correlated low byte. Keep the high byte visible. */
+/* Log both bytes for every param1=36 candidate. Actual text lookup is
+ * restricted by dialogue_text_index() to the observed kind-specific cases. */
 static void log_level_object_text_candidates(const LevelEntry *entry, LevelInfo *lv)
 {
     int i;
@@ -1638,9 +1637,9 @@ int main(int argc, char *argv[])
                     LevelObject *o = &info.objects[i];
                     int ddx, ddy, dist;
                     int message_id = dialogue_text_index(o->kind, o->param1, o->param2);
-                    /* param1=36 é uma correlação provisória do STRT.
-                     * param2 empacota qualificadores no byte alto e o ID
-                     * TXT2 no byte baixo; zero significa sem diálogo. */
+                    /* param1=36 é filtro observado, não classe comprovada.
+                     * A interpretação de param2 depende de kind; não aplicar
+                     * uma máscara global nem inferir texto para outros kinds. */
                     if (o->param1 != 36)
                         continue;
                     if (message_id < 0 || text_pos_by_index(message_id) < 0)
