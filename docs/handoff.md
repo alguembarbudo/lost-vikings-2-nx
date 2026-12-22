@@ -55,12 +55,13 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
 ## Descobertas-chave sobre entidades
 
 - Lista de objetos no def do nível:
-  `[x i16, y i16, center_x u16, center_y u16, kind u16, param1 u16,
+  `[x i16, y i16, center_x i16, center_y i16, kind u16, param1 u16,
   param2 u16]`, terminada em `x = -1`.
-- Correção baseada no esquema documentado pelo AmiVikings2: `center_x/y`
-  são deslocamentos centrais; `kind` é a classe e `param1/param2` são
-  parâmetros. Para InfoBox, `param1=36` e `param2` contém o ID do diálogo.
-- No exemplo STRT: Erik/Baelog/Olaf usam `kind=0/1/2` e
+- Esquema documentado pelo AmiVikings2: `center_x/y` são offsets assinados;
+  `param1/param2` são parâmetros. Para Help, `param1=36` e `param2` contém
+  o ID do diálogo. O `kind` bruto não deve ser confundido com o enum interno
+  do projeto de referência.
+- No exemplo STRT: Erik/Baelog/Olaf aparecem na ordem `kind=0/1/2` e
   `param1=2087/2093/2095`; Help usa `kind=31`, `param1=36`,
   `param2=262`. Os demais valores associados a Scorch, Fang, senha, continue,
   cutscene e opções ainda precisam ser classificados como parâmetros, não
