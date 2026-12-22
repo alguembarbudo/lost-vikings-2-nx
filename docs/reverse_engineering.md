@@ -430,3 +430,14 @@ O usuário/OpenCode reportou uma nova sequência na região ROM 0x492A–0x4966:
 A sequência sugere que $003E preserva o valor de X usado no processamento de uma entidade, enquanto $0DDF,X consulta metadados/flags associados ao mesmo seletor. O despacho em $E06C pode então selecionar uma rotina por uma chave carregada via $0DB7/$0E07. Isso ainda é hipótese: precisamos confirmar a largura e o domínio de X, a origem exata do índice, o stride dos ponteiros, o número real de entradas válidas, os destinos e se cada destino é código executável.
 
 Próxima evidência necessária: tabela de $E06C com limites comprovados, xref de $003E, contexto completo de 0x492A–0x4966, destinos efetivos e ligação (ou ausência dela) com os registros SNES de sete words. Nenhum handler deve ser implementado com base apenas nesta sequência.
+## Dispatcher de bytecode confirmado em 0x4966 (2026-12-22; evidência local OpenCode)
+
+Atualização do relato inicial: a sequência completa reportada em `0x495B` é `LDY #$0000; LDA [$64],Y; INY; AND #$00FF; ASL A; TAX; JSR ($E06C,X)`. O imediato de 16 bits em `LDY` demonstra X=16 no ponto; o imediato de 16 bits em `AND` demonstra M=16. O byte lido do script é reduzido a 0..255, dobrado para offset 0..510 e usado para selecionar uma palavra na tabela.
+
+A tabela reportada ocupa `$80:E06C..$80:E26B` (256 palavras u16, 512 bytes). OpenCode relata 232 entradas válidas e 232 destinos distintos entre `$80:8D1A..$80:FA52`; os 24 slots restantes ainda precisam de classificação. Handlers amostrados (0 e 31) leem operandos do script por `[$64],Y` e modificam dados indexados por `$3E`, o que sustenta a interpretação como dispatcher de bytecode.
+
+**Correção técnica importante:** a primeira revisão do ChatGPT classificou incorretamente a tabela de `JSR (abs,X)` como Bank 0. A caveat 7.9 do datasheet oficial WDC W65C816S, p. 51, afirma que `JMP (a,x)` e `JSR (a,x)` usam o Program Bank para a tabela indireta; Bank 0 é para `JMP (a)`/`JML (a)`. Logo, a tabela deste caso está no PBR atual (LoROM `$80:E06C`), e o destino de 16 bits permanece no mesmo PBR. Fonte: https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf
+
+A sequência confirma dispatch por opcode do script; ainda não demonstra que o opcode seja `kind` ou `param1`. A ligação do script aos registros de nível e a inicialização de `$0DB7/$0E07` permanecem abertas. `STX $3E` em `0x492A` é Direct Page; sua largura depende do X flag naquele bloco e o endereço efetivo depende de D (é `$003E` somente se D=0). Não inferir estado de 0x495B para 0x492A sem fluxo/estado contínuo demonstrado.
+
+Próximos passos: classificar os 24 slots não válidos; validar limites e convenções dos handlers; seguir a inicialização dos ponteiros de script; rastrear a origem do byte de opcode e provar a ligação com os objetos do nível.
