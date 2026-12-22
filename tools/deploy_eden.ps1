@@ -18,6 +18,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $dest = Join-Path $SdRoot "switch\lost-vikings-2-nx"
+$script:failures = 0
 New-Item -ItemType Directory -Force $dest | Out-Null
 New-Item -ItemType Directory -Force (Join-Path $dest "assets") | Out-Null
 
@@ -29,7 +30,8 @@ function Copy-File($src, $dst) {
     try {
         Copy-Item $src $dst -Force
     } catch {
-        Write-Output "  (falhou, arquivo em uso?) $src"
+        $script:failures++
+        Write-Output "  (FALHOU) $src -> $dst : $($_.Exception.Message)"
     }
 }
 
@@ -82,3 +84,8 @@ if (-not $SkipMedia) {
 Write-Output ""
 Write-Output "SD pronto: $dest"
 Get-ChildItem $dest | Select-Object Name, Length
+if ($script:failures -gt 0) {
+    Write-Output "$($script:failures) copia(s) falharam"
+    exit 1
+}
+exit 0

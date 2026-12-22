@@ -56,14 +56,19 @@ ARCH	:=	-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CFLAGS	:=	-g -Wall -O2 -ffunction-sections \
 			$(ARCH) $(DEFINES)
 
-CFLAGS	+=	-D__SWITCH__ $(INCLUDE) `sdl2-config --cflags`
+SDL2_CONFIG ?= sdl2-config
+ifeq ($(shell command -v $(SDL2_CONFIG) >/dev/null 2>&1 && echo yes),)
+$(error "$(SDL2_CONFIG) not found; add the devkitPro SDL2 bin directory to PATH")
+endif
+
+CFLAGS	+=	-D__SWITCH__ $(INCLUDE) `$(SDL2_CONFIG) --cflags`
 
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions
 
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
-LIBS	:=	`sdl2-config --libs` -lm
+LIBS	:=	`$(SDL2_CONFIG) --libs` -lm
 
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing

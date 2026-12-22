@@ -60,6 +60,12 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
 - `f5` = índice na tabela de textos para objetos conversáveis; nos spawns de
   viking é o slot (0..2).
 - `f7` = slot/subtipo ou flags.
+- A rotina `80:D490..80:D530` confirma a remoção: limpa `[$150F,$1537)` em
+  `$09D3` por bytes quando `$155F,Y != 0`, zera `$0DDF,Y`, marca `$1497,Y`
+  como `FFFF`, compacta `$0368` e pode destruir o slot espacial via `$F329`.
+- `$09D3` e `$0DDF` têm largura de acesso dependente do sítio (byte em `M=8`
+  e word em `M=16`); não devem ser descritos como arrays uniformes sem essa
+  qualificação.
 - Tipos identificados: 2087/2093/2095 = spawns dos três vikings;
   2091 = Scorch; 2153 = Fang; 2096 = tela de senha; 2080/2081/2083 =
   continue/game over; 2089/2091/2153/2155/2157/2159 = opções YES/NO;

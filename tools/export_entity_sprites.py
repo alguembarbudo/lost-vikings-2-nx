@@ -23,7 +23,7 @@ ANALYSIS = os.path.join(ROOT, "build", "analysis", "kind_assets.csv")
 GFX = os.path.join(ROOT, "build", "snes_assets", "gfx")
 OUT = os.path.join(ROOT, "build", "engine_assets", "entities")
 
-MIN_LIFT = 0.0
+MIN_LIFT = 4.0
 MIN_LEVELS = 2
 
 

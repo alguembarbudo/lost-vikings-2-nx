@@ -30,6 +30,12 @@ docs/
 - `snes_convert.py` usa **Pillow** para gerar as prévias PNG.
 - `dos_audio.py` usa só a biblioteca padrão.
 
+Instale as dependências das ferramentas com:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
 ## Uso
 
 ```powershell
@@ -86,6 +92,13 @@ make
 ```
 
 O resultado é `engine/lost-vikings-2-nx.nro`, um homebrew para o Switch.
+
+Para validar os formatos binários exportados sem ROM ou toolchain do Switch:
+
+```powershell
+python tools/validate_engine_assets.py --self-test
+python tools/validate_engine_assets.py build/engine_assets
+```
 
 Para copiar o NRO + assets para o SD do Eden (e poder abrir pelo menu em
 `sdmc:/switch/lost-vikings-2-nx/lost-vikings-2-nx.nro`):

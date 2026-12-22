@@ -46,6 +46,14 @@ Atualizado em 2026-12.
 
 ## Pendente
 
+### Qualidade e reprodutibilidade
+
+- Validador padrão para os contratos `LVM2`, `LSP2`, `LFT2` e `TXT2` em
+  `tools/validate_engine_assets.py`.
+- Testes Python executáveis sem ROM em `tests/test_engine_formats.py`.
+- Dependência Pillow declarada em `requirements.txt` e verificações básicas
+  automatizadas em `.github/workflows/ci.yml`.
+
 ### Motor (Switch)
 
 - Tela cheia/modo dock, configurações e menu de opções.

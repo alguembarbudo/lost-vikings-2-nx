@@ -26,6 +26,23 @@ LV2: inimigos, itens, portas, gatilhos e afins.
 - `f5` varia por instância (provável animação/estado), `f7` = slot/subtipo.
 - Os tipos altos têm o bit `0x800` setado; `f6 & 0x7FF` cai numa faixa baixa.
 
+### Rotina de remoção de entidade (`80:D490..80:D530`)
+
+A rotina de remoção já foi rastreada no código 65816 e confirma parte do ciclo
+de vida das entidades:
+
+- Se `$155F,Y != 0`, limpa o intervalo de tiles `[$150F, $1537)` em `$09D3`
+  usando escritas de **byte** (`SEP #$20`) e chama `$E2C3`.
+- Percorre as listas `$128F/$12B7`, zera `$0DDF,Y`, marca `$1497,Y = $FFFF`
+  e compacta a lista atualizando `$0368`.
+- Se `$114F,Y != $FFFF` e `$100F,Y & 0x100 != 0`, destrói o registro
+  espacial (`slot * 14`) por meio de `$F329`.
+
+Isso qualifica a documentação anterior: `$09D3` e `$0DDF` não devem ser
+modelados como arrays uniformes de `u16`. Há acessos por byte com `M=8` e por
+word com `M=16`, dependendo do sítio. A largura correta é uma propriedade da
+rotina e do acesso, não uma propriedade global já comprovada do endereço.
+
 ## Colisão (tilemap SNES)
 
 `attr = v >> 10` no tilemap de frente:
