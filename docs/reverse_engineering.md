@@ -69,8 +69,9 @@ apontam para textos de dica como 8, 9, 11 e 12.
 
 Consequências:
 
-- `param2` pode ser um índice de texto em parte dos InfoBoxes, mas isso não
-  é universal.
+- Os valores `param2=8/9/11/12` observados em outros objetos ainda precisam
+  ser comparados com a tabela de cadeias; não assumir que sejam índices
+  diretos de `TXT2`.
 - O valor 262 do exemplo Help/STRT precisa ser tratado como dado observado,
   não como prova de que todos os InfoBoxes usam o mesmo campo/semântica.
 - Não aplicar `& 0x1FF`, `& 0x7FFF` nem qualquer máscara presumida.
