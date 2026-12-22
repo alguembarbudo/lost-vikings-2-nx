@@ -113,62 +113,36 @@ o campo seja literalmente um índice de sprite em todos os tipos de entidade.
 Em particular, não inferir `kind -> comportamento` apenas pelo nome do campo.
 
 
-### Campo `param2`: hipótese de byte baixo = mensagem
+### Campo `param2`: codificação dependente de `kind`
 
-A auditoria local contou 565 objetos candidatos a InfoBox. A comparação
-anterior do `param2` de 16 bits inteiro com os índices `TXT2` deixou 136
-valores sem correspondência. A nova hipótese é:
+A auditoria local dos 47 níveis contou 565 candidatos `param1=36`:
+400 têm byte baixo apontando para texto não vazio, 156 têm byte baixo zero
+e 9 apontam para entradas vazias. O agrupamento por `kind` demonstra que
+não existe uma regra universal `param2 & 0xFF`.
 
-```
-param2 = (byte_superior << 8) | id_da_mensagem
-flags  = (param2 >> 8) & 0xFF
-id     = param2 & 0xFF
-id == 0  -> sem diálogo
-```
+| `kind` | Amostra local | Interpretação atual |
+|---:|---|---|
+| 29 | 82 objetos; IDs 1..40, byte alto zero | IDs de texto puros |
+| 30 | 32 objetos; IDs 1..40, byte alto zero | IDs de texto puros |
+| 21 / 24 | IDs em potências de dois | provável bitmask; não abrir texto |
+| 31 | inclui Help STRT `0x0106` | byte baixo 6 corresponde à mensagem do Help |
+| 36 | 68 objetos; IDs pares 4..80 e byte alto variável | codificação desconhecida |
 
-Cinco amostras cruzadas com a tabela `s_pMessages` do AmiVikings2 deram
-correspondências exatas:
+Os cinco exemplos de referência (6, 24, 10, 36 e 78) continuam conferindo
+com os textos observados. Contudo, só `0x0106 -> cadeia 0x106 -> mensagem 6`
+é diretamente confirmado pelo dispatcher AmiVikings2; os outros quatro são
+correspondências de conteúdo, não prova do mecanismo de runtime.
 
-**Ressalva da implementação de referência:** `dialogue.cpp` declara `s_Dialogues`
-com tamanho `0x120` e registra explicitamente a cadeia `0x106` como `Box1`,
-cuja entrada usa `s_pMessages[6]`. Portanto, essa fonte confirma diretamente
-apenas o caso `0x0106 -> cadeia 0x106 -> mensagem 6`. Os valores `0x4A18`,
-`0x5A0A`, `0x0C24` e `0x384E` excedem o tamanho dessa tabela e não são cadeias
-válidas nessa implementação AmiVikings2; a coincidência de seus bytes baixos
-com textos 24, 10, 36 e 78 é evidência independente a favor da hipótese de
-empacotamento, mas não é uma confirmação fornecida pelo dispatcher de diálogos
-do AmiVikings2. A interpretação byte alto = flags / byte baixo = ID de texto
-continua provisória até a auditoria dos 565 registros e, idealmente, a
-reconstrução da tabela/rotina SNES original.
+**Regra conservadora no motor:** só interpretar como texto candidatos com
+`param1=36` e `kind=29/30/31`. Para 29/30, usar o valor integral de
+`param2` (byte alto observado como zero); para 31, usar o byte baixo. Os
+kinds 21/24, 36 e todos os demais não são convertidos em IDs de texto.
+Os 156 valores com byte baixo zero e as 9 entradas vazias também não abrem
+diálogo. O significado dos outros padrões continua em investigação.
 
-| `param2` | byte baixo | Mensagem |
-|---:|---:|---|
-| `0x0106` | 6 | PRESS 'A' TO TALK TO PEOPLE OR READ HINTS LIKE THIS ONE. |
-| `0x4A18` | 24 | BALEOG'S BIONIC ARM LETS HIM GRAB OBJECTS... |
-| `0x5A0A` | 10 | WHAT COULD YOU POSSIBLY HOPE TO ACCOMPLISH... |
-| `0x0C24` | 36 | PRESS 'Y' AND WATCH AS SCORCH UNLEASHES HOT FURY. |
-| `0x384E` | 78 | ERIK? WHERE'S ERIK? HEY, BALEOG... |
-
-A referência também registra a cadeia `0x106` como `Box1`, cuja primeira
-entrada usa a mensagem 6. Isso é compatível com o byte baixo, mas não decifra
-por si só a semântica do byte superior. Valores com byte baixo zero e byte
-superior em potências de dois (por exemplo `0x0200`, `0x0400`, ...,
-`0x8000`) parecem representar objetos sem diálogo.
-
-**Status:** a extração de amostras sustenta fortemente que o byte baixo seja
-o ID da mensagem e que o byte superior carregue flags/qualificadores. A
-função exata de cada bit do byte superior ainda não foi identificada, e a
-validação de todas as 565 entradas continua pendente. Não apagar nem
-normalizar o byte superior ao analisar outros comportamentos. A ferramenta
-`tools/audit_snes_object_param2.py` foi adicionada para cruzar os metadados
-dos 47 níveis com `text/texts.json`, gerando CSV, resumo JSON e relatório
-agrupado por `param1/kind` e byte baixo.
-
-O motor agora tenta resolver o byte baixo para objetos filtrados pela
-heurística provisória `param1=36`, registra o valor bruto, byte superior,
-ID de mensagem e texto encontrado. `kind=31` não deve ser usado como
-substituto do ID de mensagem: a coincidência anterior com `TXT2[31]` era
-enganosa.
+A ferramenta `tools/audit_snes_object_param2.py` foi executada localmente
+pelo usuário contra os 47 níveis. O relatório e os metadados derivados da
+ROM permanecem locais e não foram enviados ao repositório.
 
 ### Alteração aplicada no motor
 
