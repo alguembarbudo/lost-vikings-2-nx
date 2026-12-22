@@ -33,6 +33,16 @@ Keep sheets consistently scaled and ordered by kind ID. If a candidate has sever
 6. Do not lower thresholds automatically after review. Recompute metrics only for candidates supported by visual evidence and retain the old values for comparison.
 7. A kind may map to a family or animation set rather than a single direct sprite index. Do not infer direct indexing from a visual match.
 
+## Preliminary visual review (user/OpenCode report, 2026-12-22)
+
+A 38-cell contact sheet was generated and reviewed locally. This section records the reported visual judgment; the sheet and private source data are not committed here, and the review has not been independently reproduced from the underlying assets.
+
+- **Plausible low-confidence visual associations:** kinds 0/11 with `frames_special`; 1/2/3/4 with the corresponding Baelog/Olaf/Fang/Scorch frame families; 16/21/24 with `interact_button`; 18 with `interact_switch`; 26/27/28 with `interact_key_slots_1`; 93 with `push_block`; 17/32/40/94/142/171 with `bomb`; 43/48 with `projectile_fireball`; 47 with `enemy_spikes`; 20/36/62 with `gas`; and 133/181/188/206/209/217/218/221 with character frame families.
+- **Independent corroboration reported:** kind 29 → `items_keys`, described as an already confirmed collectible.
+- **Anomaly requiring follow-up:** kind 152 → `fart`; the displayed sprite did not visually match the kind's apparent role. Do not promote this association based on co-occurrence alone.
+
+The report notes that many kinds share the same asset, so the sheet supports visual plausibility, not kind-specific asset resolution, direct indexing, or behavior. Before implementation, keep the confidence field separate from gameplay behavior and collision.
+
 ## Suggested local review table
 
 Keep the full table and contact sheets local. Suggested columns:
