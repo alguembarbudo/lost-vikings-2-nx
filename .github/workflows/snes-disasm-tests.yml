@@ -1,0 +1,27 @@
+name: 65C816 disassembler tests
+
+on:
+  push:
+    branches:
+      - "analysis/**"
+  pull_request:
+    branches:
+      - main
+      - "ci/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-disassembler:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile and test disassembler
+        run: |
+          python -m py_compile tools/snes65816_disasm.py tools/test_snes65816_disasm.py
+          python tools/test_snes65816_disasm.py
