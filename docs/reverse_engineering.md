@@ -384,3 +384,24 @@ engine foi feita nesta revisão.
 4. Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
 5. Implementar inimigos, itens, portas, objetivos e habilidades por viking.
 6. Codificar áudio para formato compacto adequado ao port.
+
+
+## Auditoria da referência AmiVikings2: limite do dispatcher
+
+Revisão direta do código-fonte público `Last-Minute-Creations/AmiVikings2` (branch `main`) em 2026-12-22:
+
+- `src/game/entity/entity.cpp` contém uma tabela estática `s_pEntityDefs` indexada pelo enum interno `tEntityKind`. Ela registra callbacks para Erik, Baelog, Olaf e InfoBox. Fang, Scorch, Platform e Block aparecem sem callbacks implementados.
+- `src/game/entity/entity.hpp` define `tEntityKind` como enum próprio: Invalid=0, Erik=1, Baelog=2, Olaf=3, Fang=4, Scorch=5, Platform=6, Block=7, InfoBox=8. Esse enum não é uma tabela demonstrada de conversão dos valores brutos `kind` dos registros SNES.
+- `src/game/state_game.cpp` instancia explicitamente os três vikings e um InfoBox por chamadas a `entityManagerSpawnEntity()`. O exemplo STRT é construído manualmente; não é carregado dos registros de objetos do arquivo.
+- O `TODO` do AmiVikings2 ainda marca “Load entities from file in game” como pendente. Portanto, a referência não implementa o caminho necessário para mapear os sete campos brutos do nível a `s_pEntityDefs`.
+
+### Consequência para o port
+
+AmiVikings2 confirma detalhes de implementação de entidades específicas já instanciadas manualmente (notavelmente InfoBox e vikings), mas **não fornece o dispatcher SNES nem uma regra `raw kind/param1/param2 -> tEntityKind`. A tabela `s_pEntityDefs` só descreve o enum interno do projeto de referência. Não usar seus índices como tradução dos valores brutos do port.
+
+A evidência útil permanece delimitada:
+- InfoBox: callback e uso de `param2` como `uwDialogueId` confirmados pelo código de `entity_info_box.cpp`.
+- Vikings: a referência tem callbacks separados para Erik/Baelog/Olaf e `entityVikingCreate()` usa `uwPosX/uwPosY` diretamente; isso não explica por que os marcadores STRT usam `y=-128`.
+- Demais kinds/objetos: sem mapeamento de arquivo para entidade na referência. Coocorrências com assets continuam evidência empírica, não dispatcher.
+
+Próximo passo de engenharia reversa: obter o caminho de carregamento/dispatch do executável original (LOSTV.EXE, LOSTV95.EXE ou leitor de listas de objetos SNES), ou uma observação dinâmica equivalente. Não implementar handlers com base no enum interno do AmiVikings2.
