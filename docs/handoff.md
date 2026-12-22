@@ -70,6 +70,12 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
   genérico; o build atual registra esses marcadores no `engine.log` para
   orientar o próximo teste no Eden. A posição/âncora não deve ser alterada
   até confirmar como a coordenada negativa é tratada pelo jogo original.
+- Auditoria local posterior: 565 candidatos InfoBox; 136 têm `param2` sem
+  correspondência exata em `TXT2` e parecem carregar flags. Não aplicar
+  máscaras especulativas. O motor agora lista, por fase, os `param2` válidos
+  e não resolvidos, além de objetos de outros parâmetros com coincidência
+  textual. `param1=36` ainda é uma heurística do exemplo Help/STRT, não um
+  despacho global confirmado.
 - Colisão: `attr = v >> 10` no tilemap - `0x01` chão plano, `0x30..0x35`
   rampas; `0x10`, `0x03`, `0x20`, `0x0C` ainda sem semântica.
 
