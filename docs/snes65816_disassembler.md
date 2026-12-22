@@ -44,3 +44,17 @@ A matriz de opcodes e modos foi conferida contra o datasheet WDC W65C816S, tabel
 ## Revisão cruzada da tabela de opcodes
 
 Uma conferência independente da matriz identificou e corrigiu quatro modos de endereçamento: `$14` = `TRB dp`, `$1C` = `TRB abs`, `$9D` = `STA abs,X` e `$9E` = `STZ abs,X`. Há regressões sintéticas para cada entrada. A notação de `$D4` permanece `PEI dp`: o operando é um endereço de direct page, não um ponteiro indireto.
+
+
+### Segunda revisão cruzada da matriz
+
+A leitura célula-a-célula da matriz WDC Table 5-4 encontrou mais três modos incorretos na linha `$50-$5F`, além das quatro correções já listadas acima:
+
+- `$5C` = `JML long` (4 bytes), não `abs`;
+- `$5D` = `EOR abs,X`, não `abs`;
+- `$5E` = `LSR abs,X`, não `abs`;
+- `$5F` = `EOR long,X`, não `long`.
+
+Regressões sintéticas agora verificam essa linha e a família de saltos `$4C/$5C/$6C/$7C`: JMP absolute, JML long, JMP absolute indirect e JMP absolute indexed indirect. Fonte primária: WDC W65C816S datasheet, Table 5-4, p. 33: https://laughtonelectronics.com/Arcana/Visualizing%2065xx%20Timing/w65c816s%202010Sep.pdf
+
+Essa correção afeta tamanho do decode, impressão do operando e classificação do fluxo para `$5C`; por isso não é só um ajuste cosmético de assembly.
