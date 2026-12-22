@@ -175,8 +175,9 @@ entidades manualmente e não implementa o despacho genérico da lista.
 
 Modelo de trabalho: `kind` = provável chave visual/animação; `param1` =
 provável classe/identificador do objeto ou comportamento; `param2` =
-parâmetro dessa classe (para InfoBox, ID de cadeia de diálogo). A tabela
-completa `param1 -> comportamento` ainda precisa ser decifrada.
+parâmetro dessa classe. Nos InfoBoxes, a hipótese atual é byte baixo = ID de
+mensagem e byte alto = flags/qualificadores. A tabela completa
+`param1 -> comportamento` e os bits altos ainda precisam ser decifrados.
 
 **Ressalva no código atual:** `strip_for_param1()` ainda usa 2087/2093/2095
 para escolher as tiras de Erik/Baelog/Olaf. Isso é uma heurística herdada
