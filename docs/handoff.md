@@ -98,6 +98,27 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
 - Colisão: `attr = v >> 10` no tilemap - `0x01` chão plano, `0x30..0x35`
   rampas; `0x10`, `0x03`, `0x20`, `0x0C` ainda sem semântica.
 
+## Diálogo e áudio: nova evidência da auditoria local
+
+- Os nomes de SPEECH/*.WAV seguem <id_texto><personagens>.WAV. O sufixo
+  observado usa B/E/F/O/S para os cinco jogáveis, N para narrador,
+  T para Tomator, G para Gypsy e TM/SO/TR/DA para outros personagens.
+- 445 dos 478 textos têm voz associada; 33 ainda não têm correspondência
+  identificada. IDs 261–263 são exemplo de sequência textual com vozes
+  alternadas ("I'm rubber..." / "Does not!" / "Does too!").
+- Próximo trabalho: gerar tabela texto ↔ WAV ↔ falante e agrupar conversas
+  candidatas. IDs consecutivos são apenas heurística; validar coerência textual,
+  alternância de falantes e contexto do nível/gatilho antes de marcar uma
+  cadeia como confirmada.
+- kind=36: nos 68 casos auditados, o byte baixo é sempre par. Não tratar
+  param2 como ID simples de texto. Dois subcampos (por exemplo, animação e
+  quadro) são apenas hipótese.
+- kind=21/24: valores observados são potências de dois isoladas, com byte
+  baixo zero quando o bit está no byte alto. Compatível com flags/capacidades;
+  significado dos bits ainda desconhecido.
+- Esses resultados vieram da auditoria local relatada pelo usuário/OpenCode.
+  WAVs e relatórios derivados da instalação privada permanecem fora do GitHub.
+
 ## Bloqueios
 
 - **Comportamento das entidades** (inimigos, itens, portas): precisa do
