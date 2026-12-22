@@ -33,7 +33,7 @@ imp indx sig sr block dp dp indl imp immM acc imp abs abs abs long
 rel8 indy ind sry block dpx dpx indly imp absy imp imp long absx absx longx
 imp indx rel16 sr dp dp dp indl imp immM acc imp absind abs abs long
 rel8 indy ind sry dpx dpx dpx indly imp absy imp imp absxind absx absx longx
-rel8 indx rel16 sr dpx dp dp indl imp immM imp imp abs abs abs long
+rel8 indx rel16 sr dp dp dp indl imp immM imp imp abs abs abs long
 rel8 indy ind sry dpx dpx dpy indly imp absy imp imp abs abs abs longx
 immX indx immX sr dp dp dp indl imp immM imp imp abs abs abs long
 rel8 indy ind sry dpx dpx dpy indly imp absy imp imp absx absx absy longx
@@ -89,13 +89,19 @@ def decode(rom,bank,pc,state):
     elif mode=="acc": operand="A"
     elif mode.startswith("imm"): operand="#$%0*X"%((size-1)*2,val)
     elif mode in ("abs","absind","absx","absy","absxind","indlong"):
-        suffix={"absx":",X","absy":",Y","absxind":",(X)","indlong":" [indirect-long]"}.get(mode,"")
-        operand="$%04X%s"%(val,suffix)
+        if mode=="absind": operand="($%04X)"%val
+        elif mode=="absxind": operand="($%04X,X)"%val
+        elif mode=="indlong": operand="[$%04X]"%val
+        else:
+            suffix={"absx":",X","absy":",Y"}.get(mode,"")
+            operand="$%04X%s"%(val,suffix)
         if mode=="abs" and val>=0x8000: target=(bank,val)
     else:
-        suffix={"dp":"","dpx":",X","dpy":",Y","indx":"(,X)","indy":"( ),Y",
-                "ind":"( )","indl":"[,]","indly":"[,],Y","sr":",S","sry":",S,Y"}.get(mode,"")
-        operand="$%02X%s"%(val,suffix)
+        formats={"dp":"$%02X","dpx":"$%02X,X","dpy":"$%02X,Y",
+                 "indx":"($%02X,X)","indy":"($%02X),Y","ind":"($%02X)",
+                 "indl":"[$%02X]","indly":"[$%02X],Y",
+                 "sr":"$%02X,S","sry":"($%02X,S),Y"}
+        operand=formats[mode]%val
     flow="next"
     if op in ("RTS","RTL","RTI","STP","WAI","BRK","COP"): flow="stop"
     elif op in ("PLP","XCE"): flow="state-unknown"
@@ -135,9 +141,6 @@ def disassemble(data,entries,initial,limit,header):
             elif ins.flow in ("indirect","indirect-call"):
                 unresolved.append((key,ins.op,ins.operand))
                 if ins.flow=="indirect": break
-            elif ins.flow=="state-unknown":
-                unresolved.append((key,ins.op,"M/X/E state becomes unknown"))
-                break
             elif ins.flow=="state-unknown":
                 unresolved.append((key,ins.op,"M/X/E state becomes unknown"))
                 break
