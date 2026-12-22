@@ -105,6 +105,16 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
 - Esses resultados vieram da auditoria local relatada pelo usuário/OpenCode.
   WAVs e relatórios derivados da instalação privada permanecem fora do GitHub.
 
+- **Geometria/âncoras (revisão de código):** a referência AmiVikings2
+  confirma InfoBox fixo de 16×16 em `(x-center_x, y-center_y)`.
+  O port atualmente usa `2*center_x/2*center_y` como dimensões dos
+  retângulos de destaque/debug em `engine/source/main.c`; isso confunde
+  offsets com meia dimensão. É uma inconsistência identificada, ainda não
+  corrigida. Para outros kinds, dimensões permanecem desconhecidas.
+- Os marcadores de spawn STRT continuam em `y=-128` e são ignorados pelo
+  port; a fórmula de posicionamento não está validada. Não extrapolar a
+  regra geométrica do InfoBox para os vikings.
+
 ## Bloqueios
 
 - **Comportamento das entidades** (inimigos, itens, portas): precisa do
@@ -123,12 +133,13 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
 2. Auditar os 245 pares `(param1, kind)` em busca de contraexemplos e
    tabelas intermediárias. Os resultados atuais são evidência estatística,
    não dispatcher decodificado.
-3. Manter os 24 valores classificados como desconhecidos e `param1=32`
-   como hipótese até haver evidência independente. Não implementar handlers
-   por coocorrência de asset.
-4. Depois de encontrar evidência de código, implementar entidades
-   conservadoras e validar no Eden; confirmar também os marcadores STRT
-   `y=-128` antes de alterar spawn/âncora.
+3. Manter os 8 valores classificados como desconhecidos e os 33 casos de
+   hipótese até haver evidência independente. Não implementar handlers por
+   coocorrência de asset.
+4. Antes de alterar geometria, corrigir os retângulos de destaque/debug para
+   não tratar offsets como dimensões; manter o InfoBox em 16×16 conforme a
+   referência. Em separado, investigar a transformação dos marcadores STRT
+   `y=-128` e validar spawn no Eden.
 5. Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
 6. Codificar áudio em ADPCM para o port.
 
