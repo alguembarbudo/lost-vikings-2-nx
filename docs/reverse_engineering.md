@@ -216,81 +216,63 @@ valores distintos de `param1`** e **245 pares (`param1`, `kind`)**.
 Os CSVs e o relatório detalhado permanecem privados em `build/analysis/`;
 nenhum dado derivado da ROM foi publicado no GitHub.
 
-A classificação usa quatro níveis:
+**Correção metodológica:** a unidade para avaliar coocorrência é cada
+`kind` dentro de um `param1`. Quando um `param1` contém vários kinds,
+todos eles precisam concordar com o mesmo asset para que a associação visual
+possa ser considerada evidência forte. Não basta escolher o asset mais
+frequente isoladamente para o grupo inteiro. O limiar **n >= 3** refere-se
+ao número de níveis que sustentam o asset daquele `kind`, não à quantidade
+de objetos do `param1`. A coluna `asset_agreement` mede a concordância
+entre kinds; por exemplo, `param1=34` tem apenas **5% (2/38 kinds)** de
+concordância. Isso explica por que valores com muitos objetos e asset top
+aparentemente dominante não são automaticamente fortes.
 
-- **Confirmado por referência/código (4 valores):** `36` (InfoBox);
+Classificação corrigida:
+
+- **Confirmado por referência/código (4):** `36` (InfoBox) e
   `2087/2093/2095` (marcadores de spawn de Erik/Baelog/Olaf).
-- **Evidência forte (18 valores):** coocorrência de asset em 100%, lift
-  mínimo 4 e pelo menos 3 ocorrências.
-- **Hipótese (1 valor):** associação textual sem confirmação de asset.
-- **Desconhecido (24 valores):** manter sem interpretação; não atribuir classe
-  nem implementar handler com base apenas nesses dados.
+- **Evidência forte (2):** `42` e `104`; ambos têm apenas um `kind`.
+  Os assets observados são `enemy_pirate` e `enemy_robot`, respectivamente.
+- **Hipótese (33):** associação ainda não confirmada por referência/código.
+  Inclui correlações de asset que não passam pelo requisito de concordância
+  de todos os kinds, bem como associações textuais.
+- **Desconhecido (8):** `162, 2083, 2071, 2081, 2096, 2145, 2080, 2147`.
+  Não atribuir classe nem implementar handler com base nesses dados.
 
 #### Confirmados
 
 | `param1` | Objetos | Níveis | `kind` distintos | Evidência |
 |---:|---:|---:|---:|---|
-| 36 | 565 | 34 | 34 | InfoBox; referência `entity_info_box.cpp` |
+| 36 | 565 | 34 | 34 | InfoBox; `entity_info_box.cpp` |
+| 2095 | 34 | 27 | 6 | Spawn de Olaf; `tech_info.md` |
 | 2087 | 23 | 23 | 3 | Spawn de Erik; `tech_info.md` |
 | 2093 | 22 | 22 | 2 | Spawn de Baelog; `tech_info.md` |
-| 2095 | 34 | 27 | 6 | Spawn de Olaf; `tech_info.md` |
 
 A confirmação de `param1=36` é específica ao InfoBox documentado; não
 significa que todo registro com esse valor tenha comportamento inteiramente
 decodificado.
 
-#### Evidência forte: coocorrência visual
+#### Evidência forte: concordância entre kinds
 
-Critério: asset top com 100% de ocorrência, lift >= 4 e n >= 3.
-
-| `param1` | n | Níveis | `kind` distintos | Asset observado |
+| `param1` | Objetos | Níveis | `kind` distintos | Asset observado |
 |---:|---:|---:|---:|---|
-| 34 | 347 | 31 | 50 | `tile_elevator_updown1` |
-| 98 | 144 | 28 | 21 | `tile_elevator_updown1` |
-| 0 | 84 | 34 | 5 | `obstacle_spike_ball_underwater_2` |
-| 41 | 53 | 19 | 14 | `items_specials_w4` |
-| 43 | 49 | 19 | 14 | `items_specials_w4` |
-| 33 | 36 | 19 | 9 | `tile_elevator_updown1` |
-| 37 | 33 | 15 | 3 | `obstacle_flame` |
-| 35 | 25 | 7 | 2 | `npc_time_machine` |
-| 40 | 16 | 11 | 3 | `enemy_pirate` |
-| 45 | 13 | 7 | 4 | `npc_time_machine` |
-| 46 | 10 | 10 | 2 | `projectile_dunno2` |
-| 39 | 10 | 8 | 3 | `enemy_fish` |
-| 107 | 9 | 8 | 6 | `npc_witch` |
-| 47 | 7 | 5 | 3 | `items_specials_w4` |
-| 97 | 4 | 4 | 4 | `tile_elevator_updown1` |
 | 42 | 3 | 2 | 2 | `enemy_pirate` |
 | 104 | 3 | 3 | 1 | `enemy_robot` |
-| 105 | 2 | 2 | 2 | `npc_witch` |
 
-**Ressalva de consistência do relatório:** a tabela classifica 18 valores
-como fortes usando o critério declarado `n >= 3`, mas `param1=105` aparece
-com `n=2`. Portanto, 105 não satisfaz literalmente o limiar informado.
-Mantemos a classificação original reportada, mas esse item deve ser revisto
-antes de usar a contagem “18” como resultado estrito; sob o critério literal,
-há 17 linhas que o satisfazem. Não reclassificar silenciosamente.
+A auditoria revisada verificou concordância de asset entre todos os kinds
+para ambos os valores. O limiar de níveis é avaliado por kind, não pela
+contagem total de objetos do param1.
 
-Esses resultados sustentam associações visuais candidatas, não provam que
-`param1` seja um ID de sprite, uma classe de entidade ou um dispatcher de
-comportamento. Em particular, `kind` varia bastante dentro de vários desses
-grupos. É necessário localizar a tabela/handler no código original antes de
-atribuir semântica operacional.
+#### Hipóteses (33)
 
-#### Hipótese e desconhecidos
+`34, 98, 0, 41, 43, 32, 2088, 100, 33, 37, 35, 40, 45, 2048, 2159,
+46, 39, 107, 2091, 164, 47, 99, 2151, 2157, 2089, 2153, 2082, 101,
+97, 105, 2155, 103, 109`.
 
-| `param1` | n | Níveis | `kind` distintos | Observação |
-|---:|---:|---:|---:|---|
-| 32 | 46 | 10 | 3 | Hipótese baseada em textos associados; asset não confirma |
-
-Os **24 valores desconhecidos** são exatamente:
-`2088, 100, 2048, 2159, 2091, 164, 162, 99, 2151, 2157, 2083, 2089,
-2153, 2082, 101, 2071, 2081, 2155, 2096, 103, 109, 2145, 2080, 2147`.
-
-Mesmo quando a coluna de asset mostra 100% (por exemplo `2091`, `2157`,
-`2089`, `2153` ou `2155`), os valores permanecem **desconhecidos**
-porque não satisfazem o critério completo de confiança forte. Não promovê-los
-por aparência isolada ou por semelhança numérica com os marcadores confirmados.
+Categorias e assets top do relatório são pistas para investigação, não
+provas de identidade, classe ou comportamento. A presença de um asset top
+em 100% dos objetos agregados não basta: os kinds do mesmo `param1` podem
+apontar para assets diferentes.
 
 #### Textos e dependência de `kind`
 
@@ -298,42 +280,33 @@ Nos grupos `kind=29/30`, três valores de `param1` aparecem associados a
 múltiplos textos. Vinte e oito textos aparecem associados a mais de um
 `param1`; por exemplo, “PRESS 'B' TO JUMP” aparece em `param1=32` e
 `param1=36`. Logo, `param1` sozinho não identifica univocamente o texto:
-a unidade de análise precisa preservar o par `(param1, kind)` e, quando
-aplicável, `param2`.
-
-A lista detalhada no relatório local inclui, entre outros, textos 2–20
-compartilhados entre os valores 32, 34 e 36. Não inferir que esses valores
-representem uma única classe só porque compartilham mensagens.
+preservar o par `(param1, kind)` e, quando aplicável, `param2`.
 
 #### Limites que permanecem
 
 - Coocorrência de asset não prova identidade de entidade nem comportamento.
   Assets genéricos/compartilhados podem aparecer em vários kinds.
-- As 24 entradas desconhecidas permanecem desconhecidas; CSVs completos,
-  evidências por ocorrência e contraexemplos continuam apenas em
-  `build/analysis/param1_classes.csv` e
-  `build/analysis/param1_evidence.csv` no ambiente local.
+- Os 8 valores desconhecidos permanecem desconhecidos; CSVs completos,
+  evidências por ocorrência e relatórios continuam apenas em
+  `build/analysis/` no ambiente local.
 - `kind=36` e `kind=21/24` continuam sem interpretação de `param2`.
 - Sequências longas de texto (por exemplo 204–383) não demonstram uma
   conversa única; o gatilho de cada fala permanece desconhecido.
 - A auditoria é análise de metadados dos níveis, não validação de runtime.
-  Nenhum handler de entidade foi implementado ou validado no Eden com base
-  nesses resultados.
+  Nenhum handler foi implementado ou validado no Eden com base nesses dados.
 
 #### Próxima investigação
 
-1. Cruzar os 245 pares `(param1, kind)`, procurando tanto um `param1`
-   associado a vários kinds quanto um kind associado a vários `param1`.
-2. Inspecionar as tabelas candidatas de 43 entradas em `LOSTV95.EXE`
-   (endereços documentados na seção DOS) e seguir referências para handlers.
-3. Separar seleção visual/animação de despacho de comportamento; buscar
-   referências de código, tabelas intermediárias e chamadas dos handlers.
-4. Manter os quatro casos confirmados no escopo exato da evidência disponível;
-   não extrapolar para uma enumeração global.
+1. Cruzar os 245 pares `(param1, kind)`, preservando concordância por kind
+   e procurando contraexemplos.
+2. Inspecionar as tabelas candidatas de 43 entradas em `LOSTV95.EXE` e
+   seguir referências para handlers.
+3. Separar seleção visual/animação de despacho de comportamento.
+4. Manter os quatro casos confirmados no escopo exato da evidência disponível.
 5. Só depois propor handlers mínimos e validar spawn/posicionamento no Eden.
 
 A auditoria não alterou o engine. Os CSVs, script e relatório derivados de
-ROM/instalação privada não foram commitados nem enviados ao GitHub.
+ROM/instalação privada não foram commitados nem enviados ao repositório.
 
 ## Colisão (tilemap SNES)
 
