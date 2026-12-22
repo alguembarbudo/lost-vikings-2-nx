@@ -276,3 +276,16 @@ O ponteiro $26/$28 é reutilizado: $80:D541 monta um endereço no banco $82 a pa
 
 Ressalvas essenciais: $0DDF,X -> $66 não prova que $64/$65 vêm do mesmo registro; $0DB7 é mutável e não deve ser descrito apenas como endereço inicial; e a inicialização [$26]+3 não prova que todos os caminhos de entidade passam por ela. Ainda faltam corpo/retorno de $915F, contexto de Y em $80:D6A3 e xref de escrita de $64/$65/$66.
 
+
+
+## Atualização: multiplicador $915F e formatos de registro (2026-12-22)
+
+O OpenCode reportou que $80:915F programa o multiplicador de hardware ($4202/$4203), lê $4216 e retorna o produto. Em $80:D541, o multiplicador é 21; após somar $8000, o ponteiro $26/$28 aponta para um registro de 21 bytes no banco $82.
+
+Separadamente, o alocador espacial em $80:CC30 usa $114F,Y como índice e multiplica por 14 para endereçar registros na tabela $1AD0. A fórmula reportada é $1AD0 + $114F[entidade] * 14 + X. **Não está provado que o índice da tabela de 21 bytes seja o mesmo slot de $114F.**
+
+No interpretador, $0DB7,X é carregado como word para $64/$65, enquanto $0DDF,X fornece separadamente $66. Isso responde à dúvida sobre a origem conjunta do ponteiro no caminho observado, mas não fecha a inicialização de ambos em todos os caminhos.
+
+$0E07,X é salvo em $6A e restaurado sem alteração no ciclo analisado; há também escrita por uma entrada de dispatch em $C97C. O papel como estado persistente é plausível, mas o significado do campo permanece desconhecido.
+
+Próxima prioridade: descobrir a origem do índice *21, extrair registros reais de 21 bytes no banco $82, reconstruir o contexto de Y no bloco $D6A3 e provar/refutar a relação com $114F. Manter separados os formatos de 21 e 14 bytes até haver evidência direta.
