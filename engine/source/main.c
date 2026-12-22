@@ -265,8 +265,8 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
                 LevelObject *obj = &info->objects[i];
                 obj->x = (Sint16)rd16(o);
                 obj->y = (Sint16)rd16(o + 2);
-                obj->center_x = rd16(o + 4);
-                obj->center_y = rd16(o + 6);
+                obj->center_x = (Sint16)rd16(o + 4);
+                obj->center_y = (Sint16)rd16(o + 6);
                 obj->kind = rd16(o + 8);
                 obj->param1 = rd16(o + 10);
                 obj->param2 = rd16(o + 12);
@@ -828,8 +828,9 @@ static void viking_place(LevelInfo *lv, VPlayer *p, int x, int y)
         p->y = 0;
 }
 
-/* Posiciona os vikings: param1 identifica os quadros de cada personagem;
- * kind seleciona o slot/classe (Erik=0, Baelog=1, Olaf=2 no exemplo STRT). */
+/* Heurística provisória baseada apenas nos registros STRT:
+ * kind 0/1/2 acompanha a ordem Erik/Baelog/Olaf; param1 2087/2093/2095
+ * acompanha os respectivos assets. O despacho global ainda não foi provado. */
 static void players_spawn(LevelInfo *lv)
 {
     int cx = lv->width / 2;
@@ -846,12 +847,18 @@ static void players_spawn(LevelInfo *lv)
         LevelObject *o = &lv->objects[i];
         int slot, strip;
 
-        if (o->y < 0)
-            continue;
         strip = strip_for_param1(o->param1);
+        if (strip >= 0 && o->y < 0) {
+            SDL_Log("spawn marker: kind=%d param1=%d param2=%d x=%d y=%d (negative y retained as diagnostic; current placement skips it)",
+                    o->kind, o->param1, o->param2, o->x, o->y);
+            continue;
+        }
         if (strip < 0)
             continue;
         slot = (o->kind < VIKING_COUNT) ? o->kind : 0;
+        SDL_Log("spawn marker accepted: slot=%d kind=%d param1=%d x=%d y=%d center=%d,%d",
+                slot, o->kind, o->param1, o->x, o->y,
+                o->center_x, o->center_y);
         viking_place(lv, &g_vikings[slot],
                      o->x + o->center_x / 2 - PLAYER_W / 2,
                      o->y + o->center_y - PLAYER_H);
