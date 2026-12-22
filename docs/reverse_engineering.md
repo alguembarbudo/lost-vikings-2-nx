@@ -155,6 +155,33 @@ comportamental dos handlers por efeitos nos campos de estado. Para cada grupo,
 registrar separadamente leitura de operandos, escritas de memória, chamadas,
 efeito no ciclo de vida e nível de confiança.
 
+### Famílias iniciais por efeitos alcançáveis
+
+Trace estático independente por entrada da tabela `$E06C` encontrou os
+seguintes alvos em handlers:
+
+| família observada | quantidade | índices de exemplo |
+|---|---:|---|
+| altera `$09D3` (tiles) | 5 | 47, 48, 157, 164, 165 |
+| altera campos em `$1AD0` | 5 | 147, 149, 150, 151, 218 |
+| alcança registro de entidade `$F041` e efeitos auxiliares | 2 | 168, 169 |
+| alcança todos os alvos anteriores | 1 | 32 |
+| não alcança os alvos monitorados | 219 | inclui 0–9 |
+
+Essas contagens são evidência forte do trace, não uma classificação completa
+dos comandos: handlers podem compartilhar caudas e helpers, e “sem alvo
+monitorado” não significa “sem efeito”. Entre os 219, o trace vê 173 lendo o
+script, 96 usando `$7A`, 93 usando `$0F6F` e 145 chamando helpers. Os maiores
+limites superiores de `INY` por caminho são 21 bytes no opcode 32, 20 nos
+opcodes 168/169, 8 nos opcodes 14/20/21/216 e 6 no opcode 222; a maioria fica
+em 0–2 bytes.
+
+O próximo agrupamento deve olhar efeitos em campos de estado e chamadas a
+helpers, guardando separadamente o que o trace prova e o nome funcional que
+for proposto. A terminação do script permanece desconhecida: não foi visto
+handler saltar para o `RTS` do laço `0x496B`, e as possibilidades de retorno
+via pilha ou remoção da entidade ainda não foram provadas.
+
 ## Colisão (tilemap SNES)
 
 `attr = v >> 10` no tilemap de frente:
