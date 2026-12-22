@@ -1,0 +1,54 @@
+# Kind Visual Triage Protocol
+
+## Purpose
+
+Use visual evidence to review the 38 entity-kind candidates currently labeled "mappable" by asset co-occurrence, before lowering any lift/agreement threshold or promoting a kind-to-asset association into engine code.
+
+This is a review protocol, not a mapping table. It intentionally contains no ROM-derived sprites, screenshots, dumps, or private analysis files.
+
+## Why visual review comes first
+
+High co-occurrence with a shared asset family can be caused by assets loaded across many levels, rather than an entity using that sprite. A low lift score is therefore not enough to reject a candidate, and co-occurrence alone is not enough to accept it. Visual inspection should be an independent evidence channel.
+
+## Contact-sheet layout
+
+For each candidate kind, show:
+
+- raw kind ID and candidate asset/frame ID;
+- sprite/frame at a readable enlarged scale, preserving transparency where possible;
+- asset family/name and the evidence metric currently used (level count, co-occurrence, lift/agreement);
+- a small set of level/object examples that produced the candidate, with level identifiers and object parameters where available;
+- blank manual-review fields: **confirmed**, **plausible**, **rejected**, or **unclear**;
+- reviewer note explaining the visual match or mismatch.
+
+Keep sheets consistently scaled and ordered by kind ID. If a candidate has several possible assets, show alternatives side by side rather than only the top-ranked match. Include a neutral/empty option where available to avoid forcing a match.
+
+## Review rules
+
+1. Review appearance and animation/frame family independently from behavior or gameplay semantics.
+2. Confirm only when the sprite appearance is a convincing match and evidence is not explained solely by a globally shared asset.
+3. Plausible means visually compatible but ambiguous; do not treat it as confirmed engine mapping.
+4. Rejected means a clear visual mismatch. Unclear means the sheet lacks enough context or resolution.
+5. Record counterexamples and disagreements, not just supporting examples.
+6. Do not lower thresholds automatically after review. Recompute metrics only for candidates supported by visual evidence and retain the old values for comparison.
+7. A kind may map to a family or animation set rather than a single direct sprite index. Do not infer direct indexing from a visual match.
+
+## Suggested local review table
+
+Keep the full table and contact sheets local. Suggested columns:
+
+`kind`, `candidate_asset`, `levels_seen`, `cooccurrence`, `lift`, `visual_status`, `reviewer`, `notes`, `counterexample`
+
+The repository should receive only a sanitized summary: counts by status, method, limitations, and confirmed/plausible findings with non-proprietary identifiers if safe. Do not commit ROM/ISO/WAV files, extracted sprite pixels, raw dumps, generated proprietary sheets, or private full CSV/JSON reports.
+
+## Exit criteria
+
+- Every candidate has a review status, including unclear/rejected.
+- Alternative assets and counterexamples are preserved.
+- Confirmed visual evidence is separated from behavioral inference.
+- Any proposed threshold change is justified by the reviewed subset and compared against the original baseline.
+- Engine changes remain a separate task and require runtime/reference confirmation.
+
+## Current scope
+
+The local triage reported 38 "mappable" candidates, 31 undefined candidates, and 3 probable region/auxiliary objects. This protocol covers only the 38 visual candidates; it does not classify the other groups or claim that any candidate is already confirmed.
