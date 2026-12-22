@@ -74,15 +74,20 @@ faixa de endereços.
 | 165 | `$E8CA` | altera `$09D3` | observada |
 | 168 | `$D519` | usa `$036A` | observada |
 | 242 | — | inválido: cai em dados de texto | confirmado inválido |
-| 244 | `$8D20` | única escritora identificada de `$2122` (paleta) | observada |
+| 244 | `$8D20` | cauda de rotina: `ORA $21228D,X`, `STZ $2122`, `REP`, `RTS` | cauda confirmada; não é escritora de cor |
 
 Implicações para o runtime:
 
 - comandos 47 e 164 parecem ser operações de máscara em atributos de tiles,
   mas ainda não devem ser convertidos diretamente em “liga/desliga perigo”
   sem decodificar os operandos e o intervalo;
-- o opcode 244 é o primeiro candidato a comando de paleta, porém a escrita em
-  `$2122` só nomeia a operação de saída PPU, não o formato completo do payload;
+- o opcode 244 não deve ser classificado como comando de paleta: `$8D20` é uma
+  cauda de rotina. Os bytes observados são `1F 8D 22 21`, `9C 22 21`, `REP` e
+  `RTS`; o `STZ $2122` nessa cauda não prova uma escrita de cor;
+- as rotinas efetivas de CGRAM estão no bloco `$80:8C58..$80:8D24`: `STA
+  $2121` em `0xC58/0xD09/0xD1C`, `STA $2122` em
+  `0xC5E/0xC64/0xD0F/0xD15/0xD21` e `STZ $2122` em `0xD24`. Fora desse bloco,
+  há `STA $2122` em `0x84C2` e `STZ $2122` em `0x83CA/0x83CD`;
 - o opcode 242 deve permanecer fora da lista de handlers para evitar que o
   disassembler invente uma rotina em cima de texto;
 - a matriz de entidades e o dispatcher do motor não devem usar a simples
@@ -123,8 +128,9 @@ Implicações para o runtime:
 
 ## Próximos passos
 
-1. Decodificar os corpos dos opcodes 47/164 (mapa de tiles) e 244 (paleta),
-   incluindo operandos, largura de acesso e limites de intervalo.
+1. Decodificar os corpos dos opcodes 47/164 (mapa de tiles) e classificar o
+   opcode 244 como cauda/retorno, incluindo operandos, largura de acesso e
+   limites de intervalo.
 2. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
    apontados (objdump i386 já disponível no devkitPro).
 3. Achar como a string "CRETIN..." é referenciada (relocations `.reloc`).
