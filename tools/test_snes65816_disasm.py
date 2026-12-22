@@ -67,3 +67,25 @@ for opcode, mode in ((0x86,"dp"), (0x85,"dp"), (0x84,"dp"),
     ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
     assert ins.mode==mode and ins.raw[1]==0x3E,(hex(opcode),ins.mode,ins.raw)
 print("PASS: direct-page operand references preserve D-relative semantics")
+
+
+# WRAM banks must never alias LoROM offsets.
+rom=d.LoRom(bytes(bytearray(0x8000)))
+assert rom.offset(0x7E,0x8000) is None and rom.offset(0x7F,0x8000) is None
+assert rom.offset(0x80,0x8000)==0 and rom.offset(0x00,0x8000)==0
+print("PASS: WRAM banks rejected; valid LoROM mirrors retained")
+
+# E=1 forces M=X=8; REP cannot clear either width bit in emulation mode.
+image=bytearray(0x8000); image[:5]=bytes([0xC2,0x30,0xA9,0x12,0x60])
+decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],d.State(8,8,1),100,0)
+assert decoded[(0x80,0x8002)].raw==bytes([0xA9,0x12])
+assert decoded[(0x80,0x8002)].state==d.State(8,8,1)
+print("PASS: emulation-mode REP respects forced 8-bit M/X")
+
+# A direct call's callee is explored, but caller fallthrough is a conservative barrier.
+image=bytearray(0x8000); image[:7]=bytes([0x20,0x10,0x80,0xA9,0x34,0xEA,0xEA]); image[0x10:0x13]=bytes([0xC2,0x20,0x60])
+decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],d.State(),100,0)
+assert (0x80,0x8010) in decoded
+assert (0x80,0x8003) not in decoded
+assert any("caller fallthrough stopped" in message for _,_,message in unresolved)
+print("PASS: direct-call target explored; unproven caller return state is not propagated")
