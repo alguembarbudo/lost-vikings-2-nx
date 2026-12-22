@@ -1158,6 +1158,7 @@ static int g_message = -1;  /* posição do texto aberto */
 static int g_near_box = -1; /* objeto InfoBox ao alcance */
 static int g_show_objects; /* overlay de depuração dos objetos */
 static int g_fly;         /* modo de depuracao: voo livre (botao R3) */
+static int g_bar_bottom;  /* barra de inventario na parte de baixo */
 
 static void load_texts(void)
 {
@@ -1697,20 +1698,21 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
 
 /* ------------------------------------------------------------------- overlay */
 
-enum { OVL_NONE, OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_QUIT };
+enum { OVL_NONE, OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_BAR, OVL_QUIT };
 
 static int g_pause_on_menu = 1;
 
 static int overlay_key(int sym)
 {
-    static const int actions[] = {OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_QUIT};
+    static const int actions[] = {OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_BAR,
+                                  OVL_QUIT};
 
     if (sym == SDLK_UP) {
-        g_overlay_sel = (g_overlay_sel + 5) % 6;
+        g_overlay_sel = (g_overlay_sel + 6) % 7;
         return OVL_NONE;
     }
     if (sym == SDLK_DOWN) {
-        g_overlay_sel = (g_overlay_sel + 1) % 6;
+        g_overlay_sel = (g_overlay_sel + 1) % 7;
         return OVL_NONE;
     }
     if (sym == SDLK_ESCAPE || sym == SDLK_b)
@@ -1746,6 +1748,8 @@ static void overlay_apply(int act, int *done, int *reload, int *current)
         g_paused = 0;
     } else if (act == OVL_PAUSEOPT) {
         g_pause_on_menu = !g_pause_on_menu;
+    } else if (act == OVL_BAR) {
+        g_bar_bottom = !g_bar_bottom;
     } else if (act == OVL_QUIT) {
         *done = 1;
     }
@@ -1811,10 +1815,35 @@ static void draw_inventory(SDL_Renderer *renderer)
     draw_text_centered(renderer, panel.y + panel.h - 36, 2, "B FECHA");
 }
 
+static void draw_inventory_bar(SDL_Renderer *renderer)
+{
+    int y = g_bar_bottom ? SCREEN_H - 48 : 0;
+    SDL_Rect bar = {0, y, SCREEN_W, 48};
+    int i, j;
+    char line[32];
+
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 190);
+    SDL_RenderFillRect(renderer, &bar);
+    SDL_SetRenderDrawColor(renderer, 70, 70, 70, 255);
+    SDL_RenderDrawRect(renderer, &bar);
+    for (i = 0; i < 3; i++) {
+        int x0 = 24 + i * 250;
+        draw_text(renderer, x0, y + 4, 1, i == 0 ? "ERIK" : i == 1 ? "BALEOG" : "OLAF");
+        for (j = 0; j < 4; j++) {
+            SDL_Rect slot = {x0 + 52 + j * 34, y + 9, 30, 30};
+            SDL_SetRenderDrawColor(renderer, 90, 90, 90, 255);
+            SDL_RenderDrawRect(renderer, &slot);
+        }
+    }
+    snprintf(line, sizeof(line), "CHAVES %d", g_key_count);
+    draw_text(renderer, SCREEN_W - 190, y + 16, 2, line);
+}
+
 static void draw_overlay(SDL_Renderer *renderer)
 {
-    static const char *items[] = {"CONTINUAR", "MUSICA", "NIVEL ANTERIOR", "NIVEL PROXIMO", "PAUSA NO MENU", "SAIR"};
-    SDL_Rect panel = {SCREEN_W / 2 - 240, 110, 480, 460};
+    static const char *items[] = {"CONTINUAR", "MUSICA", "NIVEL ANTERIOR", "NIVEL PROXIMO", "PAUSA NO MENU", "BARRA EMBAIXO", "SAIR"};
+    SDL_Rect panel = {SCREEN_W / 2 - 240, 90, 480, 520};
     int i;
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
@@ -1823,15 +1852,17 @@ static void draw_overlay(SDL_Renderer *renderer)
     SDL_SetRenderDrawColor(renderer, 220, 220, 220, 255);
     SDL_RenderDrawRect(renderer, &panel);
     draw_text_centered(renderer, panel.y + 16, 2, "PAUSA");
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < 7; i++) {
         const char *label = items[i];
-        int y = panel.y + 72 + i * 52;
+        int y = panel.y + 64 + i * 48;
         int w;
         SDL_Rect r;
         if (i == 1)
             label = g_music_paused ? "MUSICA OFF" : "MUSICA ON";
         else if (i == 4)
             label = g_pause_on_menu ? "PAUSA NO MENU ON" : "PAUSA NO MENU OFF";
+        else if (i == 5)
+            label = g_bar_bottom ? "BARRA EMBAIXO ON" : "BARRA EMBAIXO OFF";
         draw_text_centered(renderer, y, 2, label);
         if (i == g_overlay_sel) {
             w = (int)strlen(label) * 8 * 2;
@@ -2629,17 +2660,17 @@ int main(int argc, char *argv[])
             if (g_font) {
                 char caption[64];
                 char line[96];
+                int top = g_bar_bottom ? 0 : 48;
+                draw_inventory_bar(renderer);
                 level_caption(current, caption, sizeof(caption));
                 snprintf(line, sizeof(line), "%d/%d %s", current + 1, g_level_count, caption);
-                draw_text(renderer, 12, 12, 2, line);
+                draw_text(renderer, 12, 12 + top, 2, line);
                 snprintf(line, sizeof(line), "HP %d", g_vikings[g_active].hp);
-                draw_text(renderer, 12, 36 + 24, 2, line);
+                draw_text(renderer, 12, 36 + top, 2, line);
                 if (g_fly)
-                    draw_text(renderer, 12, 84, 2, "FLY");
-                snprintf(line, sizeof(line), "CHAVES %d", g_key_count);
-                draw_text(renderer, 12, 36, 2, line);
+                    draw_text(renderer, 12, 60 + top, 2, "FLY");
                 if (g_sfx_label[0])
-                    draw_text(renderer, 12, 60, 2, g_sfx_label);
+                    draw_text(renderer, 12, 84 + top, 2, g_sfx_label);
             }
         }
         if (g_paused)
