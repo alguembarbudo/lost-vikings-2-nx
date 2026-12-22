@@ -886,6 +886,9 @@ typedef struct {
     int vy;
     int on_ground;
     int strip; /* índice em g_chars, -1 = sem sprite */
+    int hp;
+    int spawn_x, spawn_y;
+    Uint32 invuln; /* ms até poder tomar dano de novo */
 } VPlayer;
 
 static VPlayer g_vikings[VIKING_COUNT];
@@ -1036,6 +1039,12 @@ static void players_spawn(LevelInfo *lv)
         viking_place(lv, &g_vikings[slot],
                      o->x - PLAYER_W / 2, o->y - PLAYER_H / 2);
         g_vikings[slot].strip = strip;
+    }
+    for (i = 0; i < VIKING_COUNT; i++) {
+        g_vikings[i].hp = 3;
+        g_vikings[i].invuln = 0;
+        g_vikings[i].spawn_x = g_vikings[i].x;
+        g_vikings[i].spawn_y = g_vikings[i].y;
     }
 }
 
@@ -1321,7 +1330,7 @@ static void operate(LevelInfo *lv)
 
 /* Atualiza uma entidade de runtime. O papel vem do asset associado ao kind
  * (heuristica do exportador); param1 seleciona a classe. */
-enum { ENT_NONE, ENT_TAKEN, ENT_EXIT };
+enum { ENT_NONE, ENT_TAKEN, ENT_EXIT, ENT_HIT };
 
 static int entity_update(Entity *e, int role, int px, int py)
 {
@@ -1340,6 +1349,8 @@ static int entity_update(Entity *e, int role, int px, int py)
         return ENT_TAKEN;
     if (role == ROLE_DOOR)
         return ENT_EXIT;
+    if (role == ROLE_ENEMY)
+        return ENT_HIT;
     return ENT_NONE;
 }
 
@@ -2316,6 +2327,23 @@ int main(int argc, char *argv[])
                             play_sfx(g_sfx_pickup);
                     } else if (act == ENT_EXIT) {
                         exit_level = 1;
+                    } else if (act == ENT_HIT) {
+                        VPlayer *v = &g_vikings[g_active];
+                        if (SDL_GetTicks() >= v->invuln) {
+                            v->hp--;
+                            v->invuln = SDL_GetTicks() + 1000;
+                            if (g_sfx_hit >= 0)
+                                play_sfx(g_sfx_hit);
+                            if (v->hp <= 0) {
+                                v->hp = 3;
+                                v->x = v->spawn_x;
+                                v->y = v->spawn_y;
+                                v->vy = 0;
+                            } else {
+                                v->x += (v->x < e->def.x) ? -8 : 8;
+                                v->vy = -4;
+                            }
+                        }
                     }
                     if (!e->active)
                         continue;
@@ -2416,6 +2444,8 @@ int main(int argc, char *argv[])
                 level_caption(current, caption, sizeof(caption));
                 snprintf(line, sizeof(line), "%d/%d %s", current + 1, g_level_count, caption);
                 draw_text(renderer, 12, 12, 2, line);
+                snprintf(line, sizeof(line), "HP %d", g_vikings[g_active].hp);
+                draw_text(renderer, 12, 36 + 24, 2, line);
                 snprintf(line, sizeof(line), "CHAVES %d", g_key_count);
                 draw_text(renderer, 12, 36, 2, line);
                 if (g_sfx_label[0])
