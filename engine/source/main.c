@@ -902,22 +902,24 @@ static int highest_surface(LevelInfo *lv, int px, int y0, int y1)
                                       lv->tile_px, px, y0, y1);
 }
 
-static int strip_for_type(int param1)
+static int strip_by_name(const char *name)
 {
-    const char *name = NULL;
     int i;
 
-    if (param1 == 2087)
-        name = "erik";
-    else if (param1 == 2093)
-        name = "baelog";
-    else if (param1 == 2095)
-        name = "olaf";
-    if (!name)
-        return -1;
     for (i = 0; i < g_char_count; i++)
         if (strncmp(g_chars[i].name, name, strlen(name)) == 0)
             return i;
+    return -1;
+}
+
+static int strip_for_type(int param1)
+{
+    if (param1 == 2087)
+        return strip_by_name("erik");
+    if (param1 == 2093)
+        return strip_by_name("baelog");
+    if (param1 == 2095)
+        return strip_by_name("olaf");
     return -1;
 }
 
@@ -949,7 +951,8 @@ static void players_spawn(LevelInfo *lv)
     int i;
 
     for (i = 0; i < VIKING_COUNT; i++) {
-        g_vikings[i].strip = i < g_char_count ? i : -1;
+        static const char *slot_names[VIKING_COUNT] = {"erik", "baelog", "olaf"};
+        g_vikings[i].strip = strip_by_name(slot_names[i]);
         g_vikings[i].x = cx - PLAYER_W / 2 + (i - 1) * 24;
         g_vikings[i].y = floor_spawn_y(lv, cx);
         g_vikings[i].vy = 0;
@@ -977,8 +980,7 @@ static void players_spawn(LevelInfo *lv)
     }
 }
 
-static void player_update(LevelInfo *lv, VPlayer *p, int dx, int jump)
-{
+static void player_update(LevelInfo *lv, VPlayer *p, int dx, int jump){
     int feet = p->y + PLAYER_H;
 
     /* horizontal */
@@ -1152,6 +1154,7 @@ static int g_text_count;
 static int g_message = -1;  /* posição do texto aberto */
 static int g_near_box = -1; /* objeto InfoBox ao alcance */
 static int g_show_objects; /* overlay de depuração dos objetos */
+static int g_fly;         /* modo de depuracao: voo livre (botao R3) */
 
 static void load_texts(void)
 {
@@ -2264,20 +2267,17 @@ int main(int argc, char *argv[])
                         }
                         break;
                     }
-                    if (b == 10) { /* (+): abre/fecha o overlay */
+                    if (b == 10 || b == 11) { /* (+)/(-): abrem e fecham o menu */
                         g_paused = !g_paused;
                         g_overlay_sel = 0;
                         g_inventory = 0;
                         if (g_paused)
                             g_message = -1;
-                    } else if (b == 11) { /* (-): fecha; sem menu aberto, abre o inventario */
-                        if (g_paused || g_inventory) {
-                            g_paused = 0;
-                            g_inventory = 0;
-                        } else {
-                            g_inventory = 1;
+                    } else if (b == 3) { /* (Y): inventario */
+                        g_inventory = !g_inventory;
+                        g_paused = 0;
+                        if (g_inventory)
                             g_message = -1;
-                        }
                     } else if (g_paused) {
                         int sym = overlay_sym_for_button(b);
                         if (sym)
@@ -2298,6 +2298,8 @@ int main(int argc, char *argv[])
                         reload = 1;
                     } else if (b == 6 || b == 7) { /* (L)/(R): troca de viking */
                         g_active = (g_active + 1) % VIKING_COUNT;
+                    } else if (b == 5) { /* R3: modo voo (debug) */
+                        g_fly = !g_fly;
                     }
                 }
                 break;
@@ -2390,8 +2392,23 @@ int main(int argc, char *argv[])
                 int jump = keys[SDL_SCANCODE_Z] || keys[SDL_SCANCODE_SPACE] ||
                            (joy && SDL_JoystickGetButton(joy, 1));
                 g_moving = !frozen && (pdx != 0 || pdy != 0);
-                if (!frozen)
-                    player_update(&info, &g_vikings[g_active], pdx, jump);
+                if (!frozen) {
+                    if (g_fly) { /* modo de depuracao: voa livre pelo mapa */
+                        g_vikings[g_active].x += pdx * 2;
+                        g_vikings[g_active].y += pdy * 2;
+                        if (g_vikings[g_active].x < 0)
+                            g_vikings[g_active].x = 0;
+                        if (g_vikings[g_active].y < 0)
+                            g_vikings[g_active].y = 0;
+                        if (g_vikings[g_active].x > info.width - PLAYER_W)
+                            g_vikings[g_active].x = info.width - PLAYER_W;
+                        if (g_vikings[g_active].y > info.height - PLAYER_H)
+                            g_vikings[g_active].y = info.height - PLAYER_H;
+                        g_vikings[g_active].vy = 0;
+                    } else {
+                        player_update(&info, &g_vikings[g_active], pdx, jump);
+                    }
+                }
             }
             {
                 int i;
@@ -2592,6 +2609,8 @@ int main(int argc, char *argv[])
                 draw_text(renderer, 12, 12, 2, line);
                 snprintf(line, sizeof(line), "HP %d", g_vikings[g_active].hp);
                 draw_text(renderer, 12, 36 + 24, 2, line);
+                if (g_fly)
+                    draw_text(renderer, 12, 84, 2, "FLY");
                 snprintf(line, sizeof(line), "CHAVES %d", g_key_count);
                 draw_text(renderer, 12, 36, 2, line);
                 if (g_sfx_label[0])
