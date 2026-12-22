@@ -112,39 +112,47 @@ o campo seja literalmente um índice de sprite em todos os tipos de entidade.
 Em particular, não inferir `kind -> comportamento` apenas pelo nome do campo.
 
 
-### Texto dos InfoBoxes: ressalva da auditoria dos 47 níveis
+### Campo `param2`: hipótese de byte baixo = mensagem
 
-Uma auditoria local posterior encontrou 565 registros classificados como
-InfoBox. Em 136 deles, `param2` não corresponde a um índice presente em
-`TXT2` e tem padrões compatíveis com flags/campos de bits (incluindo
-potências de dois e `0xFFE0`). Os demais casos com correspondência exata
-apontam para textos de dica como 8, 9, 11 e 12.
+A auditoria local contou 565 objetos candidatos a InfoBox. A comparação
+anterior do `param2` de 16 bits inteiro com os índices `TXT2` deixou 136
+valores sem correspondência. A nova hipótese é:
 
-Consequências:
+```
+param2 = (byte_superior << 8) | id_da_mensagem
+flags  = (param2 >> 8) & 0xFF
+id     = param2 & 0xFF
+id == 0  -> sem diálogo
+```
 
-- Os valores `param2=8/9/11/12` observados em outros objetos ainda precisam
-  ser comparados com a tabela de cadeias; não assumir que sejam índices
-  diretos de `TXT2`.
-- O valor 262 do exemplo Help/STRT precisa ser tratado como dado observado,
-  não como prova de que todos os InfoBoxes usam o mesmo campo/semântica.
-- Não aplicar `& 0x1FF`, `& 0x7FFF` nem qualquer máscara presumida.
-- `param2` é um ID de cadeia de diálogo, não um índice de texto `TXT2`.
-  No AmiVikings2, a cadeia `0x106` é registrada como Box1 e contém uma
-  entrada que referencia a mensagem 6. Isso explica por que o valor 262 não
-  deve ser interpretado como o texto `TXT2[262]` ("DOES NOT!").
-- Para o STRT deste port, a correspondência observada para essa cadeia é a
-  dica em `TXT2[31]`. O motor usa somente esse crosswalk explícito
-  `0x106 -> 31`; os demais IDs permanecem não resolvidos até a tabela de
-  cadeias do jogo SNES ser reconstruída.
-- Não usar igualdade entre ID de cadeia e índice `TXT2`, nem máscaras
-  presumidas. O diagnóstico lista IDs sem crosswalk em vez de abrir textos
-  possivelmente errados.
+Cinco amostras cruzadas com a tabela `s_pMessages` do AmiVikings2 deram
+correspondências exatas:
 
-O log por fase inclui totais para os candidatos `param1=36`, quantos IDs de
-cadeia possuem crosswalk conhecido e quantos ficam sem resolução. Também
-registra objetos de outros `param1` que usam um crosswalk conhecido. O filtro
-`param1=36` é uma heurística observada no Help/STRT, ainda não uma tabela
-global de despacho de entidades.
+| `param2` | byte baixo | Mensagem |
+|---:|---:|---|
+| `0x0106` | 6 | PRESS 'A' TO TALK TO PEOPLE OR READ HINTS LIKE THIS ONE. |
+| `0x4A18` | 24 | BALEOG'S BIONIC ARM LETS HIM GRAB OBJECTS... |
+| `0x5A0A` | 10 | WHAT COULD YOU POSSIBLY HOPE TO ACCOMPLISH... |
+| `0x0C24` | 36 | PRESS 'Y' AND WATCH AS SCORCH UNLEASHES HOT FURY. |
+| `0x384E` | 78 | ERIK? WHERE'S ERIK? HEY, BALEOG... |
+
+A referência também registra a cadeia `0x106` como `Box1`, cuja primeira
+entrada usa a mensagem 6. Isso é compatível com o byte baixo, mas não decifra
+por si só a semântica do byte superior. Valores com byte baixo zero e byte
+superior em potências de dois (por exemplo `0x0200`, `0x0400`, ...,
+`0x8000`) parecem representar objetos sem diálogo.
+
+**Status:** a extração de amostras sustenta fortemente que o byte baixo seja
+o ID da mensagem e que o byte superior carregue flags/qualificadores. A
+função exata de cada bit do byte superior ainda não foi identificada, e a
+validação de todas as 565 entradas continua pendente. Não apagar nem
+normalizar o byte superior ao analisar outros comportamentos.
+
+O motor agora tenta resolver o byte baixo para objetos filtrados pela
+heurística provisória `param1=36`, registra o valor bruto, byte superior,
+ID de mensagem e texto encontrado. `kind=31` não deve ser usado como
+substituto do ID de mensagem: a coincidência anterior com `TXT2[31]` era
+enganosa.
 
 ### Alteração aplicada no motor
 
