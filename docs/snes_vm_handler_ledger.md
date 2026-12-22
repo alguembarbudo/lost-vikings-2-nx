@@ -230,3 +230,20 @@ $C97B: RTS          ; stack-adjusted return out of VM loop
 - **Revision to prior hypothesis:** stack manipulation in a handler is now the reported explanation for script termination. The earlier “termination not statically demonstrated” status is superseded, pending independent review.
 - **Dispatch overlap:** the status inventory maps opcode 18 to `$C97B`, exactly the address of opcode 24's final `RTS`. Thus opcode 18 enters the shared return instruction, not a distinct body at that address. Its behavior is context-dependent on the stack/caller; this explains why a linear handler view can misleadingly label it unresolved. Keep opcode 18 unresolved semantically until its dispatch-time stack contract is established.
 - **Remaining check:** document the loop's exact entry/caller and confirm the saved cursor/state contract for the entity arrays.
+
+
+## VM dispatch cycle — termination side closed (bridge commit 302554f)
+
+The latest coordination note (commit [302554f](https://github.com/alguembarbudo/lost-vikings-2-nx/commit/302554f6fe5056578d63d7933baeaf94dd2f7c6e)) states that opcode 24's stack-adjusted return closes the termination side of the VM cycle. Synced here so the PR ledger contains the updated structural summary as well as the opcode-level note.
+
+```text
+entry $C95A -> loop reads [$64],Y -> JSR ($E06C,X) -> handler
+                                      |
+                                      +-> opcode 24: PLA + RTS exits loop
+                                      +-> advancing handlers return to next dispatch
+```
+
+- **Closed (reported static):** dispatch entry, indirect handler call, and termination mechanism are now connected as a structural cycle.
+- **Still open:** caller/entry path into `$C95A`; exact runtime behavior; semantic interpretation of roughly 180 partial handlers.
+- **Caveat:** “cycle closed” means the static control-flow/termination explanation is reported, not dynamically observed in the original game or SNESRecomp runtime.
+- **Provenance:** the opcode 24 body and stack explanation were supplied in the coordination bridge, commit `302554f`; no ROM or full disassembly is added to this repository.
