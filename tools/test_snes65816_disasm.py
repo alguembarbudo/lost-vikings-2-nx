@@ -57,3 +57,13 @@ image=bytearray(0x8000); image[0]=0x28 # PLP
 decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],d.State(),100,0)
 assert len(decoded)==1 and unresolved and unresolved[0][1]=="PLP"
 print("PASS: direct call/branch traversal and PLP state barrier")
+
+# Direct-page references relevant to the $003E investigation. The encoded
+# operand is not an absolute address unless D is independently proven zero.
+for opcode, mode in ((0x86,"dp"), (0x85,"dp"), (0x84,"dp"),
+                     (0x64,"dp"), (0xE6,"dp"), (0xC6,"dp"),
+                     (0x06,"dp"), (0x16,"dpx"), (0x76,"dpx")):
+    image=bytearray(0x8000); image[0:2]=bytes([opcode,0x3E])
+    ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+    assert ins.mode==mode and ins.raw[1]==0x3E,(hex(opcode),ins.mode,ins.raw)
+print("PASS: direct-page operand references preserve D-relative semantics")
