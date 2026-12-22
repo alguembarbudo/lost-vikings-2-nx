@@ -120,6 +120,50 @@ Work in small slices, preferably one shared helper or a few handlers that conver
 | Script termination | Not statically demonstrated | Model stack/control flow or observe runtime |
 | Known effects | 47/164 tile marks; 168/169 entity registration; 32 initialization reported | Trace end-to-end and validate assumptions |
 
+
+## Newly analyzed handler families (reported 2026-12-22)
+
+The following handler details and byte-level evidence were supplied by the user/OpenCode analysis. They are recorded as reported findings; the underlying ROM-derived bytes and private traces are not included here or independently reproduced.
+
+### Arithmetic / conditional family
+
+| Opcode | Entry | Reported behavior | Evidence |
+|---:|---|---|---|
+| 0 | `$CD70` | `$0F6F[($F7BA[op] + $3E)] += $7A`; consumes a 1-byte operand | Confirmed: full body read |
+| 1 | `$CD94` | `dp[$00 + op] += $7A`; operand is a word | Confirmed: full body read |
+| 2 | `$CDAE` | Tests `$100F[$3E] & 0x40`; set path branches to `$CE14`. Clear path is reported as zero-like behavior but indexes `$141F,X` | Strong evidence |
+| 6 | `$CD63` | Tests bit `0x40` of `$100F[$3E]`; set path branches to `$CDD5`, clear path executes opcode 0's body | Confirmed: full body read |
+
+Reported indexing notes: opcode 0 uses `$F7BA[op] + $3E`; opcode 2 uses `$141F,X`; `$7A` is the added operand/value in this family; opcode 1 indexes direct page. Preserve opcode 2's “strong evidence” label rather than upgrading it based on family resemblance.
+
+### Conditional comparison family: opcodes 67–70
+
+These four handlers are reported to share the same comparison shape while selecting different operand-reader cases:
+
+| Opcode | Entry | Operand reader | Reported shape |
+|---:|---|---|---|
+| 67 | `$CEF7` | `$DFD5` (case 0) | Compare `$7A` against fetched operand; if `$7A < operand`, jump to `$C985`; otherwise `INY; INY; RTS` |
+| 68 | sibling handler | `$DFE7` (case 1) | Same comparison form, reader case 1 |
+| 69 | sibling handler | `$DFEF` (case 2) | Same comparison form, reader case 2 |
+| 70 | sibling handler | `$DFD0` (case 3) | Same comparison form, reader case 3 |
+
+Opcode 67's reported sequence:
+
+```asm
+JSR $DFD5    ; operand reader, case 0
+STA $2E
+LDA $7A
+CMP $2E
+BCC +3       ; $7A < operand
+JMP $C985    ; enters code associated with dispatch index 42
+INY
+INY
+RTS
+```
+
+This is the first reported explicit cross-entry jump from one dispatch handler into another handler's code region: opcode 67 transfers to `$C985`, associated with index 42. Record it as a shared/overlapping control-flow destination, not as proof that index 42 is a standalone routine boundary or that the caller contract is identical. The sibling bodies and their exact paths should be retained in the private worksheet until independently reviewable evidence is available.
+
+
 ## Data hygiene
 
 Commit only concise technical summaries, addresses, evidence labels, and reproducible scripts/tests that do not contain proprietary game data. Never add ROMs, ISOs, WAVs, executables, full memory dumps, extracted assets, or private reports. Keep uncertainty visible; a blank/unknown field is preferable to invented semantics.
