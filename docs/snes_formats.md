@@ -100,7 +100,7 @@ O passo `levels` também grava `build/engine_assets/`, consumido por
   `bg_h`, `bpp`) seguido da paleta RGB, do tilemap de frente, do tilemap de
   fundo (se houver), dos tiles indexados (transparente = índice 0) e, no fim,
   a lista de objetos do nível: `u16 nº` + por objeto
-  `i16 x, i16 y, u16 center_x, u16 center_y, u16 kind, u16 param1, u16 param2`.
+  `i16 x, i16 y, i16 center_x, i16 center_y, u16 kind, u16 param1, u16 param2`.
 
 O motor compõe a imagem a partir dos tilemaps (fundo primeiro, frente por
 cima) e aplica flip só nos níveis 8bpp - o tilemap 4bpp ignora atributos. A
@@ -130,12 +130,14 @@ tabela glifo→caractere vem do AmiVikings2 (MPL-2.0) e está embutida no motor.
 Cada nível tem uma lista de objetos terminada por `x = -1`. O registro tem
 sete palavras little-endian:
 
-`i16 x, i16 y, u16 center_x, u16 center_y, u16 kind, u16 param1, u16 param2`.
+`i16 x, i16 y, i16 center_x, i16 center_y, u16 kind, u16 param1, u16 param2`.
 
 São 1718 objetos nos 47 níveis. **`center_x/center_y` não são largura/altura.**
 A implementação independente AmiVikings2 nomeia os campos como
 `wX/wY/wCenterX/wCenterY/uwEntityKind/uwParam1/uwParam2` e documenta exemplos
 do nível STRT em [tech_info.md](https://github.com/Last-Minute-Creations/AmiVikings2/blob/main/doc/tech_info.md).
+
+Os campos `center_x/center_y` são `i16` no cabeçalho de referência, não `u16`; o conversor preserva os bits do registro e o motor agora faz extensão de sinal ao ler esses dois campos.
 
 Exemplos documentados:
 
@@ -145,6 +147,8 @@ Exemplos documentados:
   O código de [entity_info_box.cpp](https://github.com/Last-Minute-Creations/AmiVikings2/blob/main/src/game/entity/entity_info_box.cpp)
   usa o segundo parâmetro como `uwDialogueId`; portanto, para esse objeto,
   `param2` aponta para o texto do jogo e `param1=36` identifica o InfoBox.
+
+A enumeração interna do AmiVikings2 (`Erik=1`, `Baelog=2`, `Olaf=3`, `InfoBox=8`) não é o campo bruto `kind`: em STRT os valores são `0/1/2` para os vikings e `31` para Help. O projeto de referência instancia esses objetos manualmente e ainda não possui um despacho genérico da lista. Portanto, `kind -> comportamento` continua desconhecido.
 
 Os valores `2091` (associado a Scorch), `2153` (Fang), `2088` (marcador
 `enemy_poof`), `2096` (tela de senha), `2080/2081/2083` (continue/game over)
