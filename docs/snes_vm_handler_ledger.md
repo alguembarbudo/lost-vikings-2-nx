@@ -117,7 +117,7 @@ Work in small slices, preferably one shared helper or a few handlers that conver
 | Handler bodies | 6 confirmed, 219 partial, 6 unresolved per supplied private status report; shared/overlapping code noted | Individual paths, shared-tail contracts, RAM effects, caller assumptions |
 | Loader `$E660` | 21-byte bank-`$82` records and arrays reported | Find caller and index selector |
 | Loop `$C95A` | No direct `JSR` located | Find indirect entry/caller |
-| Script termination | Not statically demonstrated | Model stack/control flow or observe runtime |
+| Script termination | Opcode 24 `$C96C` reported as a stack-adjusted double return; ends loop and saves final cursor | Verify full loop caller and dynamic behavior |
 | Known effects | 47/164 tile marks; 168/169 entity registration; 32 initialization reported | Trace end-to-end and validate assumptions |
 
 
@@ -206,3 +206,26 @@ The inventory accounts for all 256 opcode slots: 219 partial + 6 unresolved + 25
 ### Batch-analysis protocol
 
 For each next family, cluster by handler address proximity, common calls/tails, operand-reader case, cursor/stack behavior, and RAM write signatures. Record shared helpers once, then compare entry-specific setup and return contracts. Upgrade a status only after full path/effect evidence; a signature alone remains partial. Keep proprietary ROM bytes and full disassemblies out of the public repo.
+
+
+## Opcode 24 — script termination via stack adjustment (reported 2026-12-22)
+
+OpenCode supplied a full instruction-level note for dispatch entry `$C96C`. This updates the earlier open question about script termination. The bytes and execution context are reported findings and have not been independently reproduced in this repository.
+
+```asm
+$C96C: PLA          ; discard low byte of loop JSR return
+$C96D: TYA
+$C96E: CLC
+$C96F: ADC $64      ; final cursor = script base + Y
+$C971: LDX $3E
+$C973: STA $0DB7,X  ; save final offset for entity
+$C976: LDA $6A
+$C978: STA $0E07,X  ; save high-byte/state
+$C97B: RTS          ; stack-adjusted return out of VM loop
+```
+
+- **Reported effect:** save final script cursor in `$0DB7[$3E]` and state/high byte from `$6A` into `$0E07[$3E]`.
+- **Control-flow explanation:** the indirect dispatch `JSR ($E06C,X)` reportedly pushes return address `$4969`; the handler's `PLA` removes the low byte, and `RTS` consumes the remaining stack return in a way that exits the VM loop at `$495E`, rather than returning to the dispatcher's ordinary next-opcode path.
+- **Evidence:** instruction sequence reported as fully read; stack/control-flow interpretation follows 65816 semantics. Mark as **confirmed static (reported)**, not dynamic-confirmed.
+- **Revision to prior hypothesis:** stack manipulation in a handler is now the reported explanation for script termination. The earlier “termination not statically demonstrated” status is superseded, pending independent review.
+- **Remaining check:** document the loop's exact entry/caller and confirm the saved cursor/state contract for the entity arrays.
