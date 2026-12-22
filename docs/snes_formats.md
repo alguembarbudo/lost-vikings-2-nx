@@ -149,15 +149,24 @@ Exemplos documentados:
   uma cadeia de diálogo, não um índice direto de texto. `param1=36` é apenas
   um valor observado no registro STRT, não um discriminador universal.
 
-**Ressalva de dados:** uma auditoria local posterior encontrou 565 candidatos
-InfoBox; 136 têm `param2` sem correspondência exata em `TXT2`; isso não prova
-que sejam flags, pois podem ser IDs de cadeia válidos.
-Na referência AmiVikings2, a cadeia `0x106` aponta para Box1, cuja entrada
-usa a mensagem 6; portanto o valor 262 não é o índice do texto "DOES NOT!".
-Neste port, a correlação observada para o Help de STRT é
-`dialogue 0x106 -> TXT2[31]`. O motor só usa esse crosswalk explícito;
-outros IDs ficam não resolvidos até reconstruirmos a tabela de cadeias SNES.
-Não há máscara nem regra geral de identidade confirmada.
+**Hipótese atual para `param2`:** a auditoria encontrou 565 candidatos
+InfoBox; em 136, o valor completo de 16 bits não coincide com um índice
+`TXT2`. Cinco amostras indicam que o campo pode ser empacotado como
+`(byte_superior << 8) | id_da_mensagem`: `0x0106 -> 6`,
+`0x4A18 -> 24`, `0x5A0A -> 10`, `0x0C24 -> 36` e
+`0x384E -> 78`. Os cinco IDs apontam a mensagens correspondentes na tabela
+`s_pMessages` do AmiVikings2. A cadeia `0x106` da referência, por exemplo,
+é `Box1` e usa a mensagem 6.
+
+A leitura provisória é: byte baixo = ID da mensagem; byte superior = flags ou
+qualificadores ainda não decifrados; byte baixo zero = sem diálogo. Isso
+explica por que `param2=262` não deve ser lido como `TXT2[262]` ("DOES NOT!").
+Também invalida o crosswalk anterior `0x106 -> TXT2[31]`: o valor 31 em
+`kind` não é o ID dessa mensagem. O motor agora tenta resolver
+`param2 & 0xFF` para objetos candidatos a InfoBox e mantém/loga o byte
+superior. A hipótese tem cinco exemplos fortes, mas ainda precisa ser
+cruzada contra todas as 565 entradas; o significado individual dos bits
+superiores permanece desconhecido.
 
 A enumeração interna do AmiVikings2 (`Erik=1`, `Baelog=2`, `Olaf=3`,
 `InfoBox=8`) não é o campo bruto `kind`: em STRT os valores são `0/1/2`
