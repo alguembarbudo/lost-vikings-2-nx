@@ -161,3 +161,10 @@ cd engine; make
 ```
 
 O `.nro` gerado roda no emulador Eden (`C:\Emuladores\Switch\eden.exe`).
+
+
+## Limite recém-confirmado da referência AmiVikings2 (2026-12-22)
+
+Foi auditado o código público do AmiVikings2, não apenas seu dossiê técnico. `src/game/entity/entity.cpp` tem uma tabela estática de callbacks indexada por `tEntityKind` (enum interno: Erik=1, Baelog=2, Olaf=3, InfoBox=8, entre outros). Porém `state_game.cpp` instancia esses objetos manualmente; o `TODO` ainda marca o carregamento de entidades a partir do arquivo como pendente. Assim, AmiVikings2 **não implementa nem documenta a tradução dos registros SNES brutos para seu enum interno**. Não usar `s_pEntityDefs` como dispatcher do jogo original.
+
+O que a referência confirma continua restrito a callbacks e detalhes das entidades que ela instancia (vikings e InfoBox). Para mapear `kind/param1/param2` de todo o jogo, precisamos investigar o executável original ou obter evidência dinâmica. Nenhum handler foi adicionado ao port.
