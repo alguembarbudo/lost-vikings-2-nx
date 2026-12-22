@@ -21,7 +21,7 @@ image=bytearray(0x8000); image[:3]=bytes([0x80,0x02,0xEA])
 rom=d.LoRom(bytes(image)); ins=d.decode(rom,0x80,0x8000,d.State())
 assert ins.target==(0x80,0x8004)
 assert rom.offset(0x80,0x8000)==0
-for opcode,mode in ((0x6C,"ind"),(0x7C,"absxind"),(0xDC,"indlong"),(0xFC,"absxind")):
+for opcode,mode in ((0x6C,"absind"),(0x7C,"absxind"),(0xDC,"indlong"),(0xFC,"absxind")):
     image=bytearray(0x8000); image[0]=opcode; image[1:3]=b"\x00\x90"
     ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
     assert ins.mode==mode and ins.target is None
