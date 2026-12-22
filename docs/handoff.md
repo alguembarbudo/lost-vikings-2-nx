@@ -177,3 +177,27 @@ O que a referência confirma continua restrito a callbacks e detalhes das entida
 O crosscheck local relatado pelo usuário analisou as 78 entradas da tabela de relocações MZ e dois candidatos de ponteiro por entrada. Resultado: zero proximidades (limiar 0x100 bytes) dos marcadores `MOBD` (0xAC9E0), `CPLC` (0xAC9E8) e `dosMAPD` (0xAC0F1); zero alvos de relocação fora do arquivo. A região contém nomes alinhados de recursos/opções do loader (`MOBD`, `CPLC`, `MAPD`, `SOUN`, `Sound\\sound.slv`, `fmv\\`, `.vb`) e strings de input, não uma tabela de handlers demonstrada.
 
 Combinado com a auditoria anterior — as quatro sequências de 43 entradas em `LOSTV95.EXE` não possuem referências PE absolutas nem relativas à base — isso encerra essas duas linhas específicas de hipótese de dispatcher estático. Não é prova de que inexista qualquer dispatcher em outras regiões ou em outra representação. Não houve alteração no engine; o relatório completo de relocação permanece local em `%TEMP%\\lv2-relocation-crosscheck.txt` e não foi publicado.
+
+## Atualização de engenharia reversa: possível dispatcher indireto SNES (2026-12-22)
+
+**Relato local do usuário/OpenCode, ainda sem crosscheck independente neste repositório:**
+
+- 0x492A: STX $003E; em seguida aparecem STZ $0378 e LDA $0DDF,X.
+- 0x4966: JSR ($E06C,X), candidata a chamada indireta indexada por tabela.
+- O caminho parece obter o seletor por ponteiros associados à entidade em $0DB7/$0E07. A extração dos destinos/tabela está em andamento.
+
+A hipótese prioritária passa a ser: $003E guarda o seletor/índice da entidade corrente; $0DDF,X consulta flags associadas; e JSR ($E06C,X) transfere o controle para um handler escolhido por uma chave derivada dos dados da entidade. Isso ainda não prova que $003E seja índice do registro de nível, que $E06C tenha 256 entradas válidas, nem que a chave seja kind ou param1.
+
+A busca anterior que encontrou zero opcodes 7C/FC/6C/DC cobria somente o subgrafo alcançável 80:915F..F779; não cobria a região 0x492A–0x4966, portanto não refuta este novo achado.
+
+### Próximos testes discriminantes
+
+1. Confirmar os limites de instrução e o fluxo contínuo entre 0x492A e 0x4966.
+2. Completar o xref de $003E e provar se o valor é índice, offset ou seletor.
+3. Rastrear os escritores de $0DB7/$0E07 e determinar se apontam para um byte de tipo, um ponteiro de registro ou outra estrutura.
+4. Extrair $E06C até o limite real da tabela; validar cada destino como código, identificar duplicatas/sentinelas e calcular o número efetivo de handlers. Não presumir 256 entradas só pelo domínio potencial de um byte.
+5. Cruzar cada índice com os campos brutos kind/param1/param2 em runtime ou por uma cadeia de leitura demonstrada.
+
+**Próxima hipótese a testar:** dispatcher de handlers por entidade com chave indireta, separado da tabela espacial $1AD0. Se os destinos forem rotinas de classe e o seletor vier do registro carregado, isso pode fechar o elo entre objeto e comportamento. Alternativa concorrente: $E06C despacha uma etapa genérica do ciclo de vida/estado e não uma classe de entidade. O conteúdo dos destinos e a origem do índice distinguem as duas hipóteses.
+
+Nenhuma alteração no engine foi feita; não implementar handlers até confirmar o domínio do índice e ao menos alguns destinos com fluxo válido.
