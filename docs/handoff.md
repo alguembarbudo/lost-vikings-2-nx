@@ -65,34 +65,24 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
   `param1=2087/2093/2095`; Help usa `kind=31`, `param1=36`,
   `param2=262`. Os três marcadores de spawn têm `y=-128`; o motor ainda
   ignora essas coordenadas negativas e usa spawn genérico provisório.
-- Auditoria local de `param1`: 1718 objetos, 47 valores e 245 pares
-  `(param1, kind)` nos 47 níveis. Classificação: 4 valores confirmados por
-  referência/código (`36`, `2087`, `2093`, `2095`); 18 com evidência
-  forte de coocorrência visual (100%, lift >= 4, n >= 3); 1 hipótese (`32`);
-  24 desconhecidos. A lista dos desconhecidos é
-  `2088, 100, 2048, 2159, 2091, 164, 162, 99, 2151, 2157, 2083, 2089,
-  2153, 2082, 101, 2071, 2081, 2155, 2096, 103, 109, 2145, 2080, 2147`.
-  **Não promover esses 24** por correlação de asset isolada.
-- Há uma inconsistência no relatório de confiança: `param1=105` foi incluído entre os 18 fortes, mas tem `n=2`, abaixo do critério declarado `n >= 3`. A classificação foi preservada como reportada e precisa de revisão; pelo limiar literal, 17 linhas o satisfazem.
-- Associações visuais fortes incluem `34/98/33/97 -> tile_elevator_updown1`,
-  `0 -> obstacle_spike_ball_underwater_2`, `41/43/47 -> items_specials_w4`,
-  `37 -> obstacle_flame`, `35/45 -> npc_time_machine`,
-  `40/42 -> enemy_pirate`, `39 -> enemy_fish`, `107/105 -> npc_witch`,
-  `46 -> projectile_dunno2` e `104 -> enemy_robot`. São associações
-  estatísticas de assets, não identidade de entidade nem comportamento
-  confirmado; `param1` ainda pode ser chave visual, classe, parâmetro ou
-  combinação dependente de `kind`.
-- Em `kind=29/30`, três valores de `param1` têm múltiplos textos; 28 textos
-  são compartilhados por mais de um `param1` (ex.: “PRESS 'B' TO JUMP” em
-  32 e 36). Portanto, preservar o par `(param1, kind)`, não tratar
-  `param1` isoladamente como ID de texto.
-- Os CSVs completos e o relatório permanecem privados em
-  `build/analysis/`; nenhum dado derivado da ROM/instalação privada foi
-  enviado ao GitHub. Nenhum handler foi implementado com base nessa auditoria.
-- `param2` permanece dependente de `kind`: `kind=29/30` têm IDs de texto
-  puros em casos `param1=36`; `kind=31` inclui o Help STRT; `kind=36`
-  e `kind=21/24` continuam sem interpretação. Sequências longas de texto
-  não provam uma conversa única.
+- Auditoria local corrigida de `param1`: 1718 objetos, 47 valores e
+  245 pares `(param1, kind)`. Resultado: **4 confirmados** por referência/código
+  (`36`, `2087`, `2093`, `2095`); **2 evidências fortes** (`42` e `104`);
+  **33 hipóteses**; **8 desconhecidos** (`162, 2083, 2071, 2081, 2096,
+  2145, 2080, 2147`).
+- Método corrigido: para um `param1` com múltiplos kinds, todos os kinds
+  precisam concordar com o mesmo asset. O limiar `n >= 3` significa número
+  de níveis que sustentam o asset daquele kind, não quantidade de objetos
+  do param1. `asset_agreement` mede a concordância entre kinds (ex.:
+  `param1=34`, 5% ou 2/38 kinds). O asset top agregado, mesmo em 100%,
+  não basta para classificar o grupo como forte.
+- Conclusão metodológica: `param1` isolado prediz pouco a aparência; a
+  identidade visual está mais diretamente associada a `kind`, enquanto
+  classe/comportamento pode depender de `(param1, kind)` ou de outro campo.
+  Coocorrência não prova dispatcher, identidade ou comportamento.
+- A auditoria não alterou o engine. Nenhum handler foi implementado nem
+  validado em runtime. Os arquivos `param1_classes.csv`,
+  `param1_evidence.csv` e `param1_report.md` são privados e não estão no Git.
 
 ## Diálogo e áudio: nova evidência da auditoria local
 
