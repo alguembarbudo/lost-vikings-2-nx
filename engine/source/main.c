@@ -1623,12 +1623,13 @@ int main(int argc, char *argv[])
                 for (i = 0; i < info.object_count; i++) {
                     LevelObject *o = &info.objects[i];
                     int ddx, ddy, dist;
-                    /* param1=36 é só uma correlação observada no STRT.
-                     * param2 é ID de cadeia de diálogo; a tradução para TXT2
-                     * precisa de crosswalk explícito em dialogue_text_index(). */
+                    int message_id = dialogue_text_index(o->param2);
+                    /* param1=36 é uma correlação provisória do STRT.
+                     * param2 empacota qualificadores no byte alto e o ID
+                     * TXT2 no byte baixo; zero significa sem diálogo. */
                     if (o->param1 != 36)
                         continue;
-                    if (text_pos_by_index(o->param2) < 0)
+                    if (message_id < 0 || text_pos_by_index(message_id) < 0)
                         continue;
                     ddx = o->x - px;
                     ddy = o->y - py;
