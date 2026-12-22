@@ -109,3 +109,17 @@ for mask in (0x10,0x20,0x30):
     decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],d.State(8,8,1),100,0)
     assert decoded[(0x80,0x8002)].state==d.State(8,8,1)
 print("PASS: REP cannot clear M/X in emulation mode")
+
+
+# XCE cannot propagate E without tracking the incoming Carry flag.
+for opcode, name in ((0xFB, "XCE"), (0x28, "PLP")):
+    image=bytearray(0x8000); image[0]=opcode; image[1]=0xEA
+    decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],d.State(),100,0)
+    assert len(decoded)==1 and unresolved and unresolved[0][1]==name,(name,decoded,unresolved)
+print("PASS: XCE and PLP stop control-flow propagation at unknown processor state")
+
+# REP/SEP also stop when E is unknown; width assumptions must not leak through.
+image=bytearray(0x8000); image[:3]=bytes([0xC2,0x20,0xEA])
+decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],d.State(8,8,None),100,0)
+assert len(decoded)==1 and unresolved and "unknown E" in unresolved[0][2]
+print("PASS: REP/SEP state update is blocked when E is unknown")
