@@ -76,6 +76,15 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
   `0x106 -> TXT2[31]`; esse é o único crosswalk explícito implementado.
   Outros IDs ficam sem resolução. Não aplicar máscaras nem assumir identidade
   entre IDs de cadeia e índices de texto.
+
+- Modelo de dois níveis em investigação: `kind` apresenta coocorrência
+  consistente com famílias de sprites/animações pré-carregadas (ver tabela
+  `kind -> asset` em `reverse_engineering.md`); `param1` parece indicar
+  classe/comportamento (36 no Help, 2087/2093/2095 nos spawns); `param2`
+  fornece parâmetro da classe. A tabela global `param1 -> comportamento`
+  continua pendente. A evidência de `kind` é correlação visual, não prova de
+  índice direto de sprite nem despacho universal.
+
 - Colisão: `attr = v >> 10` no tilemap - `0x01` chão plano, `0x30..0x35`
   rampas; `0x10`, `0x03`, `0x20`, `0x0C` ainda sem semântica.
 
