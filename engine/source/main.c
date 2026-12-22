@@ -1031,6 +1031,7 @@ static GameText *g_texts;
 static int g_text_count;
 static int g_message = -1;  /* posição do texto aberto */
 static int g_near_box = -1; /* objeto InfoBox ao alcance */
+static int g_show_objects; /* overlay de depuração dos objetos */
 
 static void load_texts(void)
 {
@@ -1424,6 +1425,9 @@ int main(int argc, char *argv[])
                 case SDLK_a:
                     operate(&info);
                     break;
+                case SDLK_o:
+                    g_show_objects = !g_show_objects;
+                    break;
                 case SDLK_ESCAPE:
                     done = 1;
                     break;
@@ -1624,6 +1628,25 @@ int main(int argc, char *argv[])
                               o->w * zoom, o->h * zoom};
                 SDL_SetRenderDrawColor(renderer, 255, 220, 60, 255);
                 SDL_RenderDrawRect(renderer, &r);
+            }
+            if (g_show_objects) {
+                static const Uint8 obj_colors[8][3] = {
+                    {255, 80, 80}, {80, 255, 80}, {80, 160, 255}, {255, 255, 80},
+                    {255, 80, 255}, {80, 255, 255}, {255, 160, 80}, {200, 120, 255},
+                };
+                int i;
+                for (i = 0; i < info.object_count; i++) {
+                    LevelObject *o = &info.objects[i];
+                    const Uint8 *col = obj_colors[(o->f6 * 7 + 3) % 8];
+                    SDL_Rect r = {dst.x + (o->x - cam_x) * zoom,
+                                  dst.y + (o->y - cam_y) * zoom,
+                                  o->w * zoom, o->h * zoom};
+                    char num[12];
+                    SDL_SetRenderDrawColor(renderer, col[0], col[1], col[2], 255);
+                    SDL_RenderDrawRect(renderer, &r);
+                    snprintf(num, sizeof(num), "%d", o->f6);
+                    draw_text(renderer, r.x, r.y, 1, num);
+                }
             }
         } else {
             SDL_Rect full = {0, 0, SCREEN_W, SCREEN_H};
