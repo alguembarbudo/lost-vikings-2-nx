@@ -75,7 +75,8 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
   Amostras `0x0106/0x4A18/0x5A0A/0x0C24/0x384E` apontam, respectivamente,
   para mensagens 6/24/10/36/78 e combinam com os textos da referência
   AmiVikings2. A cadeia `0x106` da referência também aponta para Box1 e usa
-  a mensagem 6. O motor agora tenta resolver `param2 & 0xFF` nos InfoBoxes
+  a mensagem 6. A referência AmiVikings2 confirma diretamente apenas `0x106 -> Box1 -> mensagem 6`; sua tabela de cadeias tem tamanho `0x120`, portanto as outras quatro coincidências do byte baixo com `s_pMessages` seguem como evidência, não prova do dispatcher.
+ O motor agora tenta resolver `param2 & 0xFF` nos InfoBoxes
   e registra o byte superior. Ainda falta validar todos os 565 candidatos
   e decifrar o significado dos bits altos. A correspondência anterior
   `0x106 -> TXT2[31]` foi descartada; `kind=31` não substitui o ID de texto.
