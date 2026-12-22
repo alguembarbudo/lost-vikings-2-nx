@@ -148,6 +148,14 @@ Exemplos documentados:
   usa o segundo parâmetro como `uwDialogueId`; portanto, para esse objeto,
   `param2` aponta para o texto do jogo e `param1=36` identifica o InfoBox.
 
+**Ressalva de dados:** uma auditoria local posterior encontrou 565 candidatos
+InfoBox; 136 têm `param2` sem correspondência exata em `TXT2`, com padrões
+que parecem flags/campos de bits. Portanto, `param2` só pode ser usado como
+índice de texto quando a busca exata em `TXT2` encontra o índice. Não há
+máscara confirmada para os demais valores. O motor registra esses casos como
+não resolvidos e também lista objetos de outros parâmetros cujo `param2`
+coincide numericamente com um texto, para ajudar a validar o discriminador.
+
 A enumeração interna do AmiVikings2 (`Erik=1`, `Baelog=2`, `Olaf=3`, `InfoBox=8`) não é o campo bruto `kind`: em STRT os valores são `0/1/2` para os vikings e `31` para Help. O projeto de referência instancia esses objetos manualmente e ainda não possui um despacho genérico da lista. Portanto, `kind -> comportamento` continua desconhecido.
 
 Os valores `2091` (associado a Scorch), `2153` (Fang), `2088` (marcador
