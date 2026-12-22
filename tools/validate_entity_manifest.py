@@ -49,6 +49,9 @@ def read_manifest(path):
             errors.append(f"{path}:{line_no}: non-positive dimensions for kind {kind}")
         if role not in ROLES:
             errors.append(f"{path}:{line_no}: unknown role {role!r}")
+        sprite_path = Path(filename)
+        if sprite_path.is_absolute() or ".." in sprite_path.parts:
+            errors.append(f"{path}:{line_no}: unsafe sprite path {filename!r}")
         rows[kind] = {
             "file": filename,
             "width": width,

@@ -74,6 +74,8 @@ def validate_content(root, strict_entities=False):
         if rel.is_absolute() or ".." in rel.parts:
             errors.append(f"levels.txt:{row['line']}: unsafe level path {row['file']}")
             continue
+        if rel.as_posix() in referenced:
+            errors.append(f"levels.txt:{row['line']}: duplicate level file {row['file']}")
         referenced.add(rel.as_posix())
         path = root / rel
         if not path.is_file():
