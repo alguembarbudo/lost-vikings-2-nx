@@ -75,6 +75,39 @@ de modificação separadas e usa a mesma base para vários sistemas. O padrão
 reforça a decisão deste projeto de não versionar ROM, WAV, executáveis ou dados
 derivados e de manter o pipeline reproduzível a partir de fontes locais.
 
+## Referências específicas de Nintendo Switch
+
+### [boraeskicioglu/goldenballoon_nx](https://github.com/boraeskicioglu/goldenballoon_nx)
+
+É um port nativo para Switch que compila o código para ARM64, usa SDL2 para
+entrada/áudio e exige que o usuário forneça a ROM. O README chama atenção para
+um detalhe prático importante: períodos de áudio muito pequenos, adequados ao
+desktop, podem causar underrun e estalos no Switch; o port usa um buffer host
+mais profundo e aguarda PCM suficiente antes de iniciar o dispositivo.
+
+Aplicação no port:
+
+- manter mídia fora do NRO e validar a presença antes do boot do jogo;
+- medir underruns no Eden, não apenas confirmar que o mixer abriu;
+- separar o período de mistura do tick de gameplay e oferecer uma margem
+  configurável para áudio.
+
+### [Thorhax/Sonic-R-NX-Modern](https://github.com/Thorhax/Sonic-R-NX-Modern)
+
+É outro caso de código decompilado/reconstruído levado a `devkitA64`, `libnx`
+e SDL2, com os dados do jogo instalados separadamente no SD. A organização
+mostra o valor de manter a camada de plataforma e o código de jogo distinguíveis
+mesmo quando o alvo principal é o Switch.
+
+Aplicação no port:
+
+- documentar o layout de SD e os erros de mídia como parte do contrato de
+  execução;
+- manter o Makefile dependente de `sdl2-config`, mas evitar que SDL apareça na
+  API da simulação de entidades;
+- tratar o NRO como um executável fino e o diretório `assets/` como um pacote
+  verificável.
+
 ## Decisões para o roadmap
 
 | Prioridade | Entrega | Critério de aceite |
