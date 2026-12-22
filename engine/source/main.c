@@ -1098,6 +1098,46 @@ static int text_pos_by_index(int index)
     return -1;
 }
 
+/* One report per loaded level. Do not mask unknown param2 values: values that
+ * do not exactly match a TXT2 index may be flags or another parameter. */
+static void log_level_object_text_candidates(const LevelEntry *entry, LevelInfo *lv)
+{
+    int i;
+    int help_candidates = 0;
+    int help_text_matches = 0;
+    int help_unmatched = 0;
+    int other_text_matches = 0;
+
+    for (i = 0; i < lv->object_count; i++) {
+        const LevelObject *o = &lv->objects[i];
+        int text_pos = text_pos_by_index(o->param2);
+
+        if (o->param1 == 36) {
+            help_candidates++;
+            if (text_pos >= 0) {
+                help_text_matches++;
+                SDL_Log("objtext %s: candidate kind=%d param1=%d param2=%d x=%d y=%d",
+                        entry->short_name, o->kind, o->param1, o->param2,
+                        o->x, o->y);
+            } else {
+                help_unmatched++;
+                SDL_Log("objtext %s: unresolved kind=%d param1=%d param2=0x%04X x=%d y=%d",
+                        entry->short_name, o->kind, o->param1,
+                        (unsigned)(o->param2 & 0xFFFF), o->x, o->y);
+            }
+        } else if (text_pos >= 0) {
+            other_text_matches++;
+            SDL_Log("objtext %s: other-kind candidate kind=%d param1=%d param2=%d x=%d y=%d",
+                    entry->short_name, o->kind, o->param1, o->param2,
+                    o->x, o->y);
+        }
+    }
+
+    SDL_Log("objtext %s: total=%d help-param1-36=%d matched=%d unresolved=%d other-param1-text-matches=%d TXT2=%d",
+            entry->short_name, lv->object_count, help_candidates,
+            help_text_matches, help_unmatched, other_text_matches, g_text_count);
+}
+
 /* abre/fecha a mensagem do InfoBox ao alcance */
 static void operate(LevelInfo *lv)
 {
@@ -1505,6 +1545,8 @@ int main(int argc, char *argv[])
             cam_x = cam_y = 0;
             g_message = -1;
             players_spawn(&info);
+            if (current >= 0 && current < g_level_count)
+                log_level_object_text_candidates(&g_levels[current], &info);
         }
 
         if (g_state == STATE_TITLE) {
@@ -1578,6 +1620,8 @@ int main(int argc, char *argv[])
                 info.objects = NULL;
                 texture = load_level(renderer, current, &info);
                 players_spawn(&info);
+                if (current >= 0 && current < g_level_count)
+                    log_level_object_text_candidates(&g_levels[current], &info);
                 cam_x = cam_y = 0;
                 continue;
             }
