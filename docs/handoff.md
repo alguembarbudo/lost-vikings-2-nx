@@ -210,3 +210,19 @@ Tabela reportada: `$80:E06C..$80:E26B`, 256 palavras; 232 destinos distintos vá
 **Correção de bank:** `JSR (abs,X)` lê a tabela no Program Bank, não Bank 0. WDC W65C816S datasheet, caveat 7.9, p. 51: https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf. A tabela é `$80:E06C` e os alvos permanecem no PBR `$80`.
 
 Pendências: classificar os 24 slots, validar os limites dos handlers, rastrear `$64..$66` e `$0DB7/$0E07`, identificar quem fornece o byte de opcode e fechar o elo entre scripts e registros de objetos. `STX $3E` em 0x492A ainda requer estado X e D locais; não presumir que grava só um byte nem que DP=0.
+
+## Estado atual do reverse engineering SNES — 2026-12-22
+
+O dispatcher em `$80: E06C` é um dispatcher de **opcode de bytecode**: o interpretador lê um byte do script por `[$64],Y`, mascara para 8 bits, escala por 2 e chama `JSR ($E06C,X)`. A tabela ocupa 512 bytes (256 palavras). OpenCode reporta 232 destinos distintos no banco $80 e 24 slots sem destino de handler válido identificado. Não classificar os 24 como “opcodes não implementados” sem evidência adicional; podem ser sentinelas/reservados/inválidos/dados.
+
+Amostras de handlers leem operandos do script e alteram estado associado a `$3E`, sustentando a hipótese de script por entidade. Ainda não foi provado como `$0DB7/$0E07` são inicializados, como recebem o endereço/banco de script em `$64..$66`, nem como o script é ligado ao registro STRT de sete words. Portanto, **não implementar handlers nem mapear opcode para kind/param1** nesta etapa.
+
+### Próxima prioridade
+
+1. Encontrar os escritores de `$0DB7/$0E07` e rastrear o ponteiro longo `$64..$66` até sua origem.
+2. Analisar primeiro os handlers que alteram o cursor Y ou o ponteiro `$64..$66` de forma não linear; classificar possíveis saltos/chamadas/trocas de script.
+3. Validar limites dos 232 handlers pelo CFG e referências de entrada. “Precedido por terminador” é evidência, não prova de início.
+4. Manter os 24 slots como não resolvidos, sem inferir opcodes ausentes.
+5. Continuar o xref de DP para `$3E`, reconstruindo D/E/M/X localmente antes de interpretar largura/endereço efetivo.
+
+A suíte do disassembler passou no Actions run #21 para o commit `b6d1ef1...`; a validação do xref contra a ROM local e o boot/gameplay continuam fora do CI.
