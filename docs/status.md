@@ -100,3 +100,8 @@ Atualizado em 2026-12.
 - Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
 - Revisar as paletas provisórias de água (w1/w4/w5) e "burning rope".
 - Usar o texto SNES para localização (pt-BR).
+
+
+### Limite da referência de entidades
+
+Auditoria do código público AmiVikings2 (2026-12-22): sua tabela `s_pEntityDefs` é indexada por um enum interno, mas o jogo de referência instancia Erik/Baelog/Olaf/InfoBox manualmente em `state_game.cpp`. O `TODO` ainda marca o carregamento de entidades a partir do arquivo como pendente. Portanto, ela **não revela o dispatcher dos registros SNES** nem mapeia `kind/param1/param2` brutos para o enum interno. A referência continua útil para detalhes específicos de InfoBox/vikings, não como tabela global. Engine inalterado.
