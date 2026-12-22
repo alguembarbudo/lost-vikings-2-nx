@@ -162,7 +162,7 @@ def main():
     ap.add_argument("rom",type=Path); ap.add_argument("--entry",action="append",type=parse_cpu,required=True)
     ap.add_argument("--m",type=int,choices=(8,16),default=8); ap.add_argument("--x",type=int,choices=(8,16),default=8)
     ap.add_argument("--header-bytes",type=int,default=0); ap.add_argument("--max-instructions",type=int,default=20000)
-    ap.add_argument("--xref",action="append",default=[]); ap.add_argument("--out",type=Path)
+    ap.add_argument("--xref",action="append",default=[]); ap.add_argument("--xref-dp",action="append",default=[], help="find direct-page operand references (does not assume D=0)"); ap.add_argument("--out",type=Path)
     a=ap.parse_args(); data=a.rom.read_bytes()
     decoded,conflicts,unresolved=disassemble(data,a.entry,State(a.m,a.x),a.max_instructions,a.header_bytes)
     lines=["65C816 LoROM disassembly: %s"%a.rom,"size=0x%X header=%d decoded=%d"%(len(data),a.header_bytes,len(decoded)),
@@ -177,6 +177,17 @@ def main():
             if i.mode in ("abs","absx","absy","absxind") and int.from_bytes(i.raw[1:3],"little") in wanted: hits.append(i)
         lines += ["","REACHABLE ABSOLUTE REFERENCES"]
         lines += ["%02X:%04X  %s %s bytes=%s"%(i.bank,i.pc,i.op,i.operand,i.raw.hex(" ").upper()) for i in sorted(hits,key=lambda x:x.offset)]
+        lines.append("matches=%d / decoded=%d"%(len(hits),len(decoded)))
+    if a.xref_dp:
+        wanted={int(x.replace("$",""),16) for x in a.xref_dp}
+        if any(not 0 <= value <= 0xFF for value in wanted):
+            ap.error("--xref-dp values must be 00..FF")
+        dp_modes={"dp","dpx","dpy","indx","ind","indy","indl","indly","sr","sry"}
+        hits=[i for i in decoded.values()
+              if i.mode in dp_modes and len(i.raw)>=2 and i.raw[1] in wanted]
+        lines += ["","REACHABLE DIRECT-PAGE OPERAND REFERENCES",
+                  "NOTE: listed byte is the encoded DP operand; effective address is D+operand. D is not inferred."]
+        lines += ["%02X:%04X  %-4s %-22s DP operand=$%02X bytes=%s"%(i.bank,i.pc,i.op,i.operand,i.raw[1],i.raw.hex(" ").upper()) for i in sorted(hits,key=lambda x:x.offset)]
         lines.append("matches=%d / decoded=%d"%(len(hits),len(decoded)))
     lines += ["","STATE CONFLICTS (%d)"%len(conflicts)]
     lines += ["%02X:%04X %s vs %s"%(k[0],k[1],s1,s2) for k,s1,s2 in conflicts]
