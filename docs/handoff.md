@@ -80,12 +80,12 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
   e decifrar o significado dos bits altos. A correspondência anterior
   `0x106 -> TXT2[31]` foi descartada; `kind=31` não substitui o ID de texto.
 - Modelo de dois níveis em investigação: `kind` apresenta coocorrência
-  consistente com famílias de sprites/animações pré-carregadas (ver tabela
-  `kind -> asset` em `reverse_engineering.md`); `param1` parece indicar
-  classe/comportamento (36 no Help, 2087/2093/2095 nos spawns); `param2`
-  fornece parâmetro da classe. A tabela global `param1 -> comportamento`
-  continua pendente. A evidência de `kind` é correlação visual, não prova de
-  índice direto de sprite nem despacho universal.
+  consistente com famílias de sprites/animações pré-carregadas; `param1`
+  parece indicar classe/comportamento (36 no Help, 2087/2093/2095 nos spawns);
+  `param2` fornece parâmetros. Para InfoBoxes, a hipótese de byte baixo como
+  ID da mensagem tem cinco amostras positivas; byte alto ainda sem semântica.
+  A tabela global `param1 -> comportamento` continua pendente. A evidência
+  `kind -> asset` é correlação visual, não prova de índice direto de sprite.
 
 - Colisão: `attr = v >> 10` no tilemap - `0x01` chão plano, `0x30..0x35`
   rampas; `0x10`, `0x03`, `0x20`, `0x0C` ainda sem semântica.
