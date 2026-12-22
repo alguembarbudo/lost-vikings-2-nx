@@ -94,9 +94,9 @@ O modelo de trabalho passa a separar duas dimensões:
 - `param1`: provável classe/identificador do objeto ou comportamento. O
   valor 36 acompanha o Help/InfoBox de STRT; 2087/2093/2095 acompanham os
   marcadores de spawn dos vikings. O mapa global ainda não existe;
-- `param2`: parâmetro da classe. Para candidatos InfoBox, a hipótese atual
-  é byte baixo = ID de mensagem e byte alto = flags/qualificadores ainda
-  desconhecidos; essa separação tem cinco amostras positivas.
+- `param2`: parâmetro específico da classe; a auditoria dos 47 níveis
+  demonstrou codificações diferentes por `kind`. Não existe interpretação
+  global como ID de texto nem como bitfield.
 
 **Ponto ainda inconsistente no motor:** `strip_for_param1()` atualmente usa
 2087/2093/2095 para escolher as tiras de Erik/Baelog/Olaf, enquanto a hipótese
@@ -146,17 +146,19 @@ ROM permanecem locais e não foram enviados ao repositório.
 
 ### Alteração aplicada no motor
 
-- A estrutura interna agora chama os campos de `kind`, `param1` e
-  `param2`, mantendo o layout binário LVM2 inalterado.
-- Os spawns ainda identificam a família de sprite por `param1` e escolhem o
-  slot por `kind` no código atual; essa regra é provisória e está em conflito
-  com a nova hipótese visual `kind -> asset`.
-- A interação ainda usa `param1=36` como filtro provisório observado no
-  STRT. Para candidatos InfoBox, tenta abrir `TXT2[param2 & 0xFF]` quando o
-  byte baixo é diferente de zero; o byte alto é mantido no log como campo
-  ainda não decifrado.
-- O overlay de depuração mostra `kind/param1/param2` e usa os deslocamentos
-  centrais para desenhar a caixa aproximada.
+- A estrutura interna chama os campos de `kind`, `param1` e `param2`, mantendo
+  o layout binário LVM2 inalterado.
+- A seleção de texto exige `param1=36` e usa a regra específica por `kind`:
+  `kind=29/30` consulta o `param2` integral; `kind=31` consulta o byte baixo.
+  Outros kinds não abrem diálogo. Essa é uma whitelist empírica e provisória,
+  não uma tabela completa de entidades.
+- A busca da caixa próxima e a abertura do diálogo compartilham a mesma
+  função de decodificação, evitando que seleção e confirmação discordem.
+- O log mantém os dois bytes de `param2` para auditoria; o overlay de
+  depuração mostra `kind/param1/param2` e usa os deslocamentos centrais para
+  desenhar a caixa aproximada.
+- A identificação visual dos spawns permanece provisória; as coocorrências
+  `kind -> família visual` não provam que `kind` seja índice direto de sprite.
 
 A posição exata dos vikings no motor continua provisória. No STRT, os três registros têm `y=-128`; o motor atual ainda os ignora por coordenada negativa e usa o spawn genérico. A semântica dessa coordenada e a âncora correta precisam ser confirmadas antes de remover o filtro. O AmiVikings2 usa `uwPosX/uwPosY` diretamente ao criar o viking, mas não implementa o carregamento genérico dessa lista.
 
@@ -197,10 +199,10 @@ A posição exata dos vikings no motor continua provisória. No STRT, os três r
 
 ## Próximos passos
 
-1. Cruzar todas as 565 entradas InfoBox com `param2 & 0xFF` e verificar o
-   conteúdo textual, por `kind`/`param1`, incluindo os casos com byte baixo 0.
-2. Decifrar os bits do byte alto e confirmar se `param1=36` é o discriminador
-   geral de InfoBox ou só uma regra observada em STRT.
+1. Investigar as codificações ainda desconhecidas de `kind=21/24` e
+   `kind=36`, sem presumir que sejam diálogos ou bitmasks universais.
+2. Confirmar se `param1=36` é discriminador geral de InfoBox ou apenas uma
+   correlação observada em parte dos níveis.
 3. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
    apontados.
 4. Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
