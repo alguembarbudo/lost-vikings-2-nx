@@ -123,3 +123,49 @@ image=bytearray(0x8000); image[:3]=bytes([0xC2,0x20,0xEA])
 decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],d.State(8,8,None),100,0)
 assert len(decoded)==1 and unresolved and "unknown E" in unresolved[0][2]
 print("PASS: REP/SEP state update is blocked when E is unknown")
+
+# Independent opcode-table cross-check corrections: TRB dp/abs and STA/STZ abs,X.
+for opcode, mode, operand in (
+    (0x14, "dp", "$32"),
+    (0x1C, "abs", "$9032"),
+    (0x9D, "absx", "$9032,X"),
+    (0x9E, "absx", "$9032,X"),
+):
+    image=bytearray(0x8000); image[0]=opcode
+    image[1:3]=bytes([0x32,0x90])
+    ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+    assert (ins.op,ins.mode,ins.operand)==(
+        {0x14:"TRB",0x1C:"TRB",0x9D:"STA",0x9E:"STZ"}[opcode],mode,operand
+    ),(hex(opcode),ins.op,ins.mode,ins.operand)
+print("PASS: cross-checked TRB dp/abs and STA/STZ abs,X opcode modes")
+
+
+# Cross-check the $40/$50/$60/$70 JMP-family matrix against WDC Table 5-4:
+// $4C JMP abs, $5C JML long, $6C JMP (abs), $7C JMP (abs,X).
+for opcode, mode, size, operand in (
+    (0x4C, "abs", 3, "$9032"),
+    (0x5C, "long", 4, "$12:9032"),
+    (0x6C, "absind", 3, "($9032)"),
+    (0x7C, "absxind", 3, "($9032,X)"),
+):
+    image=bytearray(0x8000); image[0]=opcode
+    image[1:4]=bytes([0x32,0x90,0x12])
+    ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+    assert (ins.op,ins.mode,len(ins.raw),ins.operand)==(
+        "JMP" if opcode!=0x5C else "JML",mode,size,operand
+    ),(hex(opcode),ins.op,ins.mode,len(ins.raw),ins.operand)
+print("PASS: JMP/JML absolute, long, indirect, and indexed-indirect modes")
+
+# EOR and LSR in the $50 row use absolute,X; $5F is EOR long,X.
+for opcode, mode, size, operand in (
+    (0x5D, "absx", 3, "$9032,X"),
+    (0x5E, "absx", 3, "$9032,X"),
+    (0x5F, "longx", 4, "$12:9032,X"),
+):
+    image=bytearray(0x8000); image[0]=opcode
+    image[1:4]=bytes([0x32,0x90,0x12])
+    ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+    assert (ins.op,ins.mode,len(ins.raw),ins.operand)==(
+        {0x5D:"EOR",0x5E:"LSR",0x5F:"EOR"}[opcode],mode,size,operand
+    ),(hex(opcode),ins.op,ins.mode,len(ins.raw),ins.operand)
+print("PASS: EOR/LSR abs,X and EOR long,X modes")

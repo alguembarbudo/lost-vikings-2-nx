@@ -26,15 +26,15 @@ BEQ SBC SBC SBC PEA SBC INC SBC SED SBC PLX XCE JSR SBC INC SBC
 """
 MODES = """
 sig indx sig sr dp dp dp indl imp immM acc imp abs abs abs long
-rel8 indy ind sry dpx dpx dpx indly imp absy acc imp absx absx absx longx
+rel8 indy ind sry dp dpx dpx indly imp absy acc imp abs absx absx longx
 abs indx long sr dp dp dp indl imp immM acc imp abs abs abs long
 rel8 indy ind sry dpx dpx dpx indly imp absy acc imp absx absx absx longx
-imp indx sig sr block dp dp indl imp immM acc imp abs abs abs long
+imp indx sig sr block dp dp indl imp immM acc imp long absx absx longx
 rel8 indy ind sry block dpx dpx indly imp absy imp imp long absx absx longx
 imp indx rel16 sr dp dp dp indl imp immM acc imp absind abs abs long
 rel8 indy ind sry dpx dpx dpx indly imp absy imp imp absxind absx absx longx
 rel8 indx rel16 sr dp dp dp indl imp immM imp imp abs abs abs long
-rel8 indy ind sry dpx dpx dpy indly imp absy imp imp abs abs abs longx
+rel8 indy ind sry dpx dpx dpy indly imp absy imp imp abs absx absx longx
 immX indx immX sr dp dp dp indl imp immM imp imp abs abs abs long
 rel8 indy ind sry dpx dpx dpy indly imp absy imp imp absx absx absy longx
 immX indx imm8 sr dp dp dp indl imp immM imp imp abs abs abs long
