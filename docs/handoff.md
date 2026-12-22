@@ -129,10 +129,12 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
 
 ## Próximos passos sugeridos
 
-1. Investigar o despacho real de entidades nos executáveis DOS/Win95,
-   especialmente as quatro tabelas candidatas de 43 ponteiros em
-   `LOSTV95.EXE`; seguir referências até os handlers e distinguir seleção
-   visual de comportamento.
+1. A hipótese das quatro sequências de 43 entradas de `LOSTV95.EXE` como
+   dispatchers foi descartada: não têm referências no PE e parecem sequências
+   de código. No `LOSTV.EXE`, o cruzamento das 78 relocações MZ não ligou
+   ponteiros far convencionais à região dos nomes `MOBD/CPLC/dosMAPD`.
+   Próxima linha: rastreamento dinâmico do executável original ou desassemblar
+   o leitor 65816 da lista de objetos SNES.
 2. Auditar os 245 pares `(param1, kind)` em busca de contraexemplos e
    tabelas intermediárias. Os resultados atuais são evidência estatística,
    não dispatcher decodificado.
@@ -168,3 +170,10 @@ O `.nro` gerado roda no emulador Eden (`C:\Emuladores\Switch\eden.exe`).
 Foi auditado o código público do AmiVikings2, não apenas seu dossiê técnico. `src/game/entity/entity.cpp` tem uma tabela estática de callbacks indexada por `tEntityKind` (enum interno: Erik=1, Baelog=2, Olaf=3, InfoBox=8, entre outros). Porém `state_game.cpp` instancia esses objetos manualmente; o `TODO` ainda marca o carregamento de entidades a partir do arquivo como pendente. Assim, AmiVikings2 **não implementa nem documenta a tradução dos registros SNES brutos para seu enum interno**. Não usar `s_pEntityDefs` como dispatcher do jogo original.
 
 O que a referência confirma continua restrito a callbacks e detalhes das entidades que ela instancia (vikings e InfoBox). Para mapear `kind/param1/param2` de todo o jogo, precisamos investigar o executável original ou obter evidência dinâmica. Nenhum handler foi adicionado ao port.
+
+
+## Atualização: auditoria das relocações de LOSTV.EXE (2026-12-22)
+
+O crosscheck local relatado pelo usuário analisou as 78 entradas da tabela de relocações MZ e dois candidatos de ponteiro por entrada. Resultado: zero proximidades (limiar 0x100 bytes) dos marcadores `MOBD` (0xAC9E0), `CPLC` (0xAC9E8) e `dosMAPD` (0xAC0F1); zero alvos de relocação fora do arquivo. A região contém nomes alinhados de recursos/opções do loader (`MOBD`, `CPLC`, `MAPD`, `SOUN`, `Sound\\sound.slv`, `fmv\\`, `.vb`) e strings de input, não uma tabela de handlers demonstrada.
+
+Combinado com a auditoria anterior — as quatro sequências de 43 entradas em `LOSTV95.EXE` não possuem referências PE absolutas nem relativas à base — isso encerra essas duas linhas específicas de hipótese de dispatcher estático. Não é prova de que inexista qualquer dispatcher em outras regiões ou em outra representação. Não houve alteração no engine; o relatório completo de relocação permanece local em `%TEMP%\\lv2-relocation-crosscheck.txt` e não foi publicado.
