@@ -26,6 +26,21 @@ OUT = os.path.join(ROOT, "build", "engine_assets", "entities")
 MIN_LIFT = 4.0
 MIN_LEVELS = 2
 
+# Heuristica de papel pelo nome do asset grafico associado ao kind.
+ROLE_PREFIXES = (
+    ("item", "item"), ("door", "door"), ("npc", "npc"), ("enemy", "enemy"),
+    ("interact", "interact"), ("platform", "platform"), ("tile_", "tile"),
+    ("push_", "block"), ("bomb", "bomb"), ("projectile", "projectile"),
+    ("obstacle", "hazard"), ("frames_", "character"),
+)
+
+
+def role_for(asset):
+    for prefix, role in ROLE_PREFIXES:
+        if asset.startswith(prefix):
+            return role
+    return "other"
+
 
 def main():
     os.makedirs(OUT, exist_ok=True)
@@ -40,7 +55,7 @@ def main():
         cur = best.get(kind)
         if cur is None or (lift, levels) > (cur[1], cur[2]):
             best[kind] = (row["asset"], lift, levels)
-    lines = ["# kind\tfile\twidth\theight"]
+    lines = ["# kind\tfile\twidth\theight\trole"]
     exported = 0
     for kind in sorted(best):
         asset, lift, levels = best[kind]
@@ -57,7 +72,7 @@ def main():
         name = "%03d.rgba" % kind
         with open(os.path.join(OUT, name), "wb") as f:
             f.write(frame.tobytes())
-        lines.append("%d\t%s\t%d\t%d" % (kind, name, fw, fh))
+        lines.append("%d\t%s\t%d\t%d\t%s" % (kind, name, fw, fh, role_for(asset)))
         exported += 1
     with open(os.path.join(OUT, "entities.txt"), "w", encoding="ascii") as f:
         f.write("\n".join(lines) + "\n")

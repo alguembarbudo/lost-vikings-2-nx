@@ -58,8 +58,9 @@ Atualizado em 2026-12.
 
 - Tela cheia/modo dock, configurações e menu de opções.
 - Colisão de teto e dos demais atributos do tilemap (água/perigo/escada).
-- Desenhar os objetos do nível (os 3 últimos campos da lista ainda não
-  estão mapeados - parecem referenciar VRAM em runtime).
+- Completar o dispatcher dos objetos do nível: `kind/param1/param2` já têm
+  regra auditada para visual, classe e texto, mas ainda faltam os
+  comportamentos de inimigos, itens, portas e gatilhos.
 - Inimigos, itens e HUD.
 - Reproduzir SFX e voz (WAV/ADPCM).
 

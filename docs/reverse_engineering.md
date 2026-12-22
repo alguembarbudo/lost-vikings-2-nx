@@ -7,7 +7,8 @@ LV2: inimigos, itens, portas, gatilhos e afins.
 
 - Fica no asset `level_..._defs`, depois de `unk1..unk4`; termina quando
   `x = -1`.
-- Registro: 7 u16 - `x` (i16), `y` (i16), `w`, `h`, `f5`, `f6`, `f7`.
+- Registro: 7 u16 - `x` (i16), `y` (i16), `cx`, `cy`, `kind`, `param1`,
+  `param2`. `x,y` são o centro do objeto.
 - 1718 objetos nos 47 níveis, 47 valores distintos em `f6`.
 
 ### O que já foi identificado
@@ -23,8 +24,20 @@ LV2: inimigos, itens, portas, gatilhos e afins.
 | 2071 | cutscene | `cutscene_fist`, `cutscene_screens` |
 | 2159/2095 (continue) | slots de personagem | `f7` = 0..3 |
 
-- `f5` varia por instância (provável animação/estado), `f7` = slot/subtipo.
+- `kind` identifica principalmente o asset visual; `param1` seleciona a classe
+  de comportamento; `param2` carrega subtipo, flags ou payload.
 - Os tipos altos têm o bit `0x800` setado; `f6 & 0x7FF` cai numa faixa baixa.
+
+### Texto associado a objetos
+
+A regra auditada pelo motor é deliberadamente restrita:
+
+- `kind` 29/30: usa `param2` integral como índice de texto;
+- `kind` 31: usa o byte baixo de `param2`;
+- `kind` 21/24 e 36: não interpreta o campo como texto;
+- spawns (`param1` 2087/2093/2095): não são conversáveis.
+
+Assim, não se deve usar `kind` diretamente como índice de texto.
 
 ### Rotina de remoção de entidade (`80:D490..80:D530`)
 

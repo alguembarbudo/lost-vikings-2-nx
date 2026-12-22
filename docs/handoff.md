@@ -56,10 +56,14 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
 
 - Lista de objetos no def do nível:
   `[x i16, y i16, w, h, f5, f6, f7]`, terminada em `x = -1`.
-- `f6` = tipo de entidade (47 valores distintos em 1718 objetos).
-- `f5` = índice na tabela de textos para objetos conversáveis; nos spawns de
-  viking é o slot (0..2).
-- `f7` = slot/subtipo ou flags.
+- `kind` (antigo `f5`) identifica principalmente o asset visual; `param1`
+  (antigo `f6`) seleciona a classe de comportamento; `param2` (antigo `f7`)
+  é subtipo, flags ou payload.
+- `x,y` são o centro do objeto, não o canto a partir do qual se deve somar
+  meia largura/altura para calcular proximidade.
+- Texto: `kind` 29/30 usa `param2` integral; `kind` 31 usa o byte baixo de
+  `param2`; `kind` 21/24/36 não é interpretado como texto; spawns 2087/2093/
+  2095 não são conversáveis.
 - A rotina `80:D490..80:D530` confirma a remoção: limpa `[$150F,$1537)` em
   `$09D3` por bytes quando `$155F,Y != 0`, zera `$0DDF,Y`, marca `$1497,Y`
   como `FFFF`, compacta `$0368` e pode destruir o slot espacial via `$F329`.

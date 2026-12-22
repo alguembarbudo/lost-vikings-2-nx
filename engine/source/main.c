@@ -46,8 +46,8 @@ typedef struct {
 } LevelEntry;
 
 typedef struct {
-    int x, y, w, h;
-    int f5, f6, f7;
+    int x, y, w, h; /* x/y are the object's center */
+    int kind, param1, param2;
 } LevelObject;
 
 typedef struct {
@@ -57,6 +57,17 @@ typedef struct {
     LevelObject *objects;
     int object_count;
 } LevelInfo;
+
+/* Entidade de runtime: separa os dados do nivel do estado vivo. */
+typedef struct {
+    LevelObject def; /* x, y (centro), center_x, center_y, kind, param1, param2 */
+    int active;
+    int text_pos;    /* posicao do texto resolvido, -1 se nao conversavel */
+} Entity;
+
+static Entity *g_entities;
+static int g_entity_count;
+static int g_key_count;
 
 static LevelEntry g_levels[MAX_LEVELS];
 static int g_level_count;
@@ -283,9 +294,9 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
                 obj->y = (Sint16)rd16(o + 2);
                 obj->w = rd16(o + 4);
                 obj->h = rd16(o + 6);
-                obj->f5 = rd16(o + 8);
-                obj->f6 = rd16(o + 10);
-                obj->f7 = rd16(o + 12);
+                obj->kind = rd16(o + 8);
+                obj->param1 = rd16(o + 10);
+                obj->param2 = rd16(o + 12);
             }
             info->object_count = count;
         }
@@ -600,6 +611,7 @@ static void play_music(int idx)
 
 static int g_sfx_land = -1;
 static int g_sfx_hit = -1;
+static int g_sfx_pickup = -1;
 
 static int sfx_by_name(const char *needle)
 {
@@ -691,6 +703,8 @@ static void load_sprites(SDL_Renderer *renderer)
         Uint16 fw, fh, fc;
         SpriteStrip *s = &g_chars[g_char_count];
 
+        if (strlen(g_root) + strlen("/assets/sprites/") + strlen(g_sprite_names[i]) >= sizeof(path))
+            continue;
         snprintf(path, sizeof(path), "%s/assets/sprites/%s", g_root, g_sprite_names[i]);
         data = (Uint8 *)SDL_LoadFile(path, &size);
         if (!data)
@@ -714,8 +728,13 @@ static void load_sprites(SDL_Renderer *renderer)
             s->frame_w = fw;
             s->frame_h = fh;
             s->frame_count = fc;
-            strncpy(s->name, g_sprite_names[i], sizeof(s->name) - 1);
-            s->name[sizeof(s->name) - 1] = '\0';
+            {
+                size_t name_len = strlen(g_sprite_names[i]);
+                if (name_len >= sizeof(s->name))
+                    name_len = sizeof(s->name) - 1;
+                memcpy(s->name, g_sprite_names[i], name_len);
+                s->name[name_len] = '\0';
+            }
             g_char_count++;
             SDL_Log("sprite %d: %s (%dx%d, %d quadros)", g_char_count,
                     g_sprite_names[i], fw, fh, fc);
@@ -729,7 +748,25 @@ static void load_sprites(SDL_Renderer *renderer)
 typedef struct {
     SDL_Texture *texture;
     int w, h;
+    int role;
 } EntitySprite;
+
+enum { ROLE_OTHER, ROLE_ITEM, ROLE_DOOR, ROLE_NPC, ROLE_ENEMY, ROLE_INTERACT,
+       ROLE_PLATFORM, ROLE_TILE, ROLE_BLOCK, ROLE_BOMB, ROLE_PROJECTILE,
+       ROLE_HAZARD, ROLE_CHARACTER };
+
+static int role_from_name(const char *name)
+{
+    static const char *names[] = {"other", "item", "door", "npc", "enemy",
+                                  "interact", "platform", "tile", "block",
+                                  "bomb", "projectile", "hazard", "character"};
+    int i;
+
+    for (i = 0; i < (int)(sizeof(names) / sizeof(names[0])); i++)
+        if (strcmp(name, names[i]) == 0)
+            return i;
+    return ROLE_OTHER;
+}
 
 static EntitySprite g_entity_sprites[256];
 static int g_entity_sprite_count;
@@ -752,7 +789,8 @@ static void load_entity_sprites(SDL_Renderer *renderer)
         if (line[0] && line[0] != '#') {
             int kind, w, h;
             char file[64];
-            if (sscanf(line, "%d\t%63[^\t]\t%d\t%d", &kind, file, &w, &h) == 4 &&
+            char role[24] = "other";
+            if (sscanf(line, "%d\t%63[^\t]\t%d\t%d\t%23s", &kind, file, &w, &h, role) >= 4 &&
                 kind >= 0 && kind < 256) {
                 char fpath[512];
                 size_t fsize = 0;
@@ -768,6 +806,7 @@ static void load_entity_sprites(SDL_Renderer *renderer)
                         g_entity_sprites[kind].texture = tex;
                         g_entity_sprites[kind].w = w;
                         g_entity_sprites[kind].h = h;
+                        g_entity_sprites[kind].role = role_from_name(role);
                         g_entity_sprite_count++;
                     }
                 }
@@ -915,16 +954,16 @@ static int highest_surface(LevelInfo *lv, int px, int y0, int y1)
     return best;
 }
 
-static int strip_for_type(int f6)
+static int strip_for_type(int param1)
 {
     const char *name = NULL;
     int i;
 
-    if (f6 == 2087)
+    if (param1 == 2087)
         name = "erik";
-    else if (f6 == 2093)
+    else if (param1 == 2093)
         name = "baelog";
-    else if (f6 == 2095)
+    else if (param1 == 2095)
         name = "olaf";
     if (!name)
         return -1;
@@ -971,7 +1010,7 @@ static void viking_place(LevelInfo *lv, VPlayer *p, int x, int y)
 }
 
 /* Posiciona os três vikings: usa os objetos de spawn do jogo
- * (tipos 2087/2093/2095, slot = f5) e cai no piso central para os demais. */
+ * (param1 2087/2093/2095, slot = kind) e cai no piso central para os demais. */
 static void players_spawn(LevelInfo *lv)
 {
     int cx = lv->width / 2;
@@ -990,12 +1029,12 @@ static void players_spawn(LevelInfo *lv)
 
         if (o->y < 0)
             continue;
-        strip = strip_for_type(o->f6);
+        strip = strip_for_type(o->param1);
         if (strip < 0)
             continue;
-        slot = (o->f5 < VIKING_COUNT) ? (int)o->f5 : 0;
+        slot = (o->kind < VIKING_COUNT) ? (int)o->kind : 0;
         viking_place(lv, &g_vikings[slot],
-                     o->x + o->w / 2 - PLAYER_W / 2, o->y + o->h - PLAYER_H);
+                     o->x - PLAYER_W / 2, o->y - PLAYER_H / 2);
         g_vikings[slot].strip = strip;
     }
 }
@@ -1237,27 +1276,92 @@ static int text_pos_by_index(int index)
  * kind 21/24 e 36 -> nao interpretar como texto (desconhecido). */
 static int object_text_id(const LevelObject *o)
 {
-    if (o->f6 == 2087 || o->f6 == 2093 || o->f6 == 2095)
+    if (o->param1 == 2087 || o->param1 == 2093 || o->param1 == 2095)
         return -1; /* spawns de viking */
-    if (o->f5 == 29 || o->f5 == 30)
-        return o->f7;
-    if (o->f5 == 31)
-        return o->f7 & 0xFF;
+    if (o->kind == 29 || o->kind == 30)
+        return o->param2;
+    if (o->kind == 31)
+        return o->param2 & 0xFF;
     return -1;
+}
+
+/* Primeiro comportamento concreto confirmado pela matriz: kind 29 é a chave
+ * visual e param1 32 é a classe de item correspondente. Outros tipos ainda
+ * não entram neste caminho até terem evidência equivalente. */
+static int entity_is_key(const Entity *e)
+{
+    return e && e->active && e->def.kind == 29 && e->def.param1 == 32;
 }
 
 /* abre/fecha a mensagem do InfoBox ao alcance */
 static void operate(LevelInfo *lv)
 {
+    (void)lv;
     if (g_message >= 0) {
         g_message = -1;
         return;
     }
-    if (g_near_box >= 0 && g_near_box < lv->object_count) {
-        int pos = text_pos_by_index(object_text_id(&lv->objects[g_near_box]));
-        if (pos >= 0)
-            g_message = pos;
+    if (g_near_box >= 0 && g_near_box < g_entity_count)
+    {
+        Entity *e = &g_entities[g_near_box];
+        if (entity_is_key(e)) {
+            e->active = 0;
+            g_key_count++;
+            if (g_sfx_count) {
+                int pickup = sfx_by_name("pickup");
+                if (pickup >= 0)
+                    play_sfx(pickup);
+            }
+            return;
+        }
+        if (e->text_pos >= 0)
+            g_message = e->text_pos;
     }
+}
+
+/* Atualiza uma entidade de runtime. O papel vem do asset associado ao kind
+ * (heuristica do exportador); param1 seleciona a classe. */
+enum { ENT_NONE, ENT_TAKEN, ENT_EXIT };
+
+static int entity_update(Entity *e, int role, int px, int py)
+{
+    int hw, hh;
+
+    if (!e->active)
+        return ENT_NONE;
+    if (e->def.param1 == 2087 || e->def.param1 == 2093 || e->def.param1 == 2095)
+        return ENT_NONE; /* spawns de viking */
+    hw = e->def.w > 0 ? e->def.w : 8;
+    hh = e->def.h > 0 ? e->def.h : 8;
+    if (abs(px - e->def.x) > hw + PLAYER_W / 2 ||
+        abs(py - e->def.y) > hh + PLAYER_H / 2)
+        return ENT_NONE;
+    if (role == ROLE_ITEM)
+        return ENT_TAKEN;
+    if (role == ROLE_DOOR)
+        return ENT_EXIT;
+    return ENT_NONE;
+}
+
+/* Monta a lista de entidades de runtime a partir dos objetos do nivel. */
+static void entities_from_level(LevelInfo *lv)
+{
+    int i;
+
+    SDL_free(g_entities);
+    g_entities = SDL_calloc(lv->object_count ? lv->object_count : 1, sizeof(Entity));
+    g_entity_count = 0;
+    g_key_count = 0;
+    if (!g_entities)
+        return;
+    for (i = 0; i < lv->object_count; i++) {
+        int text = object_text_id(&lv->objects[i]);
+        Entity *e = &g_entities[g_entity_count++];
+        e->def = lv->objects[i];
+        e->active = 1;
+        e->text_pos = text >= 0 ? text_pos_by_index(text) : -1;
+    }
+    SDL_Log("entidades de runtime: %d", g_entity_count);
 }
 
 static void draw_message(SDL_Renderer *renderer)
@@ -1853,6 +1957,7 @@ int main(int argc, char *argv[])
     if (list_sfx()) {
         g_sfx_land = sfx_by_name("blkland");
         g_sfx_hit = sfx_by_name("vikhit");
+        g_sfx_pickup = sfx_by_name("pickup");
         SDL_Log("%d SFX disponiveis", g_sfx_count);
     }
     if (list_music())
@@ -2083,6 +2188,7 @@ int main(int argc, char *argv[])
             cam_x = cam_y = 0;
             g_message = -1;
             players_spawn(&info);
+            entities_from_level(&info);
         }
 
         if (g_state == STATE_COPYRIGHT) {
@@ -2136,13 +2242,13 @@ int main(int argc, char *argv[])
                 int py = g_vikings[g_active].y + PLAYER_H / 2;
                 int best = 40 * 40;
                 g_near_box = -1;
-                for (i = 0; i < info.object_count; i++) {
-                    LevelObject *o = &info.objects[i];
+                for (i = 0; i < g_entity_count; i++) {
+                    Entity *e = &g_entities[i];
                     int ddx, ddy, dist;
-                    if (object_text_id(o) < 0)
+                    if (!e->active || (e->text_pos < 0 && !entity_is_key(e)))
                         continue;
-                    ddx = o->x - px; /* x,y são o centro do objeto */
-                    ddy = o->y - py;
+                    ddx = e->def.x - px; /* x,y são o centro do objeto */
+                    ddy = e->def.y - py;
                     dist = ddx * ddx + ddy * ddy;
                     if (dist < best) {
                         best = dist;
@@ -2162,6 +2268,7 @@ int main(int argc, char *argv[])
                 info.objects = NULL;
                 texture = load_level(renderer, current, &info);
                 players_spawn(&info);
+                entities_from_level(&info);
                 cam_x = cam_y = 0;
                 continue;
             }
@@ -2193,20 +2300,49 @@ int main(int argc, char *argv[])
             SDL_RenderCopy(renderer, texture, &src, &dst);
             {
                 int i;
-                for (i = 0; i < info.object_count; i++) {
-                    LevelObject *o = &info.objects[i];
+                int px = g_vikings[g_active].x + PLAYER_W / 2;
+                int py = g_vikings[g_active].y + PLAYER_H / 2;
+                int exit_level = 0;
+                for (i = 0; i < g_entity_count; i++) {
+                    Entity *e = &g_entities[i];
                     EntitySprite *es;
                     SDL_Rect r;
-                    if (o->f5 < 0 || o->f5 >= 256)
+                    int role = (e->def.kind >= 0 && e->def.kind < 256)
+                                   ? g_entity_sprites[e->def.kind].role : ROLE_OTHER;
+                    int act = entity_update(e, role, px, py);
+                    if (act == ENT_TAKEN) {
+                        e->active = 0;
+                        if (g_sfx_pickup >= 0)
+                            play_sfx(g_sfx_pickup);
+                    } else if (act == ENT_EXIT) {
+                        exit_level = 1;
+                    }
+                    if (!e->active)
                         continue;
-                    es = &g_entity_sprites[o->f5];
+                    if (e->def.kind < 0 || e->def.kind >= 256)
+                        continue;
+                    es = &g_entity_sprites[e->def.kind];
                     if (!es->texture)
                         continue;
-                    r.x = dst.x + (o->x - es->w / 2 - cam_x) * zoom;
-                    r.y = dst.y + (o->y - es->h / 2 - cam_y) * zoom;
+                    r.x = dst.x + (e->def.x - es->w / 2 - cam_x) * zoom;
+                    r.y = dst.y + (e->def.y - es->h / 2 - cam_y) * zoom;
                     r.w = es->w * zoom;
                     r.h = es->h * zoom;
                     SDL_RenderCopy(renderer, es->texture, NULL, &r);
+                }
+                if (exit_level) { /* porta/saida: vai para o proximo nivel */
+                    current = next_level_index(current);
+                    if (texture)
+                        SDL_DestroyTexture(texture);
+                    SDL_free(info.attrs);
+                    info.attrs = NULL;
+                    SDL_free(info.objects);
+                    info.objects = NULL;
+                    texture = load_level(renderer, current, &info);
+                    players_spawn(&info);
+                    entities_from_level(&info);
+                    cam_x = cam_y = 0;
+                    continue;
                 }
             }
             if (g_char_count > 0) {
@@ -2249,14 +2385,15 @@ int main(int argc, char *argv[])
                 int i;
                 for (i = 0; i < info.object_count; i++) {
                     LevelObject *o = &info.objects[i];
-                    const Uint8 *col = obj_colors[(o->f6 * 7 + 3) % 8];
+                    const Uint8 *col = obj_colors[(o->param1 * 7 + 3) % 8];
                     SDL_Rect r = {dst.x + (o->x - cam_x) * zoom,
                                   dst.y + (o->y - cam_y) * zoom,
                                   o->w * zoom, o->h * zoom};
                     char num[12];
                     SDL_SetRenderDrawColor(renderer, col[0], col[1], col[2], 255);
                     SDL_RenderDrawRect(renderer, &r);
-                    snprintf(num, sizeof(num), "%d", o->f6);
+                    snprintf(num, sizeof(num), "%d/%d/%d", o->kind,
+                             o->param1, o->param2);
                     draw_text(renderer, r.x, r.y, 1, num);
                 }
             }
@@ -2279,8 +2416,10 @@ int main(int argc, char *argv[])
                 level_caption(current, caption, sizeof(caption));
                 snprintf(line, sizeof(line), "%d/%d %s", current + 1, g_level_count, caption);
                 draw_text(renderer, 12, 12, 2, line);
+                snprintf(line, sizeof(line), "CHAVES %d", g_key_count);
+                draw_text(renderer, 12, 36, 2, line);
                 if (g_sfx_label[0])
-                    draw_text(renderer, 12, 36, 2, g_sfx_label);
+                    draw_text(renderer, 12, 60, 2, g_sfx_label);
             }
         }
         if (g_paused)
@@ -2295,6 +2434,7 @@ int main(int argc, char *argv[])
         SDL_DestroyTexture(texture);
     SDL_free(info.attrs);
     SDL_free(info.objects);
+    SDL_free(g_entities);
     {
         int i;
         for (i = 0; i < g_text_count; i++)
