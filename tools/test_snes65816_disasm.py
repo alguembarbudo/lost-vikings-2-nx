@@ -27,6 +27,20 @@ for opcode,mode in ((0x6C,"absind"),(0x7C,"absxind"),(0xDC,"indlong"),(0xFC,"abs
     assert ins.mode==mode and ins.target is None
 print("PASS: all 256 opcodes; M/X immediate sizes; branch target; LoROM; indirect-flow guard")
 
+# Addressing-mode regressions reported from BAC ROM inspection.
+for opcode,mode,operand in (
+    (0x84,"dp","$32"), (0x94,"dpx","$32,X"),
+    (0x12,"ind","($03)"), (0x11,"indy","($03),Y"),
+    (0x07,"indl","[$03]"), (0x17,"indly","[$03],Y"),
+    (0x6C,"absind","($9032)"), (0x7C,"absxind","($9032,X)"),
+    (0xDC,"indlong","[$9032]")):
+    image=bytearray(0x8000); image[0]=opcode
+    image[1:3]=bytes([0x32,0x90]) if opcode in (0x6C,0x7C,0xDC) else bytes([0x03,0x00])
+    ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+    assert (ins.mode,ins.operand)==(mode,operand),(hex(opcode),ins.mode,ins.operand)
+print("PASS: STY dp/dp,X and direct/absolute indirect operand syntax")
+
+
 
 # Control-flow exploration follows direct calls/branches but stops at unknown M/X state.
 image=bytearray(0x8000)
