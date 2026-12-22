@@ -15,6 +15,8 @@ tools/
   lv2_assets.py     acesso à ROM SNES: TOC, nomes, descompressão RLE/LZ
   snes_convert.py   extrator/conversor SNES (níveis, gráficos, sprites, textos)
   dos_audio.py      validação/extração da mídia DOS (música, voz, SFX, FMV, MVE)
+  validate_engine_assets.py validação dos contratos binários do motor
+  validate_entity_manifest.py cruza kinds das fases com sprites exportados
 engine/
   Makefile          build com devkitA64/libnx
   source/main.c     esqueleto SDL2 + libnx
@@ -99,6 +101,9 @@ Para validar os formatos binários exportados sem ROM ou toolchain do Switch:
 ```powershell
 python tools/validate_engine_assets.py --self-test
 python tools/validate_engine_assets.py build/engine_assets
+python tools/validate_entity_manifest.py build/engine_assets
+# gate de conteúdo: falha se algum kind da fase não tiver entrada no manifesto
+python tools/validate_entity_manifest.py build/engine_assets --strict
 ```
 
 Os mesmos contratos e testes rodam automaticamente em `.github/workflows/ci.yml`.

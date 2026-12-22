@@ -53,6 +53,10 @@ Atualizado em 2026-12.
   em `tests/test_engine_formats.py`.
 - Dependência Pillow declarada em `requirements.txt` e verificações
   automatizadas em `.github/workflows/ci.yml`.
+- Validador de manifesto cruza os `kind` das 47 fases com
+  `assets/entities/entities.txt`; na extração local atual encontrou 164 kinds
+  distintos, sendo 72 ainda sem sprite/papel exportado. O modo `--strict` fica
+  reservado ao gate de conteúdo depois que a matriz de RE fechar essas lacunas.
 
 ### Motor (Switch)
 

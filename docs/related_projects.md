@@ -7,6 +7,23 @@ referência técnica.
 
 ## Referências mais próximas
 
+### Projetos encontrados especificamente para *Lost Vikings 2*
+
+Os três repositórios abaixo são úteis como comparação de organização, mas não
+fornecem a semântica original da ROM nem a VM de entidades:
+
+- [`rebesian/Lost_Vikings_2_copy`](https://github.com/rebesian/Lost_Vikings_2_copy):
+  remake em C++ com classes por personagem, HUD e estados de natação;
+- [`procendp/TheLostVikings2`](https://github.com/procendp/TheLostVikings2):
+  remake em C++ organizado em diretórios de código, imagens e conteúdo;
+- [`Last-Minute-Creations/AmiVikings2`](https://github.com/Last-Minute-Creations/AmiVikings2):
+  referência clean-room já usada pelo pipeline para nomes e estruturas da
+  família de jogos.
+
+Regra de uso: os dois primeiros podem inspirar decomposição de classes, mas
+nenhum comportamento será promovido para “confirmado” sem evidência da ROM ou
+de uma execução do original.
+
 ### [RyanMallon/TheLostVikingsTools](https://github.com/RyanMallon/TheLostVikingsTools)
 
 É a referência mais útil para a versão DOS: separa uma biblioteca de formatos,
@@ -107,6 +124,56 @@ Aplicação no port:
   API da simulação de entidades;
 - tratar o NRO como um executável fino e o diretório `assets/` como um pacote
   verificável.
+
+### [snesrev/zelda3](https://github.com/snesrev/zelda3)
+
+Este é o paralelo mais próximo em plataforma e origem: uma reimplementação de
+um jogo SNES em C, com extração de recursos a partir da ROM, execução até o fim
+e uma opção que roda o código original ao lado da implementação nova para
+comparar o estado da RAM a cada frame. O projeto também possui alvo de Switch.
+
+Aplicação no port:
+
+- o manifesto de entidades deve ser um contrato de conteúdo, não apenas uma
+  lista auxiliar do exportador;
+- os testes de host podem validar parsing e dependências, enquanto uma futura
+  captura de estado compara a simulação em pontos fixos;
+- a ROM deve ser necessária apenas para a etapa de extração, nunca no runtime
+  do NRO.
+
+## Referências de MVE
+
+Quando o demo DOS MVE voltar ao escopo, há implementações públicas que podem
+servir como oráculos de formato ou conversores host:
+
+- [`DescentNetwork/libmve-lgpl2.1`](https://github.com/DescentNetwork/libmve-lgpl2.1),
+  decoder C sob LGPL-2.1;
+- [`btigi/iiSingleMve`](https://github.com/btigi/iiSingleMve), biblioteca C#
+  com leitura/escrita de MVE;
+- [`FalloutBoy2099/MveTools`](https://github.com/FalloutBoy2099/MveTools),
+  ferramentas .NET para inspeção/conversão.
+
+Esses projetos não devem ser incorporados ao NRO sem revisão de licença e de
+compatibilidade. O decodificador `VBV1` próprio continua sendo o caminho
+principal para o intro; as bibliotecas MVE ficam como apoio para
+`TRAILER.SFA`/demo e validação cruzada.
+
+### [OpenRCT2/OpenRCT2](https://github.com/OpenRCT2/OpenRCT2)
+
+É uma reimplementação grande que exige os arquivos originais para jogar,
+mantém testes no próprio repositório e separa dados, engine, ferramentas e
+documentação em diretórios distintos. O padrão de contribuição também favorece
+branches/PRs e comentários explícitos quando o comportamento foi alterado em
+relação ao original.
+
+Aplicação no port:
+
+- usar o manifesto por fase para tornar ausências de sprites visíveis e
+  revisáveis;
+- manter uma trilha de “comportamento confirmado”, “hipótese” e “divergência
+  intencional” nos dados de RE;
+- ampliar a CI em camadas, sem bloquear mudanças de ferramentas pela ausência
+  de ROM ou toolchain proprietários.
 
 ## Decisões para o roadmap
 

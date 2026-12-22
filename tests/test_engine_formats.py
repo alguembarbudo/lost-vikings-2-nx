@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import struct
+import tempfile
 import unittest
+from pathlib import Path
 
 from tools.validate_engine_assets import (
     self_test,
@@ -9,6 +11,7 @@ from tools.validate_engine_assets import (
     validate_lvm2,
     validate_txt2,
 )
+from tools.validate_entity_manifest import read_manifest, read_level_kinds, validate
 
 
 class EngineFormatTests(unittest.TestCase):
@@ -26,6 +29,39 @@ class EngineFormatTests(unittest.TestCase):
     def test_txt2_rejects_trailing_bytes(self):
         data = b"TXT2" + struct.pack("<H", 0) + b"unexpected"
         self.assertEqual(validate_txt2(data), "unexpected trailing TXT2 data")
+
+    def test_entity_manifest_rejects_duplicate_kinds(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "entities.txt"
+            path.write_text(
+                "# kind\tfile\twidth\theight\trole\n"
+                "7\t007.rgba\t2\t2\titem\n"
+                "7\tother.rgba\t2\t2\tother\n",
+                encoding="ascii",
+            )
+            rows, errors = read_manifest(path)
+            self.assertIn(7, rows)
+            self.assertTrue(any("duplicate kind" in error for error in errors))
+
+    def test_entity_manifest_reads_lvm2_object_kinds(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "entities").mkdir()
+            (root / "levels").mkdir()
+            (root / "entities" / "entities.txt").write_text(
+                "# kind\tfile\twidth\theight\trole\n"
+                "7\t007.rgba\t1\t1\titem\n",
+                encoding="ascii",
+            )
+            (root / "entities" / "007.rgba").write_bytes(bytes(4))
+            # Minimal valid LVM2 with one 8x8 tile and one object of kind 7.
+            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\0\0"
+            payload = bytes(3) + bytes(2) + bytes(64)
+            obj = struct.pack("<hhhhHHH", 4, 4, 1, 1, 7, 32, 0)
+            (root / "levels" / "test.lvm2").write_bytes(header + payload + struct.pack("<H", 1) + obj)
+            self.assertEqual(read_level_kinds(root / "levels" / "test.lvm2"), {7})
+            errors, missing, levels, kinds = validate(root, strict=True)
+            self.assertEqual((errors, missing, levels, kinds), ([], {}, 1, 1))
 
 
 if __name__ == "__main__":
