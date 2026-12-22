@@ -1586,6 +1586,29 @@ static void movie_audio_stop(void)
 }
 
 /* toca um filme VBV1 (B/Start/Esc pulam) */
+/* Calcula o enquadramento do filme: preenche a tela e corta o excesso no centro. */
+static void movie_viewport(int w, int h, SDL_Rect *src, SDL_Rect *dst)
+{
+    int scale = SCREEN_W / w;
+
+    if (SCREEN_H / h > scale)
+        scale = SCREEN_H / h;
+    if (scale < 1)
+        scale = 1;
+    src->w = SCREEN_W / scale;
+    src->h = SCREEN_H / scale;
+    if (src->w > w)
+        src->w = w;
+    if (src->h > h)
+        src->h = h;
+    src->x = (w - src->w) / 2;
+    src->y = (h - src->h) / 2;
+    dst->w = src->w * scale;
+    dst->h = src->h * scale;
+    dst->x = (SCREEN_W - dst->w) / 2;
+    dst->y = (SCREEN_H - dst->h) / 2;
+}
+
 static void play_movie(SDL_Renderer *renderer, const char *path)
 {
     VbMovie movie;
@@ -1613,23 +1636,7 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
         return;
     }
     /* preenche a tela: escala pelo maior fator e corta o excesso no centro */
-    scale = SCREEN_W / w;
-    if (SCREEN_H / h > scale)
-        scale = SCREEN_H / h;
-    if (scale < 1)
-        scale = 1;
-    src_rect.w = SCREEN_W / scale;
-    src_rect.h = SCREEN_H / scale;
-    if (src_rect.w > w)
-        src_rect.w = w;
-    if (src_rect.h > h)
-        src_rect.h = h;
-    src_rect.x = (w - src_rect.w) / 2;
-    src_rect.y = (h - src_rect.h) / 2;
-    dst.w = src_rect.w * scale;
-    dst.h = src_rect.h * scale;
-    dst.x = (SCREEN_W - dst.w) / 2;
-    dst.y = (SCREEN_H - dst.h) / 2;
+    movie_viewport(w, h, &src_rect, &dst);
 
     was_paused = g_music_paused;
     g_music_paused = 1;
@@ -1963,6 +1970,22 @@ static int run_self_test(void)
         g_overlay_sel = 0;
         ST_CHECK(overlay_key(SDLK_a) == OVL_RESUME, "overlay A no item 0 continua");
         g_overlay_sel = saved;
+    }
+
+    /* enquadramento do filme */
+    {
+        SDL_Rect s, d;
+        movie_viewport(320, 240, &s, &d);
+        ST_CHECK(s.x == 0 && s.y == 30 && s.w == 320 && s.h == 180,
+                 "viewport 320x240 corta 30 linhas");
+        ST_CHECK(d.x == 0 && d.y == 0 && d.w == SCREEN_W && d.h == SCREEN_H,
+                 "viewport 320x240 preenche a tela");
+        movie_viewport(640, 480, &s, &d);
+        ST_CHECK(s.x == 0 && s.y == 60 && s.w == 640 && s.h == 360,
+                 "viewport 640x480 corta 60 linhas");
+        movie_viewport(SCREEN_W, SCREEN_H, &s, &d);
+        ST_CHECK(s.x == 0 && s.y == 0 && s.w == SCREEN_W && s.h == SCREEN_H,
+                 "viewport nativo sem corte");
     }
 
     if (out) {
