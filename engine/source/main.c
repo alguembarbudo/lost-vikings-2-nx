@@ -1297,6 +1297,33 @@ static int entity_update(Entity *e, int role, int low_confidence, int px, int py
     return ENT_NONE;
 }
 
+/* Espada do Baelog: so atinge inimigos com mapeamento confiavel. */
+static int sword_attack(int px, int py)
+{
+    int i;
+
+    for (i = 0; i < g_entity_count; i++) {
+        Entity *e = &g_entities[i];
+        int role, low;
+
+        if (!e->active)
+            continue;
+        role = (e->def.kind >= 0 && e->def.kind < 256)
+                   ? g_entity_sprites[e->def.kind].role : ROLE_OTHER;
+        low = (e->def.kind >= 0 && e->def.kind < 256)
+                  ? g_entity_sprites[e->def.kind].low_confidence : 0;
+        if (role != ROLE_ENEMY || low)
+            continue;
+        if (abs(e->def.x - px) < 28 && abs(e->def.y - py) < 28) {
+            e->active = 0;
+            if (g_sfx_sword >= 0)
+                play_sfx(g_sfx_sword);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Monta a lista de entidades de runtime a partir dos objetos do nivel. */
 static void entities_from_level(LevelInfo *lv)
 {
@@ -2137,6 +2164,38 @@ static int run_self_test(void)
                  "alta confianca fere");
     }
 
+    /* espada so atinge mapeamento confiavel */
+    {
+        EntitySprite saved255 = g_entity_sprites[255], saved254 = g_entity_sprites[254];
+        Entity *saved = g_entities;
+        int saved_count = g_entity_count;
+        Entity list[2];
+
+        memset(list, 0, sizeof(list));
+        memset(&g_entity_sprites[255], 0, sizeof(EntitySprite));
+        memset(&g_entity_sprites[254], 0, sizeof(EntitySprite));
+        g_entity_sprites[255].role = ROLE_ENEMY;
+        g_entity_sprites[255].low_confidence = 1;
+        g_entity_sprites[254].role = ROLE_ENEMY;
+        g_entity_sprites[254].low_confidence = 0;
+        list[0].active = 1;
+        list[0].def.kind = 255;
+        list[0].def.x = 50;
+        list[0].def.y = 50;
+        list[1].active = 1;
+        list[1].def.kind = 254;
+        list[1].def.x = 50;
+        list[1].def.y = 50;
+        g_entities = list;
+        g_entity_count = 2;
+        ST_CHECK(sword_attack(50, 50) == 1 && list[0].active == 1 && list[1].active == 0,
+                 "espada ignora baixa confianca");
+        g_entities = saved;
+        g_entity_count = saved_count;
+        g_entity_sprites[255] = saved255;
+        g_entity_sprites[254] = saved254;
+    }
+
     if (out) {
         fprintf(out, "RESUMO: %d checks, %d falhas\n", checks, fails);
         fclose(out);
@@ -2504,23 +2563,9 @@ int main(int argc, char *argv[])
                 int attack = 0;
                 g_moving = !frozen && (pdx != 0 || pdy != 0);
                 if (jump && g_active == 1) { /* Baelog: espada em inimigo proximo */
-                    int i;
                     int px = g_vikings[1].x + PLAYER_W / 2;
                     int py = g_vikings[1].y + PLAYER_H / 2;
-                    for (i = 0; i < g_entity_count; i++) {
-                        Entity *e = &g_entities[i];
-                        int role = (e->def.kind >= 0 && e->def.kind < 256)
-                                       ? g_entity_sprites[e->def.kind].role : ROLE_OTHER;
-                        if (!e->active || role != ROLE_ENEMY)
-                            continue;
-                        if (abs(e->def.x - px) < 28 && abs(e->def.y - py) < 28) {
-                            e->active = 0;
-                            attack = 1;
-                            if (g_sfx_sword >= 0)
-                                play_sfx(g_sfx_sword);
-                            break;
-                        }
-                    }
+                    attack = sword_attack(px, py);
                 }
                 if (!frozen) {
                     if (g_fly) { /* modo de depuracao: voa livre pelo mapa */
@@ -2607,6 +2652,10 @@ int main(int argc, char *argv[])
                 int px = g_vikings[g_active].x + PLAYER_W / 2;
                 int py = g_vikings[g_active].y + PLAYER_H / 2;
                 int exit_level = 0;
+                static int drawn_x[128], drawn_y[128];
+                int drawn = 0;
+                int pass;
+                for (pass = 0; pass < 2; pass++) {
                 for (i = 0; i < g_entity_count; i++) {
                     Entity *e = &g_entities[i];
                     EntitySprite *es;
@@ -2616,6 +2665,11 @@ int main(int argc, char *argv[])
                     int low = (e->def.kind >= 0 && e->def.kind < 256)
                                   ? g_entity_sprites[e->def.kind].low_confidence : 0;
                     int act = entity_update(e, role, low, px, py);
+                    int dup = 0, j;
+                    if (pass == 0 && low)
+                        continue; /* primeira passada: so alta confianca */
+                    if (pass == 1 && !low)
+                        continue;
                     if (act == ENT_TAKEN) {
                         inventory_add(e->def.kind);
                         e->active = 0;
@@ -2644,16 +2698,34 @@ int main(int argc, char *argv[])
                     }
                     if (!e->active)
                         continue;
+                    if (role == ROLE_CHARACTER)
+                        continue; /* frames de personagem sao marcadores, nao props */
                     if (e->def.kind < 0 || e->def.kind >= 256)
                         continue;
                     es = &g_entity_sprites[e->def.kind];
                     if (!es->texture)
                         continue;
+                    for (j = 0; j < drawn; j++) { /* evita empilhar no mesmo ponto */
+                        int dx = drawn_x[j] - e->def.x;
+                        int dy = drawn_y[j] - e->def.y;
+                        if (dx * dx + dy * dy < 16) {
+                            dup = 1;
+                            break;
+                        }
+                    }
+                    if (dup)
+                        continue;
+                    if (drawn < 128) {
+                        drawn_x[drawn] = e->def.x;
+                        drawn_y[drawn] = e->def.y;
+                        drawn++;
+                    }
                     r.x = dst.x + (e->def.x - es->w / 2 - cam_x) * zoom;
                     r.y = dst.y + (e->def.y - es->h / 2 - cam_y) * zoom;
                     r.w = es->w * zoom;
                     r.h = es->h * zoom;
                     SDL_RenderCopy(renderer, es->texture, NULL, &r);
+                }
                 }
                 if (exit_level) { /* porta/saida: vai para o proximo nivel */
                     current = next_level_index(current);
