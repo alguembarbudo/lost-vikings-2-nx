@@ -157,6 +157,7 @@ InfoBox; em 136, o valor completo de 16 bits não coincide com um índice
 `0x384E -> 78`. Os cinco IDs apontam a mensagens correspondentes na tabela
 `s_pMessages` do AmiVikings2. A cadeia `0x106` da referência, por exemplo,
 é `Box1` e usa a mensagem 6.
+A ressalva é que `s_Dialogues` na referência tem tamanho `0x120`: só o caso `0x106` está diretamente demonstrado como cadeia que leva à mensagem 6. Os outros quatro valores excedem essa tabela; neles, a coincidência do byte baixo com `s_pMessages` é evidência favorável, mas não prova de como o código SNES os interpreta.
 
 A leitura provisória é: byte baixo = ID da mensagem; byte superior = flags ou
 qualificadores ainda não decifrados; byte baixo zero = sem diálogo. Isso
