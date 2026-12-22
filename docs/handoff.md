@@ -70,13 +70,15 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
   genérico; o build atual registra esses marcadores no `engine.log` para
   orientar o próximo teste no Eden. A posição/âncora não deve ser alterada
   até confirmar como a coordenada negativa é tratada pelo jogo original.
-- Auditoria posterior: `param2` é ID de cadeia de diálogo, não índice
-  `TXT2`. A referência AmiVikings2 registra a cadeia `0x106` para Box1,
-  que aponta à mensagem 6. No STRT deste port, a correlação observada é
-  `0x106 -> TXT2[31]`; esse é o único crosswalk explícito implementado.
-  Outros IDs ficam sem resolução. Não aplicar máscaras nem assumir identidade
-  entre IDs de cadeia e índices de texto.
-
+- Nova hipótese para `param2`: byte baixo = ID da mensagem, byte alto =
+  flags/qualificadores; byte baixo zero parece significar sem diálogo.
+  Amostras `0x0106/0x4A18/0x5A0A/0x0C24/0x384E` apontam, respectivamente,
+  para mensagens 6/24/10/36/78 e combinam com os textos da referência
+  AmiVikings2. A cadeia `0x106` da referência também aponta para Box1 e usa
+  a mensagem 6. O motor agora tenta resolver `param2 & 0xFF` nos InfoBoxes
+  e registra o byte superior. Ainda falta validar todos os 565 candidatos
+  e decifrar o significado dos bits altos. A correspondência anterior
+  `0x106 -> TXT2[31]` foi descartada; `kind=31` não substitui o ID de texto.
 - Modelo de dois níveis em investigação: `kind` apresenta coocorrência
   consistente com famílias de sprites/animações pré-carregadas (ver tabela
   `kind -> asset` em `reverse_engineering.md`); `param1` parece indicar
