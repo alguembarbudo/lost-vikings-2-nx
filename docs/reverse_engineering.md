@@ -128,6 +128,33 @@ word usado como índice e efeitos colaterais sem operando. O avanço do cursor
 depende do seletor; não se deve tratar cada campo como coordenada nem assumir
 largura uniforme.
 
+### Consumo de script e terminação
+
+O pior caminho observado para o avanço do cursor (`INY`) por handler é:
+
+| consumo máximo | opcodes |
+|---:|---|
+| 21 bytes | 32 |
+| 20 bytes | 168, 169 |
+| 8 bytes | 14, 20, 21, 216 |
+| 6 bytes | 222 |
+| 0–2 bytes | maioria dos handlers |
+
+Os maiores consumidores são coerentes com leitura de parâmetros de registro
+de entidade, mas isso ainda deve ser confirmado campo a campo. O dispatcher
+tem 232 entradas na tabela, sem que isso implique 232 handlers executáveis.
+
+Nenhum handler analisado salta para o `RTS` que encerra o laço em `0x496B`.
+Como o laço `0x495E..0x4969` é incondicional, a hipótese atual é que um script
+termine por manipulação de pilha dentro de um handler (`PLA/PLY` seguido de
+`RTS`) ou pela destruição da entidade. O rastreador atual não modela a pilha,
+então nenhum dos dois mecanismos está confirmado.
+
+O trabalho estrutural do dispatcher está suficiente para iniciar o agrupamento
+comportamental dos handlers por efeitos nos campos de estado. Para cada grupo,
+registrar separadamente leitura de operandos, escritas de memória, chamadas,
+efeito no ciclo de vida e nível de confiança.
+
 ## Colisão (tilemap SNES)
 
 `attr = v >> 10` no tilemap de frente:
@@ -163,17 +190,20 @@ largura uniforme.
 
 ## Próximos passos
 
-1. Completar os corpos dos casos 5/6 de `$DFC6` e validar a interpretação
+1. Agrupar handlers por efeitos observados nos campos de estado e nas chamadas,
+   preservando uma coluna de confiança e distinguindo efeitos diretos de
+   interpretação funcional.
+2. Completar os corpos dos casos 5/6 de `$DFC6` e validar a interpretação
    funcional dos oito formatos por seus chamadores, consumo de bytes e
    transformação do valor.
-2. Decodificar os corpos dos opcodes 47/164 (mapa de tiles), mantendo
+3. Decodificar os corpos dos opcodes 47/164 (mapa de tiles), mantendo
    operandos, largura de acesso e limites de intervalo separados da hipótese
    de alto nível.
-3. Agrupar os demais handlers por família e classificar o opcode 244 como
+4. Classificar o opcode 244 como
    cauda/retorno, não como escritora de paleta.
-4. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
+5. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
    apontados (objdump i386 já disponível no devkitPro).
-5. Achar como a string "CRETIN..." é referenciada (relocations `.reloc`).
-6. Se o estático não bastar: rodar o jogo com breakpoint (DOSBox-X com
+6. Achar como a string "CRETIN..." é referenciada (relocations `.reloc`).
+7. Se o estático não bastar: rodar o jogo com breakpoint (DOSBox-X com
    debug, ou emulador com debugger) para ver qual handler é chamado por
    tipo de objeto.
