@@ -59,6 +59,34 @@ validada com os dados locais.
   interpretação geral. A coincidência de valores `kind` com a faixa de
   índices de `TXT2` não é evidência de vínculo com diálogo.
 
+### Texto dos InfoBoxes: ressalva da auditoria dos 47 níveis
+
+Uma auditoria local posterior encontrou 565 registros classificados como
+InfoBox. Em 136 deles, `param2` não corresponde a um índice presente em
+`TXT2` e tem padrões compatíveis com flags/campos de bits (incluindo
+potências de dois e `0xFFE0`). Os demais casos com correspondência exata
+apontam para textos de dica como 8, 9, 11 e 12.
+
+Consequências:
+
+- `param2` pode ser um índice de texto em parte dos InfoBoxes, mas isso não
+  é universal.
+- O valor 262 do exemplo Help/STRT precisa ser tratado como dado observado,
+  não como prova de que todos os InfoBoxes usam o mesmo campo/semântica.
+- Não aplicar `& 0x1FF`, `& 0x7FFF` nem qualquer máscara presumida.
+- O motor só abre uma mensagem quando `param2` corresponde exatamente a um
+  índice existente em `TXT2`; os valores sem correspondência são preservados
+  e listados no log.
+- O build de diagnóstico também lista objetos de outros parâmetros que por
+  acaso apontem para índices válidos, para ajudar a distinguir um diálogo
+  real de uma colisão numérica.
+
+O log por fase inclui totais para os candidatos `param1=36`, quantos têm
+correspondência exata em `TXT2`, quantos ficam sem correspondência e quantos
+outros objetos possuem `param2` que coincide com texto. O filtro
+`param1=36` é uma heurística observada no Help/STRT, ainda não uma tabela
+global de despacho de entidades.
+
 ### Alteração aplicada no motor
 
 - A estrutura interna agora chama os campos de `kind`, `param1` e
