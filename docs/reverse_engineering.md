@@ -108,18 +108,25 @@ operando a partir de um byte de controle:
 - `$DFBB`: `LSR A` três vezes; seleciona bits 3..5;
 - `$DFBE`: `AND #$0007`; seleciona bits 0..2, multiplica o índice por 2 e faz
   `JMP ($DFC6,X)`;
-- `$DFC6` contém oito entradas de despacho, incluindo `$DFD5`, `$DFE7`,
-  `$DFEF`, `$DFD0` e `$920F`;
-- o despacho com `X = 6` (`$DFD0`) lê um word do script e avança dois bytes;
-- o despacho com `X = 8` (`$DFD5`) lê um byte, mascara para 8 bits, indexa
-  `$F7BA` e soma `$3E`;
-- o corpo apontado por `$920F` ainda não foi decodificado, e os oito casos
-  ainda não estão completamente mapeados.
+- `$DFC6` tem oito destinos, indexados de 0 a 7:
 
-Assim, os três bytes consumidos pelo opcode 168 codificam seletores de campos
-de tamanho e valores; o avanço do cursor depende do caso escolhido e pode ser
-de um ou dois bytes. Não se deve tratar cada seletor como um argumento de
-coordenada nem assumir que todos os casos têm a mesma largura.
+| seletor | destino | operação observada | certeza |
+|---:|---:|---|---|
+| 0 | `$DFD5` | lê 1 byte, indexa `$F7BA` e soma `$3E` | instruções confirmadas |
+| 1 | `$DFE7` | lê 2 bytes e usa o valor como índice em `$00,X` (direct page) | instruções confirmadas |
+| 2 | `$DFEF` | semelhante ao caso 0, usando `$141F,X` | instruções confirmadas |
+| 3 | `$DFD0` | lê um word cru do script | instruções confirmadas |
+| 4 | `$920F` | altera `$0342` (rotação/máscara) | início confirmado; papel provável |
+| 5 | `$64B7` | salta para `$64BD` | destino confirmado; corpo ainda parcial |
+| 6 | `$C8C8` | chama `$C8F6` | chamada confirmada; semântica pendente |
+| 7 | `$B760` | alterna `$0482`, sem consumir operando | instruções confirmadas |
+
+Leitura funcional ainda tratada como hipótese: o código de 3 bits escolhe uma
+estratégia de busca/transformação de operando. As estratégias observadas
+incluem byte transformado por tabelas/estado de entidade, word cru,
+word usado como índice e efeitos colaterais sem operando. O avanço do cursor
+depende do seletor; não se deve tratar cada campo como coordenada nem assumir
+largura uniforme.
 
 ## Colisão (tilemap SNES)
 
@@ -156,9 +163,9 @@ coordenada nem assumir que todos os casos têm a mesma largura.
 
 ## Próximos passos
 
-1. Mapear os oito casos de `$DFC6` usados por `$DFBB/$DFBE`, incluindo o
-   corpo ainda desconhecido em `$920F`, consumo de bytes e transformação do
-   valor de cada formato.
+1. Completar os corpos dos casos 5/6 de `$DFC6` e validar a interpretação
+   funcional dos oito formatos por seus chamadores, consumo de bytes e
+   transformação do valor.
 2. Decodificar os corpos dos opcodes 47/164 (mapa de tiles), mantendo
    operandos, largura de acesso e limites de intervalo separados da hipótese
    de alto nível.

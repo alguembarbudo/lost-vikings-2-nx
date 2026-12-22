@@ -60,6 +60,9 @@ Atualizado em 2026-12.
 - `tools/content_smoke.py` valida o `levels.txt`, referências de arquivos,
   dimensões declaradas, encadeamento `next` e todos os contratos binários em
   uma única execução host-side.
+- `tools/check_reproducible_assets.py` executa duas conversões isoladas e
+  compara o conjunto completo de saídas e dumps brutos por tamanho/SHA-256;
+  requer a ROM local e não altera `build/`.
 
 ### Motor (Switch)
 

@@ -18,6 +18,7 @@ tools/
   validate_engine_assets.py validação dos contratos binários do motor
   validate_entity_manifest.py cruza kinds das fases com sprites exportados
   content_smoke.py smoke test host-side do pacote de conteúdo
+  check_reproducible_assets.py compara duas conversões completas da mesma ROM
 engine/
   Makefile          build com devkitA64/libnx
   source/main.c     esqueleto SDL2 + libnx
@@ -106,6 +107,8 @@ python tools/validate_entity_manifest.py build/engine_assets
 python tools/content_smoke.py build/engine_assets
 # gate de conteúdo: falha se algum kind da fase não tiver entrada no manifesto
 python tools/validate_entity_manifest.py build/engine_assets --strict
+# reexecuta a extração em temporários e compara os SHA-256 (requer ROM local)
+python tools/check_reproducible_assets.py --rom "E:\Games\Blizzard Arcade Collection\assets\roms\SNES\LostVikings2.bin"
 ```
 
 Os mesmos contratos e testes rodam automaticamente em `.github/workflows/ci.yml`.
