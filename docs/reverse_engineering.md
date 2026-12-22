@@ -543,3 +543,33 @@ Modelo de trabalho separado:
 2. $0DB7/$0DB8: estado de posição/cursor de script por entidade, inicializado e atualizado.
 3. $0DDF: campo de banco consumido como $66 no caminho observado; escritores e semântica global ainda em investigação.
 
+
+
+## Atualização crítica: multiplicador $915F e dois tipos de registro (2026-12-22; evidência local OpenCode)
+
+A nova análise do OpenCode identifica que $80:915F usa o multiplicador de hardware do SNES:
+- grava $98 em $4202 e $9C em $4203;
+- lê o produto em $4216 e retorna em A.
+
+No callsite $80:D541, $9C recebe $15 (21 decimal). A rotina soma $8000 ao resultado e monta $26/$28 com banco $82. Assim, nesse caminho específico, o ponteiro corresponde a **$82:(índice * 21 + $8000)**, compatível com uma tabela de registros de 21 bytes. Ainda falta localizar quem fornece o índice e demonstrar que estrutura esses registros representam.
+
+Separadamente, o alocador espacial em $80:CC30 usa $98=$114F,Y e $9C=14; o resultado é somado ao X de campo e usado para gravar em $1AD0. A fórmula reportada é **$1AD0 + $114F[entidade] * 14 + X**, compatível com registros espaciais de 14 bytes. Isso não demonstra que o índice multiplicado por 21 em $D541 seja o mesmo índice de slot em $114F.
+
+### Preparação do interpretador e estado auxiliar
+
+- Em $80:C951..C954, o word em $0DB7,X é carregado para $64/$65 (M=16 segundo a decodificação reportada).
+- O byte $66 é carregado separadamente de $0DDF,X. Portanto offset e banco são obtidos de arrays distintos no caminho observado; a origem e a consistência desses arrays em todos os caminhos ainda precisam ser verificadas.
+- $0E07,X é copiado para $6A e restaurado mais adiante sem alteração no ciclo observado. O escritor efetivo adicional identificado é a entrada de dispatch em $C97C. Isso sustenta que seja estado persistente por entidade, mas o significado semântico não está estabelecido.
+
+**Não colapsar os dois formatos:** há evidência para registros espaciais de 14 bytes indexados por $114F e, em outro caminho, registros de 21 bytes no banco $82. A igualdade entre os índices ou uma relação direta entre os formatos ainda não foi demonstrada.
+
+### Próximas verificações discriminantes
+
+1. Rastrear a origem do índice multiplicado por 21 em $D541.
+2. Extrair registros reais de 21 bytes no banco $82 e comparar seus campos, especialmente +3, com $0DB7.
+3. Provar ou refutar se esse índice corresponde a $114F[entidade], usando exemplos concretos.
+4. Reconstruir Y e M no bloco $D6A3 e determinar a semântica do campo +3 e do word seguinte gravado em $0DDF.
+5. Enumerar os handlers que leem/escrevem $0E07 e seus efeitos.
+6. Identificar o significado de X nos campos do registro espacial e os escritores/consumidores dos 14 bytes.
+
+Esses resultados são evidência local reportada pelo OpenCode; a ROM não foi reanalisada independentemente nesta atualização. Não implementar a ligação entre os dois formatos antes de demonstrá-la.
