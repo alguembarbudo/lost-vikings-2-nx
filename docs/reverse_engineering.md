@@ -10,7 +10,7 @@ A lista fica no asset `level_..._defs`, depois dos quatro campos desconhecidos
 do cabeçalho, e termina quando `x = -1`. Cada registro contém sete palavras
 little-endian (14 bytes):
 
-`x (i16), y (i16), center_x (u16), center_y (u16), kind (u16), param1 (u16), param2 (u16)`.
+`x (i16), y (i16), center_x (i16), center_y (i16), kind (u16), param1 (u16), param2 (u16)`.
 
 **Correção importante:** `center_x/center_y` não são largura/altura; e
 `kind/param1/param2` não são `f5/f6/f7` com o significado que este documento
@@ -36,7 +36,7 @@ partir de `x-center_x, y-center_y` e guarda o segundo parâmetro como
 `uwDialogueId`. Isso confirma, ao menos para esse tipo de objeto, que o
 identificador de diálogo está em `param2`, não no campo `kind`.
 
-O AmiVikings2 é uma implementação independente da versão SNES e ainda marca
+A enumeração interna `tEntityKind` do AmiVikings2 (Erik=1, Baelog=2, Olaf=3, InfoBox=8) não corresponde diretamente aos valores brutos `kind` do exemplo STRT (0/1/2/31). O próprio projeto cria essas entidades manualmente em `state_game.cpp`; portanto, não se deve tratar o `kind` bruto como esse enum. O AmiVikings2 é uma implementação independente da versão SNES e ainda marca
 o carregamento genérico de entidades a partir dos níveis como pendente. Seus
 arquivos de formato e o exemplo STRT, porém, fornecem evidência direta para a
 interpretação dos sete campos. A leitura de todos os tipos ainda precisa ser
@@ -44,8 +44,8 @@ validada com os dados locais.
 
 ### Mapeamento atual (com níveis de confiança)
 
-- `kind = 0/1/2` nos registros STRT distingue Erik/Baelog/Olaf.
-- `param1 = 2087/2093/2095` identifica os quadros/sprites dos três vikings.
+- `kind = 0/1/2` nos registros STRT acompanha a ordem Erik/Baelog/Olaf; isso ainda é uma correlação observada, não prova de que `kind` seja um enum global de classes.
+- `param1 = 2087/2093/2095` acompanha os registros dos três vikings e seus assets pré-carregados; o uso exato desses parâmetros pelo jogo original ainda não foi confirmado.
 - `param1 = 36` aparece no exemplo documentado de InfoBox; nesse registro,
   `param2 = 262` é o identificador do diálogo.
 - `param1 = 2091` (Scorch), `2153` (Fang), `2088` (marcador associado a
@@ -70,9 +70,7 @@ validada com os dados locais.
 - O overlay de depuração mostra `kind/param1/param2` e usa os deslocamentos
   centrais para desenhar a caixa aproximada.
 
-A posição exata dos vikings no motor continua provisória: os deslocamentos
-centrais foram preservados na fórmula de spawn já existente para evitar
-alterar a física/âncora sem uma comparação visual no Eden.
+A posição exata dos vikings no motor continua provisória. No STRT, os três registros têm `y=-128`; o motor atual ainda os ignora por coordenada negativa e usa o spawn genérico. A semântica dessa coordenada e a âncora correta precisam ser confirmadas antes de remover o filtro. O AmiVikings2 usa `uwPosX/uwPosY` diretamente ao criar o viking, mas não implementa o carregamento genérico dessa lista.
 
 ## Colisão (tilemap SNES)
 
