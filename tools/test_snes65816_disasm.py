@@ -123,3 +123,18 @@ image=bytearray(0x8000); image[:3]=bytes([0xC2,0x20,0xEA])
 decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],d.State(8,8,None),100,0)
 assert len(decoded)==1 and unresolved and "unknown E" in unresolved[0][2]
 print("PASS: REP/SEP state update is blocked when E is unknown")
+
+# Independent opcode-table cross-check corrections: TRB dp/abs and STA/STZ abs,X.
+for opcode, mode, operand in (
+    (0x14, "dp", "$32"),
+    (0x1C, "abs", "$9032"),
+    (0x9D, "absx", "$9032,X"),
+    (0x9E, "absx", "$9032,X"),
+):
+    image=bytearray(0x8000); image[0]=opcode
+    image[1:3]=bytes([0x32,0x90])
+    ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+    assert (ins.op,ins.mode,ins.operand)==(
+        {0x14:"TRB",0x1C:"TRB",0x9D:"STA",0x9E:"STZ"}[opcode],mode,operand
+    ),(hex(opcode),ins.op,ins.mode,ins.operand)
+print("PASS: cross-checked TRB dp/abs and STA/STZ abs,X opcode modes")
