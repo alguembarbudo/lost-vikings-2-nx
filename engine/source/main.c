@@ -1988,6 +1988,43 @@ static int run_self_test(void)
                  "viewport nativo sem corte");
     }
 
+    /* progressao e acoes do overlay */
+    {
+        int saved_count = g_level_count;
+        LevelEntry saved[3];
+
+        memcpy(saved, g_levels, sizeof(saved));
+        g_level_count = 3;
+        memset(g_levels, 0, sizeof(saved));
+        g_levels[0].id = 10;
+        g_levels[0].next = 30;
+        g_levels[1].id = 20;
+        g_levels[1].next = -1;
+        g_levels[2].id = 30;
+        g_levels[2].next = 20;
+        ST_CHECK(next_level_index(0) == 2, "progressao segue next_level");
+        ST_CHECK(next_level_index(2) == 1, "progressao volta pelo next");
+        g_levels[1].next = 99;
+        ST_CHECK(next_level_index(1) == 2, "progressao cai no proximo do diretorio");
+        memcpy(g_levels, saved, sizeof(saved));
+        g_level_count = saved_count;
+    }
+    {
+        int done = 0, reload = 0, cur = 0;
+        int saved_pause = g_pause_on_menu, saved_paused = g_paused, saved_music = g_music_paused;
+        g_paused = 1;
+        overlay_apply(OVL_RESUME, &done, &reload, &cur);
+        ST_CHECK(g_paused == 0, "overlay CONTINUAR despausa");
+        overlay_apply(OVL_PAUSEOPT, &done, &reload, &cur);
+        ST_CHECK(g_pause_on_menu != saved_pause, "overlay alterna PAUSA NO MENU");
+        overlay_apply(OVL_MUSIC, &done, &reload, &cur);
+        ST_CHECK(g_music_paused != saved_music, "overlay alterna MUSICA");
+        ST_CHECK(done == 0, "overlay nao sai do jogo");
+        g_pause_on_menu = saved_pause;
+        g_paused = saved_paused;
+        g_music_paused = saved_music;
+    }
+
     if (out) {
         fprintf(out, "RESUMO: %d checks, %d falhas\n", checks, fails);
         fclose(out);
