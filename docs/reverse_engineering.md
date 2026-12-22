@@ -74,12 +74,17 @@ Consequências:
 - O valor 262 do exemplo Help/STRT precisa ser tratado como dado observado,
   não como prova de que todos os InfoBoxes usam o mesmo campo/semântica.
 - Não aplicar `& 0x1FF`, `& 0x7FFF` nem qualquer máscara presumida.
-- O motor só abre uma mensagem quando `param2` corresponde exatamente a um
-  índice existente em `TXT2`; os valores sem correspondência são preservados
-  e listados no log.
-- O build de diagnóstico também lista objetos de outros parâmetros que por
-  acaso apontem para índices válidos, para ajudar a distinguir um diálogo
-  real de uma colisão numérica.
+- `param2` é um ID de cadeia de diálogo, não um índice de texto `TXT2`.
+  No AmiVikings2, a cadeia `0x106` é registrada como Box1 e contém uma
+  entrada que referencia a mensagem 6. Isso explica por que o valor 262 não
+  deve ser interpretado como o texto `TXT2[262]` ("DOES NOT!").
+- Para o STRT deste port, a correspondência observada para essa cadeia é a
+  dica em `TXT2[31]`. O motor usa somente esse crosswalk explícito
+  `0x106 -> 31`; os demais IDs permanecem não resolvidos até a tabela de
+  cadeias do jogo SNES ser reconstruída.
+- Não usar igualdade entre ID de cadeia e índice `TXT2`, nem máscaras
+  presumidas. O diagnóstico lista IDs sem crosswalk em vez de abrir textos
+  possivelmente errados.
 
 O log por fase inclui totais para os candidatos `param1=36`, quantos têm
 correspondência exata em `TXT2`, quantos ficam sem correspondência e quantos
