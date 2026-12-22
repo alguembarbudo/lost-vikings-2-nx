@@ -31,7 +31,7 @@ abs indx long sr dp dp dp indl imp immM acc imp abs abs abs long
 rel8 indy ind sry dpx dpx dpx indly imp absy acc imp absx absx absx longx
 imp indx sig sr block dp dp indl imp immM acc imp abs abs abs long
 rel8 indy ind sry block dpx dpx indly imp absy imp imp long absx absx longx
-imp indx rel16 sr dp dp dp indl imp immM acc imp ind abs abs long
+imp indx rel16 sr dp dp dp indl imp immM acc imp absind abs abs long
 rel8 indy ind sry dpx dpx dpx indly imp absy imp imp absxind absx absx longx
 rel8 indx rel16 sr dpx dp dp indl imp immM imp imp abs abs abs long
 rel8 indy ind sry dpx dpx dpy indly imp absy imp imp abs abs abs longx
