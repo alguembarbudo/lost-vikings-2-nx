@@ -1,0 +1,69 @@
+import importlib.util
+import sys
+from pathlib import Path
+p=Path(__file__).with_name("snes65816_disasm.py")
+spec=importlib.util.spec_from_file_location("disasm",p)
+d=importlib.util.module_from_spec(spec); sys.modules[spec.name]=d; spec.loader.exec_module(d)
+assert all(len(r)==16 for r in d.OPS+d.MOD)
+for opcode in range(256):
+    image=bytearray(0x8000); image[0]=opcode
+    ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+    assert ins is not None and len(ins.raw) in (1,2,3,4),hex(opcode)
+cases=[(0x00,8,8,"sig",2),(0x02,8,8,"sig",2),(0x42,8,8,"sig",2),
+       (0xC2,8,8,"imm8",2),(0xE2,8,8,"imm8",2),(0xA9,16,8,"immM",3),
+       (0xA2,8,16,"immX",3),(0x22,8,8,"long",4),(0x54,8,8,"block",3),
+       (0xDC,8,8,"indlong",3),(0xFC,8,8,"absxind",3),(0x6C,8,8,"absind",3)]
+for opcode,m,x,mode,size in cases:
+    image=bytearray(0x8000); image[0]=opcode
+    ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State(m,x))
+    assert (ins.mode,len(ins.raw))==(mode,size),(hex(opcode),ins.mode,len(ins.raw))
+image=bytearray(0x8000); image[:3]=bytes([0x80,0x02,0xEA])
+rom=d.LoRom(bytes(image)); ins=d.decode(rom,0x80,0x8000,d.State())
+assert ins.target==(0x80,0x8004)
+assert rom.offset(0x80,0x8000)==0
+for opcode,mode in ((0x6C,"absind"),(0x7C,"absxind"),(0xDC,"indlong"),(0xFC,"absxind")):
+    image=bytearray(0x8000); image[0]=opcode; image[1:3]=b"\x00\x90"
+    ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+    assert ins.mode==mode and ins.target is None
+print("PASS: all 256 opcodes; M/X immediate sizes; branch target; LoROM; indirect-flow guard")
+
+# Addressing-mode regressions reported from BAC ROM inspection.
+for opcode,mode,operand in (
+    (0x84,"dp","$32"), (0x94,"dpx","$32,X"),
+    (0x12,"ind","($03)"), (0x11,"indy","($03),Y"),
+    (0x07,"indl","[$03]"), (0x17,"indly","[$03],Y"),
+    (0x6C,"absind","($9032)"), (0x7C,"absxind","($9032,X)"),
+    (0xDC,"indlong","[$9032]")):
+    image=bytearray(0x8000); image[0]=opcode
+    if opcode in (0x6C,0x7C,0xDC):
+        image[1:3]=bytes([0x32,0x90])
+    elif opcode in (0x84,0x94):
+        image[1]=0x32
+    else:
+        image[1]=0x03
+    ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+    assert (ins.mode,ins.operand)==(mode,operand),(hex(opcode),ins.mode,ins.operand)
+print("PASS: STY dp/dp,X and direct/absolute indirect operand syntax")
+
+
+# Control-flow exploration follows direct calls/branches but stops at unknown M/X state.
+image=bytearray(0x8000)
+image[0:10]=bytes([0xE2,0x30,0xA9,0x11,0x20,0x10,0x80,0x80,0x01,0xEA])
+image[0x10]=0x60
+decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],d.State(),100,0)
+assert (0x80,0x8002) in decoded and (0x80,0x8010) in decoded
+assert decoded[(0x80,0x8002)].state.m==8
+image=bytearray(0x8000); image[0]=0x28 # PLP
+decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],d.State(),100,0)
+assert len(decoded)==1 and unresolved and unresolved[0][1]=="PLP"
+print("PASS: direct call/branch traversal and PLP state barrier")
+
+# Direct-page references relevant to the $003E investigation. The encoded
+# operand is not an absolute address unless D is independently proven zero.
+for opcode, mode in ((0x86,"dp"), (0x85,"dp"), (0x84,"dp"),
+                     (0x64,"dp"), (0xE6,"dp"), (0xC6,"dp"),
+                     (0x06,"dp"), (0x16,"dpx"), (0x76,"dpx")):
+    image=bytearray(0x8000); image[0:2]=bytes([opcode,0x3E])
+    ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+    assert ins.mode==mode and ins.raw[1]==0x3E,(hex(opcode),ins.mode,ins.raw)
+print("PASS: direct-page operand references preserve D-relative semantics")
