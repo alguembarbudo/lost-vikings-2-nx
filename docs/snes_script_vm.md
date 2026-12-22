@@ -135,3 +135,33 @@ Examinar os quatro `JSR` que chamam `$E4C7` e comparar com os handlers que chega
 4. comparar os seis handlers para separar contrato comum de diferenças de entrada.
 
 Esse trabalho pode caracterizar `$E4C7` como helper compartilhado e talvez revelar a origem de parâmetros/índice. Não resolve automaticamente o consumidor da tabela `$8960`.
+
+
+## SNESRecomp static experiment — checkpoint and stopping point
+
+> Results and environment status reported by the user/OpenCode on 2026-12-22; not independently rerun here.
+
+The ROM probe reported a valid-checksum LoROM with no coprocessor, reset vector `$8010`, CRC32 `fd18b3d1`. The SNESRecomp static analysis was configured with a bank-`$80` dispatcher hint at `$C966` and a 256-entry indirect dispatch through X.
+
+Reported output:
+- 269 discovered nodes;
+- 232/232 dispatch-table destinations validated;
+- 232 `aot_exact` and 23 `lle_exact`;
+- 33 `aot_eligible` and 236 `lle_only`.
+
+These counts describe analysis classification, not a successful native build, runtime execution, or playable port.
+
+### Why the experiment was paused
+
+The local environment reportedly lacked the host build prerequisites for the SNESRecomp runtime (Visual Studio 2022, CMake, SDL3) and a host compiler. The Switch project targets devkitPro SDL2, so runtime integration was not established by the static experiment.
+
+Further static configuration tuning, including experiments around `end_at` at `$C985/$C98A` and alternate manifests, reportedly did not materially improve coverage: node/AOT/LLE counts shifted slightly while BRK/poison findings increased, without a verified runtime benefit.
+
+### Decision
+
+Freeze the documented baseline (manifest 6) and stop speculative static tuning until one of these becomes available:
+- a working SNESRecomp host runtime/build environment;
+- a debugger or execution trace of the original SNES game;
+- a concrete new static lead that can be validated independently.
+
+The SNESRecomp effort is **paused, not declared failed or abandoned**. No dynamic conclusion about script execution, handler semantics, or playability can be drawn from the reported static counts. The handler ledger remains the active evidence-gathering path; runtime validation is a separate future milestone.
