@@ -182,7 +182,7 @@ def main():
         wanted={int(x.replace("$",""),16) for x in a.xref_dp}
         if any(not 0 <= value <= 0xFF for value in wanted):
             ap.error("--xref-dp values must be 00..FF")
-        dp_modes={"dp","dpx","dpy","indx","ind","indy","indl","indly","sr","sry"}
+        dp_modes={"dp","dpx","dpy","indx","ind","indy","indl","indly"}
         hits=[i for i in decoded.values()
               if i.mode in dp_modes and len(i.raw)>=2 and i.raw[1] in wanted]
         lines += ["","REACHABLE DIRECT-PAGE OPERAND REFERENCES",
