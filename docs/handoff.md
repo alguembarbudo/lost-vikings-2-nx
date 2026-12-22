@@ -55,15 +55,16 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
 ## Descobertas-chave sobre entidades
 
 - Lista de objetos no def do nível:
-  `[x i16, y i16, w, h, f5, f6, f7]`, terminada em `x = -1`.
-- `f6` = tipo de entidade (47 valores distintos em 1718 objetos).
-- `f5` = índice na tabela de textos para objetos conversáveis; nos spawns de
-  viking é o slot (0..2).
-- `f7` = slot/subtipo ou flags.
-- Tipos identificados: 2087/2093/2095 = spawns dos três vikings;
-  2091 = Scorch; 2153 = Fang; 2096 = tela de senha; 2080/2081/2083 =
-  continue/game over; 2089/2091/2153/2155/2157/2159 = opções YES/NO;
-  2071 = cutscene; 36 = InfoBox (dica).
+  `[x i16, y i16, center_x u16, center_y u16, kind u16, param1 u16,
+  param2 u16]`, terminada em `x = -1`.
+- Correção baseada no esquema documentado pelo AmiVikings2: `center_x/y`
+  são deslocamentos centrais; `kind` é a classe e `param1/param2` são
+  parâmetros. Para InfoBox, `param1=36` e `param2` contém o ID do diálogo.
+- No exemplo STRT: Erik/Baelog/Olaf usam `kind=0/1/2` e
+  `param1=2087/2093/2095`; Help usa `kind=31`, `param1=36`,
+  `param2=262`. Os demais valores associados a Scorch, Fang, senha, continue,
+  cutscene e opções ainda precisam ser classificados como parâmetros, não
+  como classes globais.
 - Colisão: `attr = v >> 10` no tilemap - `0x01` chão plano, `0x30..0x35`
   rampas; `0x10`, `0x03`, `0x20`, `0x0C` ainda sem semântica.
 
