@@ -145,12 +145,13 @@ Exemplos documentados:
   Olaf: `kind=2`, `param1=2095`.
 - Help/InfoBox: `kind=31`, `param1=36`, `param2=262`.
   O código de [entity_info_box.cpp](https://github.com/Last-Minute-Creations/AmiVikings2/blob/main/src/game/entity/entity_info_box.cpp)
-  usa o segundo parâmetro como `uwDialogueId`; portanto, para esse objeto,
-  `param2` aponta para o texto do jogo e `param1=36` identifica o InfoBox.
+  usa o segundo parâmetro como `uwDialogueId`; portanto, `param2` identifica
+  uma cadeia de diálogo, não um índice direto de texto. `param1=36` é apenas
+  um valor observado no registro STRT, não um discriminador universal.
 
 **Ressalva de dados:** uma auditoria local posterior encontrou 565 candidatos
-InfoBox; 136 têm `param2` sem correspondência exata em `TXT2`, com padrões
-que parecem flags/campos de bits. `param2` é um ID de cadeia de diálogo, não um índice de texto `TXT2`.
+InfoBox; 136 têm `param2` sem correspondência exata em `TXT2`; isso não prova
+que sejam flags, pois podem ser IDs de cadeia válidos.
 Na referência AmiVikings2, a cadeia `0x106` aponta para Box1, cuja entrada
 usa a mensagem 6; portanto o valor 262 não é o índice do texto "DOES NOT!".
 Neste port, a correlação observada para o Help de STRT é
