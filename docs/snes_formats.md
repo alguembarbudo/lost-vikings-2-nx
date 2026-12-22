@@ -149,6 +149,10 @@ Exemplos documentados:
   uma cadeia de diálogo, não um índice direto de texto. `param1=36` é apenas
   um valor observado no registro STRT, não um discriminador universal.
 
+**Codificação observada de `param2` (dependente de `kind`):** auditoria local dos 47 níveis: 565 candidatos `param1=36`, dos quais 400 têm byte baixo apontando para texto não vazio, 156 têm byte baixo zero e 9 apontam para entrada vazia. `kind=29` (82 objetos) e `kind=30` (32) apresentam IDs 1..40 com byte alto zero, compatíveis com IDs de texto puros. `kind=21/24` apresenta potências de dois (provável bitmask); `kind=36` (68 objetos) apresenta IDs pares 4..80 e byte alto variável, ainda sem interpretação. O Help STRT é `kind=31`, `param2=0x0106`, cujo byte baixo 6 corresponde à mensagem observada. Portanto, não aplicar `param2 & 0xFF` globalmente.
+
+O motor adota uma regra conservadora: apenas `param1=36` com `kind=29/30/31` pode abrir texto; em 29/30 usa o valor integral e em 31 usa o byte baixo. Outros kinds ficam sem interpretação textual. Os números e agrupamentos vêm da auditoria local do usuário; o relatório e os metadados privados não foram enviados ao GitHub.
+
 **Hipótese atual para `param2`:** a auditoria encontrou 565 candidatos
 InfoBox; em 136, o valor completo de 16 bits não coincide com um índice
 `TXT2`. Cinco amostras indicam que o campo pode ser empacotado como
