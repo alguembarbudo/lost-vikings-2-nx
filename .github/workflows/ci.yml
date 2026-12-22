@@ -35,6 +35,7 @@ jobs:
           if [ -d build/engine_assets ]; then
             python tools/validate_engine_assets.py build/engine_assets
             python tools/validate_entity_manifest.py build/engine_assets
+            python tools/content_smoke.py build/engine_assets
           else
             echo "No generated engine assets in checkout; contract self-test already ran."
           fi

@@ -57,6 +57,9 @@ Atualizado em 2026-12.
   `assets/entities/entities.txt`; na extração local atual encontrou 164 kinds
   distintos, sendo 72 ainda sem sprite/papel exportado. O modo `--strict` fica
   reservado ao gate de conteúdo depois que a matriz de RE fechar essas lacunas.
+- `tools/content_smoke.py` valida o `levels.txt`, referências de arquivos,
+  dimensões declaradas, encadeamento `next` e todos os contratos binários em
+  uma única execução host-side.
 
 ### Motor (Switch)
 

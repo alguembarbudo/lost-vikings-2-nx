@@ -12,6 +12,7 @@ from tools.validate_engine_assets import (
     validate_txt2,
 )
 from tools.validate_entity_manifest import read_manifest, read_level_kinds, validate
+from tools.content_smoke import read_levels_manifest, validate_content
 
 
 class EngineFormatTests(unittest.TestCase):
@@ -62,6 +63,32 @@ class EngineFormatTests(unittest.TestCase):
             self.assertEqual(read_level_kinds(root / "levels" / "test.lvm2"), {7})
             errors, missing, levels, kinds = validate(root, strict=True)
             self.assertEqual((errors, missing, levels, kinds), ([], {}, 1, 1))
+
+    def test_content_smoke_checks_manifest_dimensions_and_next(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "entities").mkdir()
+            (root / "levels").mkdir()
+            (root / "entities" / "entities.txt").write_text(
+                "# kind\tfile\twidth\theight\trole\n"
+                "7\t007.rgba\t1\t1\titem\n",
+                encoding="ascii",
+            )
+            (root / "entities" / "007.rgba").write_bytes(bytes(4))
+            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\0\0"
+            payload = bytes(3) + bytes(2) + bytes(64)
+            obj = struct.pack("<hhhhHHH", 4, 4, 1, 1, 7, 32, 0)
+            level = root / "levels" / "test.lvm2"
+            level.write_bytes(header + payload + struct.pack("<H", 1) + obj)
+            (root / "levels.txt").write_text(
+                "# id\tshort\tname\tfile\twidth\theight\tnext\n"
+                "1\ttest\tTest\tlevels/test.lvm2\t8\t8\t1\n",
+                encoding="utf-8",
+            )
+            rows, errors = read_levels_manifest(root / "levels.txt")
+            self.assertEqual((len(rows), errors), (1, []))
+            errors, warnings, levels, formats = validate_content(root, strict_entities=True)
+            self.assertEqual((errors, warnings, levels, formats), ([], [], 1, 1))
 
 
 if __name__ == "__main__":

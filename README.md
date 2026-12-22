@@ -17,6 +17,7 @@ tools/
   dos_audio.py      validação/extração da mídia DOS (música, voz, SFX, FMV, MVE)
   validate_engine_assets.py validação dos contratos binários do motor
   validate_entity_manifest.py cruza kinds das fases com sprites exportados
+  content_smoke.py smoke test host-side do pacote de conteúdo
 engine/
   Makefile          build com devkitA64/libnx
   source/main.c     esqueleto SDL2 + libnx
@@ -102,6 +103,7 @@ Para validar os formatos binários exportados sem ROM ou toolchain do Switch:
 python tools/validate_engine_assets.py --self-test
 python tools/validate_engine_assets.py build/engine_assets
 python tools/validate_entity_manifest.py build/engine_assets
+python tools/content_smoke.py build/engine_assets
 # gate de conteúdo: falha se algum kind da fase não tiver entrada no manifesto
 python tools/validate_entity_manifest.py build/engine_assets --strict
 ```
