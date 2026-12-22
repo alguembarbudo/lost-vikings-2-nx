@@ -127,32 +127,30 @@ tabela glifo→caractere vem do AmiVikings2 (MPL-2.0) e está embutida no motor.
 
 ## Lista de objetos do nível
 
-Cada nível tem uma lista de objetos terminada por `x = -1`: `x, y, w, h` e
-mais 3 campos `u16` ainda não mapeados. São 1718 objetos nos 47 níveis, com
-tamanhos de 8x8 a 256x128 (alguns são regiões/portas, outros sprites).
+Cada nível tem uma lista de objetos terminada por `x = -1`. O registro tem
+sete palavras little-endian:
 
-Mapeamento parcial (cruzando o 3º campo, `f6`, com os gráficos que cada nível
-pré-carrega e com as posições nas telas de menu):
+`i16 x, i16 y, u16 center_x, u16 center_y, u16 kind, u16 param1, u16 param2`.
 
-- `f5` = índice na tabela de textos do jogo (478 entradas) para os objetos
-  conversáveis; os 565 InfoBox (`f6 = 36`) têm todos caixa de texto válida e
-  1639 objetos não-spawn resolvem para um texto. Exceção: nos spawns
-  (`f6` = 2087/2093/2095) `f5` é o slot do viking (0..2);
-- `2087`/`2093`/`2095` = os três pontos de spawn dos vikings (aparecem em
-  22-27 níveis, normalmente em `y` negativo);
-- `2091` = Scorch e `2153` = Fang (100% dos níveis com esses objetos
-  pré-carregam os frames correspondentes);
-- `2088` = marcador ligado a `enemy_poof` (97%);
-- `2096` = tela de senha (`logo_lv2`, `cursor_password`);
-- `2080`/`2081`/`2083` = continue/game over;
-- `2159` e `2095` na tela de continue = os 8 slots de personagem, com `f7`
-  valendo 0..3 (índice do slot);
-- `2071` = cutscene (`cutscene_fist`).
+São 1718 objetos nos 47 níveis. **`center_x/center_y` não são largura/altura.**
+A implementação independente AmiVikings2 nomeia os campos como
+`wX/wY/wCenterX/wCenterY/uwEntityKind/uwParam1/uwParam2` e documenta exemplos
+do nível STRT em [tech_info.md](https://github.com/Last-Minute-Creations/AmiVikings2/blob/main/doc/tech_info.md).
 
-Os valores altos (ex. `0x0827`) sugerem que `f6` é um id de tipo de entidade
-do jogo (47 tipos distintos), `f5` varia por instância (animação/estado?) e
-`f7` é um subíndice/flags. Falta a tabela de comportamento para
-desenhar/instanciar cada tipo.
+Exemplos documentados:
+
+- Erik: `kind=0`, `param1=2087`; Baelog: `kind=1`, `param1=2093`;
+  Olaf: `kind=2`, `param1=2095`.
+- Help/InfoBox: `kind=31`, `param1=36`, `param2=262`.
+  O código de [entity_info_box.cpp](https://github.com/Last-Minute-Creations/AmiVikings2/blob/main/src/game/entity/entity_info_box.cpp)
+  usa o segundo parâmetro como `uwDialogueId`; portanto, para esse objeto,
+  `param2` aponta para o texto do jogo e `param1=36` identifica o InfoBox.
+
+Os valores `2091` (associado a Scorch), `2153` (Fang), `2088` (marcador
+`enemy_poof`), `2096` (tela de senha), `2080/2081/2083` (continue/game over)
+e `2071` (cutscene) continuam como correlações observadas com assets e telas
+pré-carregados. São valores do campo `param1`, não classes globais confirmadas.
+O mapa completo `kind -> comportamento` ainda está pendente.
 
 ## Colisão
 
