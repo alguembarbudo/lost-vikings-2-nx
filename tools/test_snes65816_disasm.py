@@ -26,3 +26,16 @@ for opcode,mode in ((0x6C,"ind"),(0x7C,"absxind"),(0xDC,"indlong"),(0xFC,"absxin
     ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
     assert ins.mode==mode and ins.target is None
 print("PASS: all 256 opcodes; M/X immediate sizes; branch target; LoROM; indirect-flow guard")
+
+
+# Control-flow exploration follows direct calls/branches but stops at unknown M/X state.
+image=bytearray(0x8000)
+image[0:10]=bytes([0xE2,0x30,0xA9,0x11,0x20,0x10,0x80,0x80,0x01,0xEA])
+image[0x10]=0x60
+decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],d.State(),100,0)
+assert (0x80,0x8002) in decoded and (0x80,0x8010) in decoded
+assert decoded[(0x80,0x8002)].state.m==8
+image=bytearray(0x8000); image[0]=0x28 # PLP
+decoded,conflicts,unresolved=d.disassemble(bytes(image),[(0x80,0x8000)],d.State(),100,0)
+assert len(decoded)==1 and unresolved and unresolved[0][1]=="PLP"
+print("PASS: direct call/branch traversal and PLP state barrier")
