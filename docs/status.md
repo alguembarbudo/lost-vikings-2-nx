@@ -34,13 +34,12 @@ Atualizado em 2026-12.
 
 - Esqueleto do motor em `engine/` (C, SDL2 + libnx): tela inicial (arte do
   menu + título + intro em FMV), e no jogo lê os 47 níveis SNES exportados
-  (`LVM2`: tiles indexados + tilemaps) do SD card, compõe a imagem, cria os
-  três vikings nos pontos de spawn do jogo (`LSP2`, troca com C/Y) com
-  física de plataforma (gravidade, pulo, colisão com chão e rampas),
-  escreve o nome do nível com a fonte do jogo (`LFT2`), mostra as mensagens
-  do jogo nos pontos de InfoBox (`A` lê o texto) e toca as músicas
-  DOS em loop, com mixer de SFX (8 vozes) e audição dos sons extraídos.
-  Compila para `lost-vikings-2-nx.nro` com devkitA64.
+  (`LVM2`: tiles indexados + tilemaps) do SD card, compõe a imagem, posiciona
+  três vikings com spawn genérico provisório (a leitura dos marcadores STRT
+  com `y=-128` ainda não está resolvida; troca com C/Y), física de plataforma
+  (gravidade, pulo, colisão com chão e rampas), nome do nível com `LFT2`,
+  mensagens de InfoBox com `TXT2` (A lê o texto) e músicas DOS em loop, com
+  mixer de SFX (8 vozes). Compila para `lost-vikings-2-nx.nro` com devkitA64.
 - Decodificador VBV1 em C (`engine/source/vb.c`), validado hash a hash
   contra a implementação em Python (1205 quadros do INTRO).
 
@@ -50,8 +49,10 @@ Atualizado em 2026-12.
 
 - Tela cheia/modo dock, configurações e menu de opções.
 - Colisão de teto e dos demais atributos do tilemap (água/perigo/escada).
-- Desenhar os objetos do nível (os 3 últimos campos da lista ainda não
-  estão mapeados - parecem referenciar VRAM em runtime).
+- Despacho completo de entidades ainda pendente: os registros agora são
+  lidos como `x/y/center_x/center_y/kind/param1/param2`; `kind` tem correlações
+  visuais empíricas e `param2` tem decodificação conservadora para InfoBoxes,
+  mas a tabela global `param1 -> comportamento` ainda não foi estabelecida.
 - Inimigos, itens e HUD.
 - Reproduzir SFX e voz (WAV/ADPCM).
 
