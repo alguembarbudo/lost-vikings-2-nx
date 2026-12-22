@@ -73,6 +73,7 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
   `2088, 100, 2048, 2159, 2091, 164, 162, 99, 2151, 2157, 2083, 2089,
   2153, 2082, 101, 2071, 2081, 2155, 2096, 103, 109, 2145, 2080, 2147`.
   **Não promover esses 24** por correlação de asset isolada.
+- Há uma inconsistência no relatório de confiança: `param1=105` foi incluído entre os 18 fortes, mas tem `n=2`, abaixo do critério declarado `n >= 3`. A classificação foi preservada como reportada e precisa de revisão; pelo limiar literal, 17 linhas o satisfazem.
 - Associações visuais fortes incluem `34/98/33/97 -> tile_elevator_updown1`,
   `0 -> obstacle_spike_ball_underwater_2`, `41/43/47 -> items_specials_w4`,
   `37 -> obstacle_flame`, `35/45 -> npc_time_machine`,
