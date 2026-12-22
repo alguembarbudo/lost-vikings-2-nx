@@ -150,11 +150,13 @@ Exemplos documentados:
 
 **Ressalva de dados:** uma auditoria local posterior encontrou 565 candidatos
 InfoBox; 136 têm `param2` sem correspondência exata em `TXT2`, com padrões
-que parecem flags/campos de bits. Portanto, `param2` só pode ser usado como
-índice de texto quando a busca exata em `TXT2` encontra o índice. Não há
-máscara confirmada para os demais valores. O motor registra esses casos como
-não resolvidos e também lista objetos de outros parâmetros cujo `param2`
-coincide numericamente com um texto, para ajudar a validar o discriminador.
+que parecem flags/campos de bits. `param2` é um ID de cadeia de diálogo, não um índice de texto `TXT2`.
+Na referência AmiVikings2, a cadeia `0x106` aponta para Box1, cuja entrada
+usa a mensagem 6; portanto o valor 262 não é o índice do texto "DOES NOT!".
+Neste port, a correlação observada para o Help de STRT é
+`dialogue 0x106 -> TXT2[31]`. O motor só usa esse crosswalk explícito;
+outros IDs ficam não resolvidos até reconstruirmos a tabela de cadeias SNES.
+Não há máscara nem regra geral de identidade confirmada.
 
 A enumeração interna do AmiVikings2 (`Erik=1`, `Baelog=2`, `Olaf=3`, `InfoBox=8`) não é o campo bruto `kind`: em STRT os valores são `0/1/2` para os vikings e `31` para Help. O projeto de referência instancia esses objetos manualmente e ainda não possui um despacho genérico da lista. Portanto, `kind -> comportamento` continua desconhecido.
 
