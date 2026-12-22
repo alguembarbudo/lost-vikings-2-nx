@@ -58,9 +58,10 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
   `[x i16, y i16, center_x i16, center_y i16, kind u16, param1 u16,
   param2 u16]`, terminada em `x = -1`.
 - Esquema documentado pelo AmiVikings2: `center_x/y` são offsets assinados;
-  `param1/param2` são parâmetros. Para Help, `param1=36` e `param2` contém
-  o ID do diálogo. O `kind` bruto não deve ser confundido com o enum interno
-  do projeto de referência.
+  `param1/param2` são parâmetros. No Help STRT, `param1=36`,
+  `kind=31` e `param2=0x0106` identifica a cadeia de diálogo `0x106`,
+  que leva à mensagem 6. Isso não estabelece uma regra global para outros
+  kinds. O `kind` bruto não é o enum interno da referência.
 - No exemplo STRT: Erik/Baelog/Olaf aparecem na ordem `kind=0/1/2` e
   `param1=2087/2093/2095`; Help usa `kind=31`, `param1=36`,
   `param2=262`. Os demais valores associados a Scorch, Fang, senha, continue,
@@ -84,13 +85,15 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
   `0x106 -> TXT2[31]` foi descartada; `kind=31` não é índice de texto.
 - Modelo de dois níveis em investigação: `kind` apresenta coocorrência
   consistente com famílias de sprites/animações pré-carregadas; `param1`
-  parece indicar classe/comportamento (36 no Help, 2087/2093/2095 nos spawns);
-  `param2` fornece parâmetros. Para InfoBoxes, a hipótese de byte baixo como
-  ID da mensagem tem cinco amostras positivas; byte alto ainda sem semântica.
-  A tabela global `param1 -> comportamento` continua pendente. A evidência
-  `kind -> asset` é correlação visual, não prova de índice direto de sprite.
-  A ferramenta `tools/audit_snes_object_param2.py` cruza os metadados locais
-  exportados com `text/texts.json`; execute após `snes_convert.py levels text`.
+  parece indicar classe/comportamento, mas a tabela global continua pendente.
+  `param2` tem codificação dependente de `kind`, não uma máscara global.
+  A auditoria dos 565 candidatos `param1=36` mostrou: `kind=29/30` têm
+  IDs de texto puros; `kind=21/24` parecem bitmasks; `kind=36` permanece
+  desconhecido; `kind=31` contém o Help STRT. O motor limita a consulta de
+  texto a `kind=29/30/31`, usando o valor integral em 29/30 e byte baixo
+  em 31. A evidência `kind -> asset` é correlação visual, não prova de
+  índice direto de sprite. A ferramenta de auditoria usa apenas metadados
+  locais exportados; o relatório privado não foi enviado ao repositório.
 
 - Colisão: `attr = v >> 10` no tilemap - `0x01` chão plano, `0x30..0x35`
   rampas; `0x10`, `0x03`, `0x20`, `0x0C` ainda sem semântica.
