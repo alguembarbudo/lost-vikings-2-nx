@@ -348,11 +348,15 @@ kinds, não desenhar caixas com dimensões inferidas desses offsets sem
 evidência específica.
 
 A rotina `players_spawn()` também calcula a posição do jogador com uma
-fórmula própria baseada nos offsets, mas os três marcadores STRT têm
-`y=-128` e são explicitamente ignorados. A posição real de spawn e a
-transformação desses marcadores continuam sem validação; não extrapolar
-a geometria do InfoBox para os vikings. Nenhuma alteração no engine foi
-feita nesta revisão.
+fórmula própria baseada nos offsets. Porém, a referência
+`entityVikingCreate()` atribui `uwPosX/uwPosY` diretamente à posição do
+Viking e não usa `uwCenterX/uwCenterY`. Portanto, a fórmula atual do port
+(`x + center_x/2 - PLAYER_W/2`, `y + center_y - PLAYER_H`) não é sustentada
+pela referência e deve ser removida quando o fluxo de spawn for corrigido.
+Os três marcadores STRT têm `y=-128` e são explicitamente ignorados pelo
+port; a transformação/semântica dessa coordenada continua sem validação.
+Não extrapolar a geometria do InfoBox para os vikings. Nenhuma alteração no
+engine foi feita nesta revisão.
 
 ## DOS
 
