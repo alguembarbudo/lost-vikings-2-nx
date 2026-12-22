@@ -1102,10 +1102,24 @@ static int text_pos_by_index(int index)
  * param2 = (upper-byte flags/qualifier << 8) | lower-byte TXT2 message ID.
  * A zero lower byte means no dialogue. Keep the upper byte for diagnostics;
  * its individual bits/semantics are not decoded yet. */
-static int dialogue_text_index(int packed_dialogue)
+static int dialogue_text_index(int kind, int param1, int param2)
 {
-    int message_id = packed_dialogue & 0x00FF;
-    return message_id != 0 ? message_id : -1;
+    int message_id;
+
+    /* A auditoria local mostrou que param2 varia por kind:
+     * 29/30: IDs de texto puros; 31: Help observado, byte baixo;
+     * 21/24: padrão de bitmask; 36: codificação ainda desconhecida.
+     * Não interpretar outros kinds como texto. */
+    if (param1 != 36)
+        return -1;
+    if (kind == 29 || kind == 30)
+        message_id = param2;
+    else if (kind == 31)
+        message_id = param2 & 0x00FF;
+    else
+        return -1;
+
+    return message_id > 0 && message_id <= 0x00FF ? message_id : -1;
 }
 
 /* Report both bytes for every candidate; message lookup below deliberately
@@ -1124,7 +1138,7 @@ static void log_level_object_text_candidates(const LevelEntry *entry, LevelInfo 
         int raw = o->param2 & 0xFFFF;
         int flags = (raw >> 8) & 0xFF;
         int message_id = raw & 0xFF;
-        int text_index = dialogue_text_index(raw);
+        int text_index = dialogue_text_index(o->kind, o->param1, raw);
         int text_pos = text_index >= 0 ? text_pos_by_index(text_index) : -1;
 
         if (o->param1 == 36) {
@@ -1167,7 +1181,7 @@ static void operate(LevelInfo *lv)
     }
     if (g_near_box >= 0 && g_near_box < lv->object_count) {
         int raw = lv->objects[g_near_box].param2 & 0xFFFF;
-        int text_index = dialogue_text_index(raw);
+        int text_index = dialogue_text_index(lv->objects[g_near_box].kind, lv->objects[g_near_box].param1, raw);
         int pos = text_index >= 0 ? text_pos_by_index(text_index) : -1;
         if (pos >= 0) {
             SDL_Log("dialogue open: raw=0x%04X flags=0x%02X message=%d",
@@ -1623,7 +1637,7 @@ int main(int argc, char *argv[])
                 for (i = 0; i < info.object_count; i++) {
                     LevelObject *o = &info.objects[i];
                     int ddx, ddy, dist;
-                    int message_id = dialogue_text_index(o->param2);
+                    int message_id = dialogue_text_index(o->kind, o->param1, o->param2);
                     /* param1=36 é uma correlação provisória do STRT.
                      * param2 empacota qualificadores no byte alto e o ID
                      * TXT2 no byte baixo; zero significa sem diálogo. */
