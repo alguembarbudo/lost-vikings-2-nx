@@ -59,6 +59,51 @@ validada com os dados locais.
   interpretação geral. A coincidência de valores `kind` com a faixa de
   índices de `TXT2` não é evidência de vínculo com diálogo.
 
+- Um cruzamento separado dos 1718 objetos com os assets gráficos pré-carregados
+  encontrou coocorrência consistente entre determinados valores de `kind` e
+  famílias visuais/animações. Isso sugere que `kind` participa da seleção da
+  aparência, não da seleção de texto. A tabela empírica abaixo ainda não prova
+  que o valor seja um índice direto de sprite: pode ser uma chave de entidade
+  resolvida por uma tabela intermediária.
+
+### Correlação empírica `kind -> asset`
+
+| `kind` | Asset/família que coocorre |
+|---:|---|
+| 175 | `npc_witch` |
+| 176 | `npc_mage` |
+| 177, 194 | `npc_time_machine` |
+| 178 | `npc_gypsy` |
+| 179 | `npc_shaman` |
+| 180 | `npc_connor` |
+| 182 | `npc_kid` |
+| 107 | `enemy_vine` |
+| 115 | `enemy_fish` |
+| 52 | `enemy_skeleton` |
+| 53 | `enemy_vamp` |
+| 69 | `enemy_wizard` |
+| 86, 87 | `enemy_pirate` |
+| 117 | `enemy_robot` |
+| 120 | `enemy_xeno` |
+| 3 | `frames_fang` |
+
+O modelo de trabalho passa a separar duas dimensões:
+
+- `kind`: provável seletor/chave da aparência ou animação, conforme as
+  coocorrências acima;
+- `param1`: provável classe/identificador de comportamento. Os valores 36
+  (InfoBox no exemplo STRT) e 2087/2093/2095 (marcadores de spawn observados)
+  são exemplos, mas o mapa completo ainda não existe;
+- `param2`: parâmetro da classe. Para InfoBox, a referência confirma que é
+  um ID de cadeia de diálogo, não um índice direto de `TXT2`.
+
+A referência AmiVikings2 nomeia o campo bruto como `uwEntityKind` e possui
+uma enumeração interna própria. Portanto, a associação visual acima deve ser
+tratada como evidência do conjunto de dados deste port, não como prova de que
+o campo seja literalmente um índice de sprite em todos os tipos de entidade.
+Em particular, não inferir `kind -> comportamento` apenas pelo nome do campo.
+
+
 ### Texto dos InfoBoxes: ressalva da auditoria dos 47 níveis
 
 Uma auditoria local posterior encontrou 565 registros classificados como
