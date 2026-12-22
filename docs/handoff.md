@@ -226,3 +226,29 @@ Amostras de handlers leem operandos do script e alteram estado associado a `$3E`
 5. Continuar o xref de DP para `$3E`, reconstruindo D/E/M/X localmente antes de interpretar largura/endereço efetivo.
 
 A suíte do disassembler passou no Actions run #21 para o commit `b6d1ef1...`; a validação do xref contra a ROM local e o boot/gameplay continuam fora do CI.
+
+
+## Atualização: ponteiro de script e banco $82 (2026-12-22)
+
+A nova evidência local muda a hipótese anterior de “dispatcher de entidade com
+chave derivada do registro”. O despacho em `$80:E06C` é por opcode lido do
+script; não há base para dizer que a tabela seja uma tabela de classes.
+
+Cadeia parcial reportada:
+- `$80:D541`: `JSR $915F`, soma `$8000`, grava offset em `$26` e
+  banco `$82` em `$28`.
+- `0x4949..0x494E`: lê `[$26]+3` e grava em `$0DB7,X`.
+- `0x492F..0x4934`: copia `$0DDF,X` para `$66`, o byte de banco de
+  `$64..$66`.
+- O interpretador usa esse ponteiro para ler opcode e chamar a tabela.
+
+Ainda falta provar quem seleciona o registro apontado por `$26`, quem escreve
+`$0DDF`, e se esses dados vêm diretamente do STRT ou de uma estrutura
+intermediária no banco $82. Não implementar handlers nem mapear opcode para
+`kind/param1`.
+
+Também corrigir a contagem conceitual: 232 destinos distintos não significam
+232 handlers independentes. OpenCode confirmou compartilhamento de cauda em
+`$C97B/$C97C` e entrada sobreposta em `$E990/$E992`; classificar destinos
+pelo fluxo real antes de contar rotinas.
+
