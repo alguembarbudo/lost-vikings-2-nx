@@ -252,3 +252,12 @@ Também corrigir a contagem conceitual: 232 destinos distintos não significam
 `$C97B/$C97C` e entrada sobreposta em `$E990/$E992`; classificar destinos
 pelo fluxo real antes de contar rotinas.
 
+
+
+## Validação online mais recente (2026-12-22)
+
+O HEAD atual da PR #2, `6811a74d1ce265ca8523703bd38a4fc3c915bb13`, passou no workflow **Nintendo Switch build** (Actions run `50989929005`). O commit anterior de documentação `fbd1b9c...` também passou (run `50989922938`). A PR #3 teve a suíte **65C816 disassembler tests** aprovada no run `50988754256` para `b6d1ef1...`.
+
+Esses resultados validam compilação/geração do NRO e os testes automatizados existentes; não validam boot no Eden, gameplay, nem a análise da ROM local. A PR #2 permanece aberta e a PR #3 permanece draft.
+
+Na revisão da ferramenta da PR #3, foi apontado um limite do CFG: o fallthrough após JSR/JSL mantém M/X do chamador sem provar que a subrotina os preserva. Também falta modelar E (emulation mode), e o mapeamento LoROM deve rejeitar bancos WRAM $7E/$7F. Ver comentário 7939764797 na PR #3. Não usar o estado após chamadas como prova até essa limitação ser resolvida.
