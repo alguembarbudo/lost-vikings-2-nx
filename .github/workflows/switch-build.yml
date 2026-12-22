@@ -1,0 +1,63 @@
+name: Nintendo Switch build
+
+on:
+  push:
+    branches:
+      - main
+      - "ci/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-switch:
+    name: Build NRO (devkitA64 + libnx + SDL2)
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkita64:latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Verify toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${DEVKITPRO:?DEVKITPRO is not set in the devkitPro image}"
+          test -f "${DEVKITPRO}/libnx/switch_rules"
+          test -x "${DEVKITPRO}/devkitA64/bin/aarch64-none-elf-gcc"
+          source "${DEVKITPRO}/switchvars.sh"
+          command -v aarch64-none-elf-gcc
+          command -v sdl2-config
+          aarch64-none-elf-gcc --version
+          sdl2-config --version
+          echo "SDL2 link flags: $(sdl2-config --libs)"
+
+      - name: Check Python tooling syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m compileall -q tools
+
+      - name: Build Nintendo Switch NRO
+        shell: bash
+        run: |
+          set -euo pipefail
+          source "${DEVKITPRO}/switchvars.sh"
+          make -C engine clean
+          make -C engine -j"$(nproc)"
+          test -s engine/lost-vikings-2-nx.nro
+          ls -lh engine/lost-vikings-2-nx.nro
+          aarch64-none-elf-readelf -h engine/lost-vikings-2-nx.elf >/dev/null
+
+      - name: Upload NRO
+        uses: actions/upload-artifact@v4
+        with:
+          name: lost-vikings-2-nx-nro
+          path: engine/lost-vikings-2-nx.nro
+          if-no-files-found: error
+          retention-days: 14
