@@ -144,10 +144,10 @@ A posição exata dos vikings no motor continua provisória. No STRT, os três r
 
 ## Próximos passos
 
-1. Extrair amostras de `kind/param1/param2` por nível e mapear o despacho
-   `kind -> comportamento`.
-2. Comparar o InfoBox de STRT (diálogo 262) com o export `TXT2` e confirmar
-   outras caixas de diálogo.
+1. Extrair a tabela de cadeias de diálogo do jogo SNES e mapear cada ID
+   `param2` para as entradas correspondentes em `TXT2`.
+2. Confirmar se `param1=36` e `kind=31` têm função geral ou são apenas
+   valores observados no Help de STRT.
 3. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
    apontados.
 4. Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
