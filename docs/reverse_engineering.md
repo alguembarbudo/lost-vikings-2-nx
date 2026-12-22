@@ -264,6 +264,13 @@ Critério: asset top com 100% de ocorrência, lift >= 4 e n >= 3.
 | 104 | 3 | 3 | 1 | `enemy_robot` |
 | 105 | 2 | 2 | 2 | `npc_witch` |
 
+**Ressalva de consistência do relatório:** a tabela classifica 18 valores
+como fortes usando o critério declarado `n >= 3`, mas `param1=105` aparece
+com `n=2`. Portanto, 105 não satisfaz literalmente o limiar informado.
+Mantemos a classificação original reportada, mas esse item deve ser revisto
+antes de usar a contagem “18” como resultado estrito; sob o critério literal,
+há 17 linhas que o satisfazem. Não reclassificar silenciosamente.
+
 Esses resultados sustentam associações visuais candidatas, não provam que
 `param1` seja um ID de sprite, uma classe de entidade ou um dispatcher de
 comportamento. Em particular, `kind` varia bastante dentro de vários desses
