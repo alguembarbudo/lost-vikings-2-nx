@@ -328,6 +328,32 @@ ROM/instalação privada não foram commitados nem enviados ao repositório.
   a lista completa de entidades do arquivo de nível.
 - O projeto do LV1 encontrado na máquina usa outra engine e não é transplantável.
 
+## Revisão do uso de `center_x/center_y` no port
+
+A implementação de referência confirma um caso concreto de geometria:
+`entityInfoBoxCreate()` inicializa o InfoBox com dimensões fixas **16×16**
+e posição superior esquerda `(x - center_x, y - center_y)`. Isso é
+consistente com os campos como offsets de ancoragem, não como meia largura
+e meia altura.
+
+**Inconsistência encontrada no código atual do port (somente auditoria; não
+corrigido nesta rodada):** em `engine/source/main.c`, os retângulos de
+destaque de `g_near_box` e de depuração são construídos com origem
+`(x-center_x, y-center_y)`, mas dimensões `(2*center_x, 2*center_y)`.
+A origem coincide com a referência para o InfoBox; as dimensões não:
+no Help STRT, `center_x=center_y=8` faz o erro ficar visualmente oculto
+porque resulta em 16×16, mas não autoriza generalizar a fórmula para outros
+offsets. Para o InfoBox, a geometria comprovada é 16×16. Para os demais
+kinds, não desenhar caixas com dimensões inferidas desses offsets sem
+evidência específica.
+
+A rotina `players_spawn()` também calcula a posição do jogador com uma
+fórmula própria baseada nos offsets, mas os três marcadores STRT têm
+`y=-128` e são explicitamente ignorados. A posição real de spawn e a
+transformação desses marcadores continuam sem validação; não extrapolar
+a geometria do InfoBox para os vikings. Nenhuma alteração no engine foi
+feita nesta revisão.
+
 ## DOS
 
 - `.LVL` = container `DATA` com diretório nomeado no fim: `MAPD` (mapa),
