@@ -182,6 +182,24 @@ for proposto. A terminação do script permanece desconhecida: não foi visto
 handler saltar para o `RTS` do laço `0x496B`, e as possibilidades de retorno
 via pilha ou remoção da entidade ainda não foram provadas.
 
+Uma tabela local de efeitos por opcode (não versionada) agrupou as 232 entradas
+em 146 assinaturas estáticas. Agregados que podem ser compartilhados sem os
+dados privados:
+
+- 10 opcodes escrevem `$0F6F`, leem script e usam `$7A`; outros 6 têm a mesma
+  assinatura e começam no meio de uma rotina;
+- 4 grupos de 4 opcodes escrevem `$2E/$64` e chamam, respectivamente,
+  `$DFD5`, `$DFE7`, `$DFEF` ou `$DFD0` para buscar operandos;
+- 4 opcodes escrevem `$7A`, leem script e usam `$7A`, sem chamada identificada;
+- 5 entradas sem escrita/chamada são marcadas como início no meio de rotina,
+  incluindo o opcode 242, que já foi confirmado como inválido;
+- uma assinatura de cálculo/escala escreve `$4202/$4203` e chama helpers de
+  multiplicação/divisão.
+
+São assinaturas de fluxo estático (evidência forte), não nomes semânticos.
+“Entrada no meio” descreve uma cauda/limite de instrução compartilhado conforme
+a análise do trace; não prova por si só uma função pretendida pelo jogo.
+
 ## Colisão (tilemap SNES)
 
 `attr = v >> 10` no tilemap de frente:
