@@ -55,7 +55,7 @@ def main():
         cur = best.get(kind)
         if cur is None or (lift, levels) > (cur[1], cur[2]):
             best[kind] = (row["asset"], lift, levels)
-    lines = ["# kind\tfile\twidth\theight\trole"]
+    lines = ["# kind\tfile\twidth\theight\trole\tconfidence"]
     exported = 0
     for kind in sorted(best):
         asset, lift, levels = best[kind]
@@ -72,8 +72,38 @@ def main():
         name = "%03d.rgba" % kind
         with open(os.path.join(OUT, name), "wb") as f:
             f.write(frame.tobytes())
-        lines.append("%d\t%s\t%d\t%d\t%s" % (kind, name, fw, fh, role_for(asset)))
+        lines.append("%d\t%s\t%d\t%d\t%s\thigh" % (kind, name, fw, fh, role_for(asset)))
         exported += 1
+
+    # segunda passada: candidatos visuais de BAIXA CONFIANCA (100% em >= 2 niveis,
+    # mas lift baixo). Servem apenas para desenho; o motor nao aplica papel.
+    low = {}
+    for row in csv.DictReader(open(ANALYSIS, encoding="utf-8")):
+        kind = int(row["kind"])
+        pct = float(row["pct_given_kind"])
+        lift = float(row["lift"])
+        levels = int(row["levels_with_asset"])
+        if kind in best or kind == 152 or pct < 100.0 or levels < 2:
+            continue
+        cur = low.get(kind)
+        if cur is None or (lift, levels) > (cur[1], cur[2]):
+            low[kind] = (row["asset"], lift, levels)
+    low_exported = 0
+    for kind in sorted(low):
+        asset, lift, levels = low[kind]
+        dirs = glob.glob(os.path.join(GFX, "*_%s" % asset))
+        if not dirs or not os.path.isfile(os.path.join(dirs[0], "meta.json")):
+            continue
+        meta = json.load(open(os.path.join(dirs[0], "meta.json"), encoding="utf-8"))
+        fw, fh = meta["frame_px"]
+        img = Image.open(os.path.join(dirs[0], "frames.png")).convert("RGBA")
+        frame = img.crop((0, 0, fw, fh))
+        name = "%03d.rgba" % kind
+        with open(os.path.join(OUT, name), "wb") as f:
+            f.write(frame.tobytes())
+        lines.append("%d\t%s\t%d\t%d\t%s\tlow" % (kind, name, fw, fh, role_for(asset)))
+        low_exported += 1
+    print("candidatos de baixa confianca: %d" % low_exported)
     with open(os.path.join(OUT, "entities.txt"), "w", encoding="ascii") as f:
         f.write("\n".join(lines) + "\n")
     print("entidades exportadas: %d (de %d kinds com evidencia forte)" % (exported, len(best)))

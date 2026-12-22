@@ -751,6 +751,7 @@ typedef struct {
     SDL_Texture *texture;
     int w, h;
     int role;
+    int low_confidence;
 } EntitySprite;
 
 enum { ROLE_OTHER, ROLE_ITEM, ROLE_DOOR, ROLE_NPC, ROLE_ENEMY, ROLE_INTERACT,
@@ -792,7 +793,8 @@ static void load_entity_sprites(SDL_Renderer *renderer)
             int kind, w, h;
             char file[64];
             char role[24] = "other";
-            if (sscanf(line, "%d\t%63[^\t]\t%d\t%d\t%23s", &kind, file, &w, &h, role) >= 4 &&
+            char conf[8] = "high";
+            if (sscanf(line, "%d\t%63[^\t]\t%d\t%d\t%23s\t%7s", &kind, file, &w, &h, role, conf) >= 4 &&
                 kind >= 0 && kind < 256) {
                 char fpath[512];
                 size_t fsize = 0;
@@ -809,6 +811,7 @@ static void load_entity_sprites(SDL_Renderer *renderer)
                         g_entity_sprites[kind].w = w;
                         g_entity_sprites[kind].h = h;
                         g_entity_sprites[kind].role = role_from_name(role);
+                        g_entity_sprites[kind].low_confidence = (strcmp(conf, "low") == 0);
                         g_entity_sprite_count++;
                     }
                 }
@@ -1270,12 +1273,14 @@ static void operate(LevelInfo *lv)
  * (heuristica do exportador); param1 seleciona a classe. */
 enum { ENT_NONE, ENT_TAKEN, ENT_EXIT, ENT_HIT };
 
-static int entity_update(Entity *e, int role, int px, int py)
+static int entity_update(Entity *e, int role, int low_confidence, int px, int py)
 {
     int hw, hh;
 
     if (!e->active)
         return ENT_NONE;
+    if (low_confidence)
+        return ENT_NONE; /* mapeamento visual fraco: desenha, mas nunca age */
     if (e->def.param1 == 2087 || e->def.param1 == 2093 || e->def.param1 == 2095)
         return ENT_NONE; /* spawns de viking */
     hw = e->def.w > 0 ? e->def.w : 8;
@@ -2113,6 +2118,25 @@ static int run_self_test(void)
         g_active = saved_active;
     }
 
+    /* mapeamento de baixa confianca nunca age */
+    {
+        Entity e;
+        memset(&e, 0, sizeof(e));
+        e.active = 1;
+        e.def.x = 100;
+        e.def.y = 100;
+        e.def.w = 8;
+        e.def.h = 8;
+        ST_CHECK(entity_update(&e, ROLE_ITEM, 1, 100, 100) == ENT_NONE,
+                 "baixa confianca nao coleta");
+        ST_CHECK(entity_update(&e, ROLE_ITEM, 0, 100, 100) == ENT_TAKEN,
+                 "alta confianca coleta");
+        ST_CHECK(entity_update(&e, ROLE_ENEMY, 1, 100, 100) == ENT_NONE,
+                 "baixa confianca nao fere");
+        ST_CHECK(entity_update(&e, ROLE_ENEMY, 0, 100, 100) == ENT_HIT,
+                 "alta confianca fere");
+    }
+
     if (out) {
         fprintf(out, "RESUMO: %d checks, %d falhas\n", checks, fails);
         fclose(out);
@@ -2589,7 +2613,9 @@ int main(int argc, char *argv[])
                     SDL_Rect r;
                     int role = (e->def.kind >= 0 && e->def.kind < 256)
                                    ? g_entity_sprites[e->def.kind].role : ROLE_OTHER;
-                    int act = entity_update(e, role, px, py);
+                    int low = (e->def.kind >= 0 && e->def.kind < 256)
+                                  ? g_entity_sprites[e->def.kind].low_confidence : 0;
+                    int act = entity_update(e, role, low, px, py);
                     if (act == ENT_TAKEN) {
                         inventory_add(e->def.kind);
                         e->active = 0;
