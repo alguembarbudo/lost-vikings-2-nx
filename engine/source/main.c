@@ -1832,6 +1832,135 @@ static void draw_overlay(SDL_Renderer *renderer)
     }
 }
 
+/* ------------------------------------------------------------ self-test */
+
+#define ST_CHECK(cond, label) do { \
+    checks++; \
+    if (cond) { \
+        if (out) fprintf(out, "PASS %s\n", label); \
+    } else { \
+        fails++; \
+        if (out) fprintf(out, "FAIL %s\n", label); \
+    } \
+} while (0)
+
+/* Roda com o arquivo-sinal no SD: valida decodificador VB, textos, colisao e
+ * montagem de entidades, grava selftest.log e encerra sem abrir janela. */
+static int run_self_test(void)
+{
+    FILE *out = fopen(ASSET_ROOT "/selftest.log", "w");
+    int checks = 0, fails = 0;
+
+    snprintf(g_root, sizeof(g_root), "%s", ASSET_ROOT);
+    load_texts();
+
+    /* VBV1: hashes de referencia (validados contra a implementacao Python) */
+    {
+        VbMovie m;
+        if (vb_open(&m, ASSET_ROOT "/assets/fmv/intro.vb")) {
+            static const Uint32 want[] = {
+                0x12eb0089u, 0xff33b288u, 0x575ae47bu, 0x44cd6676u,
+                0xf914d21du, 0x72dc92dau, 0x860e6e2cu, 0x24bf1c87u,
+                0x55f374a1u, 0xba22d6f5u, 0xaf5bd73fu, 0xad18d1fcu,
+                0xd8c30ff2u,
+            };
+            int frames = 0, total = 0, wi = 0;
+            for (;;) {
+                int dur = vb_next_frame(&m);
+                char label[64];
+                if (!dur)
+                    break;
+                if (frames % 100 == 0 && wi < (int)(sizeof(want) / sizeof(want[0]))) {
+                    Uint32 hash = 2166136261u;
+                    int i;
+                    for (i = 0; i < m.width * m.height; i++) {
+                        hash ^= m.frame[i];
+                        hash *= 16777619u;
+                    }
+                    snprintf(label, sizeof(label), "vb hash quadro %d", frames);
+                    ST_CHECK(hash == want[wi], label);
+                    wi++;
+                }
+                frames++;
+                total += dur;
+            }
+            ST_CHECK(frames == 1205, "vb total de quadros");
+            ST_CHECK(total == 100416, "vb duracao total");
+            vb_close(&m);
+        } else {
+            ST_CHECK(0, "vb abre intro.vb");
+        }
+    }
+
+    /* textos dos objetos */
+    {
+        LevelObject o;
+        memset(&o, 0, sizeof(o));
+        o.kind = 29;
+        o.param2 = 123;
+        ST_CHECK(object_text_id(&o) == 123, "texto kind 29 = param2");
+        o.kind = 31;
+        o.param2 = 0x0106;
+        ST_CHECK(object_text_id(&o) == 6, "texto kind 31 = byte baixo");
+        o.kind = 21;
+        ST_CHECK(object_text_id(&o) == -1, "kind 21 sem texto");
+        o.kind = 30;
+        o.param1 = 2087;
+        ST_CHECK(object_text_id(&o) == -1, "spawn sem texto");
+    }
+
+    /* colisao */
+    {
+        LevelInfo lv;
+        Uint16 attrs[16];
+        memset(&lv, 0, sizeof(lv));
+        memset(attrs, 0, sizeof(attrs));
+        lv.tile_px = 16;
+        lv.map_w = 4;
+        lv.map_h = 4;
+        lv.attrs = attrs;
+        attrs[1 * 4 + 1] = 0x01; /* chao plano no tile (1,1) */
+        ST_CHECK(highest_surface(&lv, 16, 0, 31) == 16, "colisao chao plano");
+        ST_CHECK(highest_surface(&lv, 16, 0, 15) == 0x7FFFFFFF, "colisao vazio");
+        attrs[2 * 4 + 2] = 0x30; /* rampa 45 graus */
+        ST_CHECK(highest_surface(&lv, 32, 32, 47) == 32 + 1,
+                 "colisao rampa x0");
+        ST_CHECK(highest_surface(&lv, 47, 32, 47) == 32 + 16,
+                 "colisao rampa x15");
+    }
+
+    /* montagem de entidades */
+    {
+        LevelInfo lv;
+        LevelObject objs[3];
+        memset(&lv, 0, sizeof(lv));
+        memset(objs, 0, sizeof(objs));
+        lv.objects = objs;
+        lv.object_count = 3;
+        objs[0].kind = 31;
+        objs[0].param2 = 6;
+        objs[1].kind = 29;
+        objs[1].param2 = 8;
+        objs[2].kind = 21;
+        entities_from_level(&lv);
+        ST_CHECK(g_entity_count == 3, "entidades montadas");
+        ST_CHECK(g_entities[0].text_pos == text_pos_by_index(6), "entidade 0 texto");
+        ST_CHECK(g_entities[2].text_pos == -1, "entidade 2 sem texto");
+        SDL_free(g_entities);
+        g_entities = NULL;
+        g_entity_count = 0;
+    }
+
+    if (out) {
+        fprintf(out, "RESUMO: %d checks, %d falhas\n", checks, fails);
+        fclose(out);
+    }
+    SDL_Log("selftest: %d checks, %d falhas", checks, fails);
+    return fails;
+}
+
+#undef ST_CHECK
+
 int main(int argc, char *argv[])
 {
     SDL_Window *window;
@@ -1849,6 +1978,17 @@ int main(int argc, char *argv[])
     (void)argv;
 
     open_log();
+    {
+        FILE *flag = fopen(ASSET_ROOT "/selftest.flag", "r");
+        if (flag) {
+            int fails;
+            fclose(flag);
+            fails = run_self_test();
+            if (g_log)
+                fclose(g_log);
+            return fails ? 1 : 0;
+        }
+    }
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK) < 0) {
         SDL_Log("SDL_Init: %s", SDL_GetError());
