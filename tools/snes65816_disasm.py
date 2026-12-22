@@ -70,7 +70,7 @@ def decode(rom,bank,pc,state):
     opbyte=rom.data[off]; op=OPS[opbyte>>4][opbyte&15]; mode=MOD[opbyte>>4][opbyte&15]
     sizes={"imp":1,"acc":1,"sig":2,"imm8":2,"indlong":3,"rel8":2,"rel16":3,
            "dp":2,"dpx":2,"dpy":2,"indx":2,"ind":2,"indy":2,"indl":2,"indly":2,
-           "sr":2,"sry":2,"abs":3,"absx":3,"absy":3,"absxind":3,"long":4,"longx":4,"block":3}
+           "sr":2,"sry":2,"abs":3,"absind":3,"absx":3,"absy":3,"absxind":3,"long":4,"longx":4,"block":3}
     size=(2 if state.m==8 else 3) if mode=="immM" else (2 if state.x==8 else 3) if mode=="immX" else sizes.get(mode)
     if size is None: raise ValueError("unknown mode %s for opcode %02X"%(mode,opbyte))
     if off+size>len(rom.data): return None
@@ -88,7 +88,7 @@ def decode(rom,bank,pc,state):
     elif mode=="imp": operand=""
     elif mode=="acc": operand="A"
     elif mode.startswith("imm"): operand="#$%0*X"%((size-1)*2,val)
-    elif mode in ("abs","absx","absy","absxind","indlong"):
+    elif mode in ("abs","absind","absx","absy","absxind","indlong"):
         suffix={"absx":",X","absy":",Y","absxind":",(X)","indlong":" [indirect-long]"}.get(mode,"")
         operand="$%04X%s"%(val,suffix)
         if mode=="abs" and val>=0x8000: target=(bank,val)
