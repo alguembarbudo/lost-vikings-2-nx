@@ -1110,8 +1110,8 @@ static int dialogue_text_index(int dialogue_id)
     }
 }
 
-/* One report per loaded level. Do not mask unknown param2 values: values that
- * do not exactly match a TXT2 index may be flags or another parameter. */
+/* One report per loaded level. Unknown dialogue-chain IDs stay unresolved;
+ * they are not assumed to be TXT2 indices and are never masked. */
 static void log_level_object_text_candidates(const LevelEntry *entry, LevelInfo *lv)
 {
     int i;
