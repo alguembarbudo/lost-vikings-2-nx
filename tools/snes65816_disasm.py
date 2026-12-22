@@ -50,6 +50,7 @@ assert all(len(r)==16 for r in OPS+MOD)
 class State:
     m:int=8
     x:int=8
+    e:int=0  # 0=native, 1=emulation; this tool requires an explicit known mode
 
 @dataclass
 class Insn:
@@ -61,6 +62,8 @@ class LoRom:
         self.data=data; self.header=header
     def offset(self,bank,pc):
         if not 0x8000<=pc<=0xFFFF: return None
+        if bank in (0x7E,0x7F):
+            return None  # WRAM banks are not LoROM ROM addresses
         off=self.header+(bank&0x7F)*0x8000+(pc&0x7FFF)
         return off if off<len(self.data) else None
 
@@ -127,7 +130,12 @@ def disassemble(data,entries,initial,limit,header):
             decoded[key]=ins; newstate=state
             if ins.op in ("REP","SEP"):
                 mask=ins.raw[1]; setto=8 if ins.op=="SEP" else 16
-                newstate=State(setto if mask&0x20 else state.m,setto if mask&0x10 else state.x)
+                new_m = 8 if mask&0x20 else (8 if state.e==1 else 16 if state.e==0 else None)
+                new_x = 8 if mask&0x10 else (8 if state.e==1 else 16 if state.e==0 else None)
+                if new_m is None or new_x is None:
+                    unresolved.append((key,ins.op,"REP/SEP with unknown E leaves M/X ambiguous"))
+                    break
+                newstate=State(new_m,new_x,state.e)
             fall=(bank,pc+len(ins.raw)) if pc+len(ins.raw)<=0xFFFF else None
             if ins.flow in ("branch","cond"):
                 if ins.target: todo.append((*ins.target,newstate))
@@ -138,6 +146,10 @@ def disassemble(data,entries,initial,limit,header):
                 if ins.target: todo.append((*ins.target,newstate))
                 else: unresolved.append((key,ins.op,ins.operand))
                 if ins.flow=="jump": break
+                # Without a proven callee summary, its return may change M/X.
+                # Explore the callee target, but do not decode caller fallthrough.
+                unresolved.append((key,ins.op,"caller fallthrough stopped: callee M/X preservation is unproven"))
+                break
             elif ins.flow in ("indirect","indirect-call"):
                 unresolved.append((key,ins.op,ins.operand))
                 if ins.flow=="indirect": break
@@ -161,16 +173,17 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("rom",type=Path); ap.add_argument("--entry",action="append",type=parse_cpu,required=True)
     ap.add_argument("--m",type=int,choices=(8,16),default=8); ap.add_argument("--x",type=int,choices=(8,16),default=8)
+    ap.add_argument("--e",type=int,choices=(0,1),default=0,help="CPU mode: 0=native, 1=emulation (must be known; default native)")
     ap.add_argument("--header-bytes",type=int,default=0); ap.add_argument("--max-instructions",type=int,default=20000)
     ap.add_argument("--xref",action="append",default=[]); ap.add_argument("--xref-dp",action="append",default=[], help="find direct-page operand references (does not assume D=0)"); ap.add_argument("--out",type=Path)
     a=ap.parse_args(); data=a.rom.read_bytes()
-    decoded,conflicts,unresolved=disassemble(data,a.entry,State(a.m,a.x),a.max_instructions,a.header_bytes)
+    decoded,conflicts,unresolved=disassemble(data,a.entry,State(8,8,1) if a.e==1 else State(a.m,a.x,0),a.max_instructions,a.header_bytes)
     lines=["65C816 LoROM disassembly: %s"%a.rom,"size=0x%X header=%d decoded=%d"%(len(data),a.header_bytes,len(decoded)),
            "entries="+", ".join("%02X:%04X"%x for x in a.entry),""]
     for i in sorted(decoded.values(),key=lambda x:x.offset):
         raw=" ".join("%02X"%v for v in i.raw)
-        lines.append("%02X:%04X  %-11s %-4s %-22s ; M=%d X=%d file+0x%X"%
-                     (i.bank,i.pc,raw,i.op,i.operand,i.state.m,i.state.x,i.offset))
+        lines.append("%02X:%04X  %-11s %-4s %-22s ; E=%d M=%d X=%d file+0x%X"%
+                     (i.bank,i.pc,raw,i.op,i.operand,i.state.e,i.state.m,i.state.x,i.offset))
     if a.xref:
         wanted={int(x.replace("$",""),16) for x in a.xref}; hits=[]
         for i in decoded.values():
