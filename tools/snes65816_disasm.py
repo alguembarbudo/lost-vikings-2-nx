@@ -177,7 +177,7 @@ def main():
         lines.append("matches=%d / decoded=%d"%(len(hits),len(decoded)))
     lines += ["","STATE CONFLICTS (%d)"%len(conflicts)]
     lines += ["%02X:%04X %s vs %s"%(k[0],k[1],s1,s2) for k,s1,s2 in conflicts]
-    lines += ["","UNRESOLVED INDIRECT FLOW (%d)"%len(unresolved)]
+    lines += ["","UNRESOLVED FLOW / STATE BARRIERS (%d)"%len(unresolved)]
     lines += ["%02X:%04X %s %s"%(k[0],k[1],op,arg) for k,op,arg in unresolved]
     output="\n".join(lines)+"\n"
     if a.out: a.out.write_text(output,encoding="utf-8",newline="\n")
