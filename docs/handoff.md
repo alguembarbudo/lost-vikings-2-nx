@@ -66,6 +66,10 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
   `param2=262`. Os demais valores associados a Scorch, Fang, senha, continue,
   cutscene e opções ainda precisam ser classificados como parâmetros, não
   como classes globais.
+- Os três spawns STRT têm `y=-128`. O motor ainda os ignora e usa o spawn
+  genérico; o build atual registra esses marcadores no `engine.log` para
+  orientar o próximo teste no Eden. A posição/âncora não deve ser alterada
+  até confirmar como a coordenada negativa é tratada pelo jogo original.
 - Colisão: `attr = v >> 10` no tilemap - `0x01` chão plano, `0x30..0x35`
   rampas; `0x10`, `0x03`, `0x20`, `0x0C` ainda sem semântica.
 
