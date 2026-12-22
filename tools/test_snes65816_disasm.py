@@ -140,7 +140,7 @@ for opcode, mode, operand in (
 print("PASS: cross-checked TRB dp/abs and STA/STZ abs,X opcode modes")
 
 
-// Cross-check the $40/$50/$60/$70 JMP-family matrix against WDC Table 5-4:
+# Cross-check the $40/$50/$60/$70 JMP-family matrix against WDC Table 5-4:
 // $4C JMP abs, $5C JML long, $6C JMP (abs), $7C JMP (abs,X).
 for opcode, mode, size, operand in (
     (0x4C, "abs", 3, "$9032"),
@@ -156,7 +156,7 @@ for opcode, mode, size, operand in (
     ),(hex(opcode),ins.op,ins.mode,len(ins.raw),ins.operand)
 print("PASS: JMP/JML absolute, long, indirect, and indexed-indirect modes")
 
-// EOR and LSR in the $50 row use absolute,X; $5F is EOR long,X.
+# EOR and LSR in the $50 row use absolute,X; $5F is EOR long,X.
 for opcode, mode, size, operand in (
     (0x5D, "absx", 3, "$9032,X"),
     (0x5E, "absx", 3, "$9032,X"),
