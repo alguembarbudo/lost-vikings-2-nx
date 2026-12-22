@@ -40,3 +40,7 @@ Os testes usam ROMs sintéticas e não exigem nem publicam a ROM comercial.
 ## Referência do conjunto de instruções
 
 A matriz de opcodes e modos foi conferida contra o datasheet WDC W65C816S, tabelas 5-4 e 5-5: https://laughtonelectronics.com/Arcana/Visualizing%2065xx%20Timing/w65c816s%202010Sep.pdf
+
+## Revisão cruzada da tabela de opcodes
+
+Uma conferência independente da matriz identificou e corrigiu quatro modos de endereçamento: `$14` = `TRB dp`, `$1C` = `TRB abs`, `$9D` = `STA abs,X` e `$9E` = `STZ abs,X`. Há regressões sintéticas para cada entrada. A notação de `$D4` permanece `PEI dp`: o operando é um endereço de direct page, não um ponteiro indireto.
