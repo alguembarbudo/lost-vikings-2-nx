@@ -45,8 +45,9 @@ typedef struct {
 } LevelEntry;
 
 typedef struct {
-    int x, y, w, h;
-    int f5, f6, f7;
+    int x, y;
+    int center_x, center_y;
+    int kind, param1, param2;
 } LevelObject;
 
 typedef struct {
@@ -264,11 +265,11 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
                 LevelObject *obj = &info->objects[i];
                 obj->x = (Sint16)rd16(o);
                 obj->y = (Sint16)rd16(o + 2);
-                obj->w = rd16(o + 4);
-                obj->h = rd16(o + 6);
-                obj->f5 = rd16(o + 8);
-                obj->f6 = rd16(o + 10);
-                obj->f7 = rd16(o + 12);
+                obj->center_x = (Sint16)rd16(o + 4);
+                obj->center_y = (Sint16)rd16(o + 6);
+                obj->kind = rd16(o + 8);
+                obj->param1 = rd16(o + 10);
+                obj->param2 = rd16(o + 12);
             }
             info->object_count = count;
         }
@@ -772,16 +773,16 @@ static int highest_surface(LevelInfo *lv, int px, int y0, int y1)
     return best;
 }
 
-static int strip_for_type(int f6)
+static int strip_for_param1(int param1)
 {
     const char *name = NULL;
     int i;
 
-    if (f6 == 2087)
+    if (param1 == 2087)
         name = "erik";
-    else if (f6 == 2093)
+    else if (param1 == 2093)
         name = "baelog";
-    else if (f6 == 2095)
+    else if (param1 == 2095)
         name = "olaf";
     if (!name)
         return -1;
@@ -827,8 +828,9 @@ static void viking_place(LevelInfo *lv, VPlayer *p, int x, int y)
         p->y = 0;
 }
 
-/* Posiciona os três vikings: usa os objetos de spawn do jogo
- * (tipos 2087/2093/2095, slot = f5) e cai no piso central para os demais. */
+/* Heurística provisória baseada apenas nos registros STRT:
+ * kind 0/1/2 acompanha a ordem Erik/Baelog/Olaf; param1 2087/2093/2095
+ * acompanha os respectivos assets. O despacho global ainda não foi provado. */
 static void players_spawn(LevelInfo *lv)
 {
     int cx = lv->width / 2;
@@ -845,14 +847,21 @@ static void players_spawn(LevelInfo *lv)
         LevelObject *o = &lv->objects[i];
         int slot, strip;
 
-        if (o->y < 0)
+        strip = strip_for_param1(o->param1);
+        if (strip >= 0 && o->y < 0) {
+            SDL_Log("spawn marker: kind=%d param1=%d param2=%d x=%d y=%d (negative y retained as diagnostic; current placement skips it)",
+                    o->kind, o->param1, o->param2, o->x, o->y);
             continue;
-        strip = strip_for_type(o->f6);
+        }
         if (strip < 0)
             continue;
-        slot = (o->f5 < VIKING_COUNT) ? (int)o->f5 : 0;
+        slot = (o->kind < VIKING_COUNT) ? o->kind : 0;
+        SDL_Log("spawn marker accepted: slot=%d kind=%d param1=%d x=%d y=%d center=%d,%d",
+                slot, o->kind, o->param1, o->x, o->y,
+                o->center_x, o->center_y);
         viking_place(lv, &g_vikings[slot],
-                     o->x + o->w / 2 - PLAYER_W / 2, o->y + o->h - PLAYER_H);
+                     o->x + o->center_x / 2 - PLAYER_W / 2,
+                     o->y + o->center_y - PLAYER_H);
         g_vikings[slot].strip = strip;
     }
 }
@@ -1089,6 +1098,79 @@ static int text_pos_by_index(int index)
     return -1;
 }
 
+/* Conservative text lookup: param2 is kind-dependent, not a universal
+ * packed TXT2 ID. Only the observed param1=36 + kind=29/30/31 cases below
+ * are enabled; kind 31 uses the low byte for the confirmed STRT Help chain. */
+static int dialogue_text_index(int kind, int param1, int param2)
+{
+    int message_id;
+
+    /* A auditoria local mostrou que param2 varia por kind:
+     * 29/30: IDs de texto puros; 31: Help observado, byte baixo;
+     * 21/24: padrão de bitmask; 36: codificação ainda desconhecida.
+     * Não interpretar outros kinds como texto. */
+    if (param1 != 36)
+        return -1;
+    if (kind == 29 || kind == 30)
+        message_id = param2;
+    else if (kind == 31)
+        message_id = param2 & 0x00FF;
+    else
+        return -1;
+
+    return message_id > 0 && message_id <= 0x00FF ? message_id : -1;
+}
+
+/* Log both bytes for every param1=36 candidate. Actual text lookup is
+ * restricted by dialogue_text_index() to the observed kind-specific cases. */
+static void log_level_object_text_candidates(const LevelEntry *entry, LevelInfo *lv)
+{
+    int i;
+    int help_candidates = 0;
+    int help_text_matches = 0;
+    int help_no_dialogue = 0;
+    int help_unmatched = 0;
+    int other_text_matches = 0;
+
+    for (i = 0; i < lv->object_count; i++) {
+        const LevelObject *o = &lv->objects[i];
+        int raw = o->param2 & 0xFFFF;
+        int flags = (raw >> 8) & 0xFF;
+        int message_id = raw & 0xFF;
+        int text_index = dialogue_text_index(o->kind, o->param1, raw);
+        int text_pos = text_index >= 0 ? text_pos_by_index(text_index) : -1;
+
+        if (o->param1 == 36) {
+            help_candidates++;
+            if (message_id == 0) {
+                help_no_dialogue++;
+                SDL_Log("objtext %s: no-dialogue raw=0x%04X flags=0x%02X kind=%d param1=%d",
+                        entry->short_name, raw, flags, o->kind, o->param1);
+            } else if (text_pos >= 0) {
+                help_text_matches++;
+                SDL_Log("objtext %s: packed raw=0x%04X flags=0x%02X message=%d kind=%d param1=%d text=%s",
+                        entry->short_name, raw, flags, message_id,
+                        o->kind, o->param1, g_texts[text_pos].text ? g_texts[text_pos].text : "");
+            } else {
+                help_unmatched++;
+                SDL_Log("objtext %s: unresolved raw=0x%04X flags=0x%02X message=%d kind=%d param1=%d",
+                        entry->short_name, raw, flags, message_id,
+                        o->kind, o->param1);
+            }
+        } else if (text_pos >= 0) {
+            other_text_matches++;
+            SDL_Log("objtext %s: other-class raw=0x%04X flags=0x%02X message=%d param1=%d kind=%d text=%s",
+                    entry->short_name, raw, flags, message_id,
+                    o->param1, o->kind, g_texts[text_pos].text ? g_texts[text_pos].text : "");
+        }
+    }
+
+    SDL_Log("objtext %s: total=%d help-param1-36=%d matched=%d no-dialogue=%d unresolved=%d other-class-matches=%d TXT2=%d",
+            entry->short_name, lv->object_count, help_candidates,
+            help_text_matches, help_no_dialogue, help_unmatched,
+            other_text_matches, g_text_count);
+}
+
 /* abre/fecha a mensagem do InfoBox ao alcance */
 static void operate(LevelInfo *lv)
 {
@@ -1097,9 +1179,19 @@ static void operate(LevelInfo *lv)
         return;
     }
     if (g_near_box >= 0 && g_near_box < lv->object_count) {
-        int pos = text_pos_by_index(lv->objects[g_near_box].f5);
-        if (pos >= 0)
+        int raw = lv->objects[g_near_box].param2 & 0xFFFF;
+        int text_index = dialogue_text_index(lv->objects[g_near_box].kind, lv->objects[g_near_box].param1, raw);
+        int pos = text_index >= 0 ? text_pos_by_index(text_index) : -1;
+        if (pos >= 0) {
+            SDL_Log("dialogue open: raw=0x%04X flags=0x%02X message=%d",
+                    raw, (raw >> 8) & 0xFF, text_index);
             g_message = pos;
+        } else {
+            SDL_Log("dialogue unavailable: raw=0x%04X flags=0x%02X message=%d kind=%d param1=%d",
+                    raw, (raw >> 8) & 0xFF, raw & 0xFF,
+                    lv->objects[g_near_box].kind,
+                    lv->objects[g_near_box].param1);
+        }
     }
 }
 
@@ -1496,6 +1588,8 @@ int main(int argc, char *argv[])
             cam_x = cam_y = 0;
             g_message = -1;
             players_spawn(&info);
+            if (current >= 0 && current < g_level_count)
+                log_level_object_text_candidates(&g_levels[current], &info);
         }
 
         if (g_state == STATE_TITLE) {
@@ -1542,13 +1636,16 @@ int main(int argc, char *argv[])
                 for (i = 0; i < info.object_count; i++) {
                     LevelObject *o = &info.objects[i];
                     int ddx, ddy, dist;
-                    /* tipos de spawn não são conversáveis */
-                    if (o->f6 == 2087 || o->f6 == 2093 || o->f6 == 2095)
+                    int message_id = dialogue_text_index(o->kind, o->param1, o->param2);
+                    /* param1=36 é filtro observado, não classe comprovada.
+                     * A interpretação de param2 depende de kind; não aplicar
+                     * uma máscara global nem inferir texto para outros kinds. */
+                    if (o->param1 != 36)
                         continue;
-                    if (text_pos_by_index(o->f5) < 0)
+                    if (message_id < 0 || text_pos_by_index(message_id) < 0)
                         continue;
-                    ddx = o->x + o->w / 2 - px;
-                    ddy = o->y + o->h / 2 - py;
+                    ddx = o->x - px;
+                    ddy = o->y - py;
                     dist = ddx * ddx + ddy * ddy;
                     if (dist < best) {
                         best = dist;
@@ -1568,6 +1665,8 @@ int main(int argc, char *argv[])
                 info.objects = NULL;
                 texture = load_level(renderer, current, &info);
                 players_spawn(&info);
+                if (current >= 0 && current < g_level_count)
+                    log_level_object_text_candidates(&g_levels[current], &info);
                 cam_x = cam_y = 0;
                 continue;
             }
@@ -1623,9 +1722,9 @@ int main(int argc, char *argv[])
             }
             if (g_near_box >= 0 && g_message < 0) {
                 LevelObject *o = &info.objects[g_near_box];
-                SDL_Rect r = {dst.x + (o->x - cam_x) * zoom,
-                              dst.y + (o->y - cam_y) * zoom,
-                              o->w * zoom, o->h * zoom};
+                SDL_Rect r = {dst.x + (o->x - o->center_x - cam_x) * zoom,
+                              dst.y + (o->y - o->center_y - cam_y) * zoom,
+                              2 * o->center_x * zoom, 2 * o->center_y * zoom};
                 SDL_SetRenderDrawColor(renderer, 255, 220, 60, 255);
                 SDL_RenderDrawRect(renderer, &r);
             }
@@ -1637,14 +1736,15 @@ int main(int argc, char *argv[])
                 int i;
                 for (i = 0; i < info.object_count; i++) {
                     LevelObject *o = &info.objects[i];
-                    const Uint8 *col = obj_colors[(o->f6 * 7 + 3) % 8];
-                    SDL_Rect r = {dst.x + (o->x - cam_x) * zoom,
-                                  dst.y + (o->y - cam_y) * zoom,
-                                  o->w * zoom, o->h * zoom};
-                    char num[12];
+                    const Uint8 *col = obj_colors[(o->param1 * 7 + o->kind + 3) % 8];
+                    SDL_Rect r = {dst.x + (o->x - o->center_x - cam_x) * zoom,
+                                  dst.y + (o->y - o->center_y - cam_y) * zoom,
+                                  2 * o->center_x * zoom, 2 * o->center_y * zoom};
+                    char num[32];
                     SDL_SetRenderDrawColor(renderer, col[0], col[1], col[2], 255);
                     SDL_RenderDrawRect(renderer, &r);
-                    snprintf(num, sizeof(num), "%d", o->f6);
+                    snprintf(num, sizeof(num), "%d/%d/%d",
+                             o->kind, o->param1, o->param2);
                     draw_text(renderer, r.x, r.y, 1, num);
                 }
             }

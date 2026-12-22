@@ -421,6 +421,7 @@ def parse_level_def(idx, d, names):
     r["b46"] = u8()
     r["bg"] = u16le()
     r["unk1"], r["unk2"], r["unk3"], r["unk4"] = u16le(), u16le(), u16le(), u16le()
+    # SNES object record: x, y, center_x, center_y, kind, param1, param2.
     objs = []
     while True:
         x = s16le()
@@ -662,8 +663,8 @@ def write_engine_level(engine_dir, di, short, tiles, bpp, tile_px, tilemap, map_
         tilemap fg (map_w*map_h*2)
         tilemap bg (bg_w*bg_h*2, se bg_w)
         tiles (tile_count*tile_px*tile_px)
-        u16 nº de objetos + por objeto: i16 x, i16 y, u16 w, u16 h,
-                                       u16 f5, u16 f6, u16 f7
+        u16 nº de objetos + por objeto: i16 x, i16 y, u16 center_x, u16 center_y,
+                                       u16 kind, u16 param1, u16 param2
     """
     colors = list(pal[:256]) + [(0, 0, 0)] * max(0, 256 - len(pal))
     ncolors = len(colors)

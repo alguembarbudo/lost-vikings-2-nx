@@ -100,7 +100,7 @@ O passo `levels` também grava `build/engine_assets/`, consumido por
   `bg_h`, `bpp`) seguido da paleta RGB, do tilemap de frente, do tilemap de
   fundo (se houver), dos tiles indexados (transparente = índice 0) e, no fim,
   a lista de objetos do nível: `u16 nº` + por objeto
-  `i16 x, i16 y, u16 w, u16 h, u16 f5, u16 f6, u16 f7`.
+  `i16 x, i16 y, i16 center_x, i16 center_y, u16 kind, u16 param1, u16 param2`.
 
 O motor compõe a imagem a partir dos tilemaps (fundo primeiro, frente por
 cima) e aplica flip só nos níveis 8bpp - o tilemap 4bpp ignora atributos. A
@@ -127,32 +127,65 @@ tabela glifo→caractere vem do AmiVikings2 (MPL-2.0) e está embutida no motor.
 
 ## Lista de objetos do nível
 
-Cada nível tem uma lista de objetos terminada por `x = -1`: `x, y, w, h` e
-mais 3 campos `u16` ainda não mapeados. São 1718 objetos nos 47 níveis, com
-tamanhos de 8x8 a 256x128 (alguns são regiões/portas, outros sprites).
+Cada nível tem uma lista de objetos terminada por `x = -1`. O registro tem
+sete palavras little-endian:
 
-Mapeamento parcial (cruzando o 3º campo, `f6`, com os gráficos que cada nível
-pré-carrega e com as posições nas telas de menu):
+`i16 x, i16 y, i16 center_x, i16 center_y, u16 kind, u16 param1, u16 param2`.
 
-- `f5` = índice na tabela de textos do jogo (478 entradas) para os objetos
-  conversáveis; os 565 InfoBox (`f6 = 36`) têm todos caixa de texto válida e
-  1639 objetos não-spawn resolvem para um texto. Exceção: nos spawns
-  (`f6` = 2087/2093/2095) `f5` é o slot do viking (0..2);
-- `2087`/`2093`/`2095` = os três pontos de spawn dos vikings (aparecem em
-  22-27 níveis, normalmente em `y` negativo);
-- `2091` = Scorch e `2153` = Fang (100% dos níveis com esses objetos
-  pré-carregam os frames correspondentes);
-- `2088` = marcador ligado a `enemy_poof` (97%);
-- `2096` = tela de senha (`logo_lv2`, `cursor_password`);
-- `2080`/`2081`/`2083` = continue/game over;
-- `2159` e `2095` na tela de continue = os 8 slots de personagem, com `f7`
-  valendo 0..3 (índice do slot);
-- `2071` = cutscene (`cutscene_fist`).
+São 1718 objetos nos 47 níveis. **`center_x/center_y` não são largura/altura.**
+A implementação independente AmiVikings2 nomeia os campos como
+`wX/wY/wCenterX/wCenterY/uwEntityKind/uwParam1/uwParam2` e documenta exemplos
+do nível STRT em [tech_info.md](https://github.com/Last-Minute-Creations/AmiVikings2/blob/main/doc/tech_info.md).
 
-Os valores altos (ex. `0x0827`) sugerem que `f6` é um id de tipo de entidade
-do jogo (47 tipos distintos), `f5` varia por instância (animação/estado?) e
-`f7` é um subíndice/flags. Falta a tabela de comportamento para
-desenhar/instanciar cada tipo.
+Os campos `center_x/center_y` são `i16` no cabeçalho de referência, não `u16`; o conversor preserva os bits do registro e o motor agora faz extensão de sinal ao ler esses dois campos.
+
+Exemplos documentados:
+
+- Erik: `kind=0`, `param1=2087`; Baelog: `kind=1`, `param1=2093`;
+  Olaf: `kind=2`, `param1=2095`.
+- Help/InfoBox: `kind=31`, `param1=36`, `param2=262`.
+  O código de [entity_info_box.cpp](https://github.com/Last-Minute-Creations/AmiVikings2/blob/main/src/game/entity/entity_info_box.cpp)
+  usa o segundo parâmetro como `uwDialogueId`; portanto, `param2` identifica
+  uma cadeia de diálogo, não um índice direto de texto. `param1=36` é apenas
+  um valor observado no registro STRT, não um discriminador universal.
+
+**Codificação observada de `param2` (dependente de `kind`):** auditoria local dos 47 níveis: 565 candidatos `param1=36`, dos quais 400 têm byte baixo apontando para texto não vazio, 156 têm byte baixo zero e 9 apontam para entrada vazia. `kind=29` (82 objetos) e `kind=30` (32) apresentam IDs 1..40 com byte alto zero, compatíveis com IDs de texto puros. `kind=21/24` apresenta potências de dois (provável bitmask); `kind=36` (68 objetos) apresenta IDs pares 4..80 e byte alto variável, ainda sem interpretação. O Help STRT é `kind=31`, `param2=0x0106`, cujo byte baixo 6 corresponde à mensagem observada. Portanto, não aplicar `param2 & 0xFF` globalmente.
+
+O motor adota uma regra conservadora: apenas `param1=36` com `kind=29/30/31` pode abrir texto; em 29/30 usa o valor integral e em 31 usa o byte baixo. Outros kinds ficam sem interpretação textual. Os números e agrupamentos vêm da auditoria local do usuário; o relatório e os metadados privados não foram enviados ao GitHub.
+
+**Limite da evidência:** o caso STRT `0x0106` é uma cadeia de diálogo
+confirmada pela implementação AmiVikings2 e leva à mensagem 6. Os outros
+quatro exemplos são apenas correspondências de conteúdo; não demonstram o
+dispatcher do jogo. A auditoria local mostra que `param2` varia por
+`kind`: o motor só tenta texto em `param1=36` com `kind=29/30/31`,
+usando o valor integral em 29/30 e o byte baixo em 31. `kind=21/24`
+continua como possível bitmask e `kind=36` não foi decodificado. Não há
+fundamento para uma máscara global nem para interpretar `param2` como
+`TXT2` diretamente em todos os objetos. O antigo crosswalk
+`0x0106 -> TXT2[31]` foi descartado.
+
+A enumeração interna do AmiVikings2 (`Erik=1`, `Baelog=2`, `Olaf=3`,
+`InfoBox=8`) não é o campo bruto `kind`: em STRT os valores são `0/1/2`
+para os vikings e `31` para Help. O projeto de referência instancia
+entidades manualmente e não implementa o despacho genérico da lista.
+
+Modelo de trabalho: `kind` = provável chave visual/animação; `param1` =
+provável classe/identificador do objeto ou comportamento; `param2` =
+parâmetro dessa classe, com codificação dependente de `kind`. A tabela
+completa `param1 -> comportamento` e os padrões ainda desconhecidos de
+`param2` precisam ser decifrados.
+
+**Ressalva no código atual:** `strip_for_param1()` ainda usa 2087/2093/2095
+para escolher as tiras de Erik/Baelog/Olaf. Isso é uma heurística herdada
+dos registros STRT e não está reconciliada com a hipótese de que `kind` é
+o seletor visual. Não trocar essa lógica antes de cruzar os marcadores de
+spawn com os assets e validar no Eden.
+
+Os valores `2091` (associado a Scorch), `2153` (Fang), `2088` (marcador
+`enemy_poof`), `2096` (tela de senha), `2080/2081/2083` (continue/game over)
+e `2071` (cutscene) continuam como correlações observadas com assets e telas
+pré-carregados. São valores do campo `param1`, não classes globais confirmadas.
+O mapa completo `kind -> comportamento` ainda está pendente.
 
 ## Colisão
 
