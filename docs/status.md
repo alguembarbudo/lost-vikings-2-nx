@@ -49,12 +49,31 @@ Atualizado em 2026-12.
 
 - Tela cheia/modo dock, configurações e menu de opções.
 - Colisão de teto e dos demais atributos do tilemap (água/perigo/escada).
-- Despacho completo de entidades ainda pendente: os registros agora são
-  lidos como `x/y/center_x/center_y/kind/param1/param2`; `kind` tem correlações
-  visuais empíricas e `param2` tem decodificação conservadora para InfoBoxes,
-  mas a tabela global `param1 -> comportamento` ainda não foi estabelecida.
+- Despacho completo de entidades ainda pendente: os registros são lidos como
+  `x/y/center_x/center_y/kind/param1/param2`. Auditoria local dos 47 níveis
+  (1718 objetos, 47 valores e 245 pares `(param1, kind)`) classificou 4 valores
+  como confirmados por referência/código, 18 como evidência forte de
+  coocorrência visual, 1 como hipótese e 24 como desconhecidos. Isso não
+  decodifica o dispatcher nem prova identidade/comportamento; os 24 permanecem
+  desconhecidos. `kind=36` e `kind=21/24` continuam sem interpretação de
+  `param2`. CSVs/relatório privados não foram enviados ao GitHub.
 - Inimigos, itens e HUD.
 - Reproduzir SFX e voz (WAV/ADPCM).
+
+### Engenharia reversa de entidades
+
+- A auditoria estatística de `param1` foi concluída nos 47 níveis:
+  1718 objetos, 47 valores distintos e 245 pares `(param1, kind)`.
+  Resultado: 4 valores confirmados por referência/código (`36`, `2087`,
+  `2093`, `2095`), 18 com evidência forte de coocorrência visual,
+  1 hipótese (`32`) e 24 desconhecidos. Os 24 continuam explicitamente
+  desconhecidos; 100% de coocorrência isolada não basta para promovê-los.
+- A auditoria não alterou o engine. Nenhum handler foi implementado nem
+  validado em runtime. Os arquivos `param1_classes.csv`,
+  `param1_evidence.csv` e `param1_report.md` são privados e não estão no Git.
+- Próximo passo: seguir as tabelas candidatas de 43 entradas do
+  `LOSTV95.EXE`, identificar referências/handlers e separar seleção visual
+  de comportamento antes de implementar entidades.
 
 ### Vídeo
 
