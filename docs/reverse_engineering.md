@@ -56,6 +56,38 @@ modelados como arrays uniformes de `u16`. Há acessos por byte com `M=8` e por
 word com `M=16`, dependendo do sítio. A largura correta é uma propriedade da
 rotina e do acesso, não uma propriedade global já comprovada do endereço.
 
+## VM: opcodes já numerados
+
+O despacho observado em `80:C966` usa a tabela em `$E06C`, mas uma entrada que
+aponta para a faixa `$8000-$FFFF` ainda não é prova de que exista um handler
+executável naquele endereço. A entrada 242, por exemplo, cai em dados de texto.
+Portanto, a contagem de handlers válidos deve combinar o byte do opcode com o
+fluxo de execução e os limites reais do corpo, não apenas contar ponteiros na
+faixa de endereços.
+
+| opcode | handler | função observada | confiança atual |
+|---:|---:|---|---|
+| 23 | `$EF40` | altera `$09D3` e `$036A` | observada |
+| 47 | `$CBBF` | marca intervalo de tiles (`\|= 0x40`) | observada |
+| 48 | `$E88D` | altera `$09D3` | observada |
+| 164 | `$CBD9` | limpa intervalo de tiles (`&= ~0x60`) | observada |
+| 165 | `$E8CA` | altera `$09D3` | observada |
+| 168 | `$D519` | usa `$036A` | observada |
+| 242 | — | inválido: cai em dados de texto | confirmado inválido |
+| 244 | `$8D20` | única escritora identificada de `$2122` (paleta) | observada |
+
+Implicações para o runtime:
+
+- comandos 47 e 164 parecem ser operações de máscara em atributos de tiles,
+  mas ainda não devem ser convertidos diretamente em “liga/desliga perigo”
+  sem decodificar os operandos e o intervalo;
+- o opcode 244 é o primeiro candidato a comando de paleta, porém a escrita em
+  `$2122` só nomeia a operação de saída PPU, não o formato completo do payload;
+- o opcode 242 deve permanecer fora da lista de handlers para evitar que o
+  disassembler invente uma rotina em cima de texto;
+- a matriz de entidades e o dispatcher do motor não devem usar a simples
+  presença de um ponteiro como evidência de comportamento.
+
 ## Colisão (tilemap SNES)
 
 `attr = v >> 10` no tilemap de frente:
@@ -91,9 +123,11 @@ rotina e do acesso, não uma propriedade global já comprovada do endereço.
 
 ## Próximos passos
 
-1. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
+1. Decodificar os corpos dos opcodes 47/164 (mapa de tiles) e 244 (paleta),
+   incluindo operandos, largura de acesso e limites de intervalo.
+2. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
    apontados (objdump i386 já disponível no devkitPro).
-2. Achar como a string "CRETIN..." é referenciada (relocations `.reloc`).
-3. Se o estático não bastar: rodar o jogo com breakpoint (DOSBox-X com
+3. Achar como a string "CRETIN..." é referenciada (relocations `.reloc`).
+4. Se o estático não bastar: rodar o jogo com breakpoint (DOSBox-X com
    debug, ou emulador com debugger) para ver qual handler é chamado por
    tipo de objeto.
