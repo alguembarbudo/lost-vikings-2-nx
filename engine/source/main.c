@@ -1159,6 +1159,8 @@ static int g_near_box = -1; /* objeto InfoBox ao alcance */
 static int g_show_objects; /* overlay de depuração dos objetos */
 static int g_fly;         /* modo de depuracao: voo livre (botao R3) */
 static int g_bar_bottom;  /* barra de inventario na parte de baixo */
+static int g_inv_kinds[VIKING_COUNT][4];
+static int g_inv_count[VIKING_COUNT];
 
 static void load_texts(void)
 {
@@ -1815,10 +1817,25 @@ static void draw_inventory(SDL_Renderer *renderer)
     draw_text_centered(renderer, panel.y + panel.h - 36, 2, "B FECHA");
 }
 
+#define BAR_H 64
+
+/* Guarda o item coletado no inventario do viking ativo (max. 4 slots). */
+static void inventory_add(int kind)
+{
+    int slot = g_inv_count[g_active];
+
+    if (slot < 4) {
+        g_inv_kinds[g_active][slot] = kind;
+        g_inv_count[g_active]++;
+    }
+    g_key_count++;
+}
+
 static void draw_inventory_bar(SDL_Renderer *renderer)
 {
-    int y = g_bar_bottom ? SCREEN_H - 48 : 0;
-    SDL_Rect bar = {0, y, SCREEN_W, 48};
+    static const char *names[] = {"ERIK", "BALEOG", "OLAF"};
+    int y = g_bar_bottom ? SCREEN_H - BAR_H : 0;
+    SDL_Rect bar = {0, y, SCREEN_W, BAR_H};
     int i, j;
     char line[32];
 
@@ -1829,15 +1846,22 @@ static void draw_inventory_bar(SDL_Renderer *renderer)
     SDL_RenderDrawRect(renderer, &bar);
     for (i = 0; i < 3; i++) {
         int x0 = 24 + i * 250;
-        draw_text(renderer, x0, y + 4, 1, i == 0 ? "ERIK" : i == 1 ? "BALEOG" : "OLAF");
-        for (j = 0; j < 4; j++) {
-            SDL_Rect slot = {x0 + 52 + j * 34, y + 9, 30, 30};
+        draw_text(renderer, x0, y + 4, 1, names[i]);
+        for (j = 0; j < 4; j++) { /* 2x2 */
+            int cx = x0 + 52 + (j % 2) * 30;
+            int cy = y + 8 + (j / 2) * 28;
+            SDL_Rect slot = {cx, cy, 26, 26};
             SDL_SetRenderDrawColor(renderer, 90, 90, 90, 255);
             SDL_RenderDrawRect(renderer, &slot);
+            if (j < g_inv_count[i]) {
+                EntitySprite *es = &g_entity_sprites[g_inv_kinds[i][j]];
+                if (es->texture)
+                    SDL_RenderCopy(renderer, es->texture, NULL, &slot);
+            }
         }
     }
     snprintf(line, sizeof(line), "CHAVES %d", g_key_count);
-    draw_text(renderer, SCREEN_W - 190, y + 16, 2, line);
+    draw_text(renderer, SCREEN_W - 190, y + 24, 2, line);
 }
 
 static void draw_overlay(SDL_Renderer *renderer)
@@ -2001,7 +2025,7 @@ static int run_self_test(void)
     {
         int saved = g_overlay_sel;
         g_overlay_sel = 0;
-        ST_CHECK(overlay_key(SDLK_UP) == OVL_NONE && g_overlay_sel == 5, "overlay sobe (wrap)");
+        ST_CHECK(overlay_key(SDLK_UP) == OVL_NONE && g_overlay_sel == 6, "overlay sobe (wrap)");
         ST_CHECK(overlay_key(SDLK_DOWN) == OVL_NONE && g_overlay_sel == 0, "overlay desce (wrap)");
         ST_CHECK(overlay_key(SDLK_b) == OVL_RESUME, "overlay B fecha");
         g_overlay_sel = 0;
@@ -2060,6 +2084,33 @@ static int run_self_test(void)
         g_pause_on_menu = saved_pause;
         g_paused = saved_paused;
         g_music_paused = saved_music;
+    }
+
+    /* inventario */
+    {
+        int saved_active = g_active, saved_keys = g_key_count;
+        int saved_count[VIKING_COUNT];
+        int saved_kinds[VIKING_COUNT][4];
+        int i;
+
+        memcpy(saved_count, g_inv_count, sizeof(saved_count));
+        memcpy(saved_kinds, g_inv_kinds, sizeof(saved_kinds));
+        memset(g_inv_count, 0, sizeof(g_inv_count));
+        g_key_count = 0;
+        g_active = 1;
+        inventory_add(10);
+        inventory_add(11);
+        ST_CHECK(g_inv_count[1] == 2 && g_key_count == 2, "inventario guarda itens");
+        ST_CHECK(g_inv_kinds[1][0] == 10 && g_inv_kinds[1][1] == 11, "inventario preserva ordem");
+        inventory_add(12);
+        inventory_add(13);
+        inventory_add(14); /* excede 4 slots */
+        ST_CHECK(g_inv_count[1] == 4, "inventario limita a 4 slots");
+        ST_CHECK(g_key_count == 5, "contador de chaves nao e limitado");
+        memcpy(g_inv_count, saved_count, sizeof(saved_count));
+        memcpy(g_inv_kinds, saved_kinds, sizeof(saved_kinds));
+        g_key_count = saved_keys;
+        g_active = saved_active;
     }
 
     if (out) {
@@ -2540,6 +2591,7 @@ int main(int argc, char *argv[])
                                    ? g_entity_sprites[e->def.kind].role : ROLE_OTHER;
                     int act = entity_update(e, role, px, py);
                     if (act == ENT_TAKEN) {
+                        inventory_add(e->def.kind);
                         e->active = 0;
                         if (g_sfx_pickup >= 0)
                             play_sfx(g_sfx_pickup);
@@ -2660,7 +2712,7 @@ int main(int argc, char *argv[])
             if (g_font) {
                 char caption[64];
                 char line[96];
-                int top = g_bar_bottom ? 0 : 48;
+                int top = g_bar_bottom ? 0 : BAR_H;
                 draw_inventory_bar(renderer);
                 level_caption(current, caption, sizeof(caption));
                 snprintf(line, sizeof(line), "%d/%d %s", current + 1, g_level_count, caption);
