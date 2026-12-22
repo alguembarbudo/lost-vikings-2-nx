@@ -81,9 +81,12 @@ Atualizado em 2026-12.
 - A auditoria não alterou o engine. Nenhum handler foi implementado nem
   validado em runtime. Os arquivos `param1_classes.csv`,
   `param1_evidence.csv` e `param1_report.md` são privados e não estão no Git.
-- Próximo passo: seguir as tabelas candidatas de 43 entradas do
-  `LOSTV95.EXE`, identificar referências/handlers e separar seleção visual
-  de comportamento antes de implementar entidades.
+- A linha das quatro sequências de 43 entradas de `LOSTV95.EXE` foi
+  encerrada: não há referências PE absolutas/relativas à base; parecem
+  sequências de código, não uma tabela indexada de handlers. O crosscheck
+  das 78 relocações MZ de `LOSTV.EXE` também não encontrou ponteiros far
+  convencionais próximos de `MOBD/CPLC/dosMAPD`. Próximo passo: evidência
+  dinâmica do executável original ou análise do leitor 65816 da lista SNES.
 
 ### Vídeo
 
@@ -105,3 +108,8 @@ Atualizado em 2026-12.
 ### Limite da referência de entidades
 
 Auditoria do código público AmiVikings2 (2026-12-22): sua tabela `s_pEntityDefs` é indexada por um enum interno, mas o jogo de referência instancia Erik/Baelog/Olaf/InfoBox manualmente em `state_game.cpp`. O `TODO` ainda marca o carregamento de entidades a partir do arquivo como pendente. Portanto, ela **não revela o dispatcher dos registros SNES** nem mapeia `kind/param1/param2` brutos para o enum interno. A referência continua útil para detalhes específicos de InfoBox/vikings, não como tabela global. Engine inalterado.
+
+
+### Auditoria de relocações de LOSTV.EXE (2026-12-22)
+
+Crosscheck local relatado pelo usuário: 78 relocações MZ, dois candidatos de palavra adjacente por entrada; zero proximidades (limiar 0x100 bytes) de `MOBD`/`CPLC`/`dosMAPD` e zero alvos inválidos. A área examinada é compatível com nomes de recursos e strings do loader, não com uma tabela de handlers alcançada por ponteiros far convencionais. Com a ausência de referências PE às quatro sequências de 43 entradas de `LOSTV95.EXE`, as duas hipóteses estáticas específicas foram encerradas. Isso não exclui outros dispatchers em regiões não examinadas. Relatório local não publicado; engine inalterado.
