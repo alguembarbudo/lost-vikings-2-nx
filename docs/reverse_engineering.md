@@ -208,10 +208,10 @@ A posição exata dos vikings no motor continua provisória. No STRT, os três r
 
 ## Próximos passos
 
-1. Extrair a tabela de cadeias de diálogo do jogo SNES e mapear cada ID
-   `param2` para as entradas correspondentes em `TXT2`.
-2. Confirmar se `param1=36` e `kind=31` têm função geral ou são apenas
-   valores observados no Help de STRT.
+1. Cruzar todas as 565 entradas InfoBox com `param2 & 0xFF` e verificar o
+   conteúdo textual, por `kind`/`param1`, incluindo os casos com byte baixo 0.
+2. Decifrar os bits do byte alto e confirmar se `param1=36` é o discriminador
+   geral de InfoBox ou só uma regra observada em STRT.
 3. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
    apontados.
 4. Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
