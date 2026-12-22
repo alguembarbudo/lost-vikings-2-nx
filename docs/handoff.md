@@ -130,10 +130,17 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
 
 ## Próximos passos sugeridos
 
-1. Desassemblar o despacho de objetos e mapear tipo -> comportamento.
-2. Com isso: inimigos, itens, portas, objetivos e habilidades por viking.
-3. Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
-4. Codificar áudio em ADPCM para o port.
+1. Fechar a auditoria `param1 -> classe/comportamento` nos 47 níveis, cruzando
+   `(param1, kind)` com textos de `kind=29/30`, falantes/vozes e ocorrências
+   por fase. Preservar registros brutos, coordenadas e nível; separar evidência
+   confirmada, forte, hipótese e desconhecida. Não inferir classe por mera
+   proximidade ou coocorrência.
+2. Só depois da tabela de evidências, implementar handlers conservadores para
+   entidades conhecidas (inimigos, itens, portas, objetivos e habilidades).
+3. Confirmar no Eden os marcadores STRT dos vikings (`y=-128`) e a seleção
+   visual dos spawns; o spawn genérico atual é provisório.
+4. Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
+5. Codificar áudio em ADPCM para o port.
 
 ## Como compilar/rodar
 
