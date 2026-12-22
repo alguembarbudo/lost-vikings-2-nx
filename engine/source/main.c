@@ -1098,16 +1098,14 @@ static int text_pos_by_index(int index)
     return -1;
 }
 
-/* param2 is a dialogue-chain ID, not a TXT2 text index. Keep only
- * explicitly verified crosswalks here; never assume identity or mask bits. */
-static int dialogue_text_index(int dialogue_id)
+/* Working hypothesis from SNES object samples:
+ * param2 = (upper-byte flags/qualifier << 8) | lower-byte TXT2 message ID.
+ * A zero lower byte means no dialogue. Keep the upper byte for diagnostics;
+ * its individual bits/semantics are not decoded yet. */
+static int dialogue_text_index(int packed_dialogue)
 {
-    switch (dialogue_id) {
-    case 0x0106: /* STRT Help: reference chain 0x106 -> Help message. */
-        return 31; /* matching hint in this port's extracted TXT2 table */
-    default:
-        return -1;
-    }
+    int message_id = packed_dialogue & 0x00FF;
+    return message_id != 0 ? message_id : -1;
 }
 
 /* One report per loaded level. Unknown dialogue-chain IDs stay unresolved;
@@ -1117,39 +1115,47 @@ static void log_level_object_text_candidates(const LevelEntry *entry, LevelInfo 
     int i;
     int help_candidates = 0;
     int help_text_matches = 0;
+    int help_no_dialogue = 0;
     int help_unmatched = 0;
     int other_text_matches = 0;
 
     for (i = 0; i < lv->object_count; i++) {
         const LevelObject *o = &lv->objects[i];
-        int text_index = dialogue_text_index(o->param2);
+        int raw = o->param2 & 0xFFFF;
+        int flags = (raw >> 8) & 0xFF;
+        int message_id = raw & 0xFF;
+        int text_index = dialogue_text_index(raw);
         int text_pos = text_index >= 0 ? text_pos_by_index(text_index) : -1;
 
         if (o->param1 == 36) {
             help_candidates++;
-            if (text_pos >= 0) {
+            if (message_id == 0) {
+                help_no_dialogue++;
+                SDL_Log("objtext %s: no-dialogue raw=0x%04X flags=0x%02X kind=%d param1=%d",
+                        entry->short_name, raw, flags, o->kind, o->param1);
+            } else if (text_pos >= 0) {
                 help_text_matches++;
-                SDL_Log("objtext %s: mapped dialogue=%d to TXT2=%d kind=%d param1=%d x=%d y=%d",
-                        entry->short_name, o->param2, text_index,
-                        o->kind, o->param1, o->x, o->y);
+                SDL_Log("objtext %s: packed raw=0x%04X flags=0x%02X message=%d kind=%d param1=%d text=%s",
+                        entry->short_name, raw, flags, message_id,
+                        o->kind, o->param1, g_texts[text_pos].text);
             } else {
                 help_unmatched++;
-                SDL_Log("objtext %s: unresolved dialogue=%d (0x%04X) kind=%d param1=%d x=%d y=%d",
-                        entry->short_name, o->param2,
-                        (unsigned)(o->param2 & 0xFFFF),
-                        o->kind, o->param1, o->x, o->y);
+                SDL_Log("objtext %s: unresolved raw=0x%04X flags=0x%02X message=%d kind=%d param1=%d",
+                        entry->short_name, raw, flags, message_id,
+                        o->kind, o->param1);
             }
         } else if (text_pos >= 0) {
             other_text_matches++;
-            SDL_Log("objtext %s: mapped dialogue=%d to TXT2=%d other-param1=%d kind=%d x=%d y=%d",
-                    entry->short_name, o->param2, text_index,
-                    o->param1, o->kind, o->x, o->y);
+            SDL_Log("objtext %s: other-class raw=0x%04X flags=0x%02X message=%d param1=%d kind=%d text=%s",
+                    entry->short_name, raw, flags, message_id,
+                    o->param1, o->kind, g_texts[text_pos].text);
         }
     }
 
-    SDL_Log("objtext %s: total=%d help-param1-36=%d matched=%d unresolved=%d other-param1-text-matches=%d TXT2=%d",
+    SDL_Log("objtext %s: total=%d help-param1-36=%d matched=%d no-dialogue=%d unresolved=%d other-class-matches=%d TXT2=%d",
             entry->short_name, lv->object_count, help_candidates,
-            help_text_matches, help_unmatched, other_text_matches, g_text_count);
+            help_text_matches, help_no_dialogue, help_unmatched,
+            other_text_matches, g_text_count);
 }
 
 /* abre/fecha a mensagem do InfoBox ao alcance */
@@ -1160,15 +1166,19 @@ static void operate(LevelInfo *lv)
         return;
     }
     if (g_near_box >= 0 && g_near_box < lv->object_count) {
-        int text_index = dialogue_text_index(lv->objects[g_near_box].param2);
+        int raw = lv->objects[g_near_box].param2 & 0xFFFF;
+        int text_index = dialogue_text_index(raw);
         int pos = text_index >= 0 ? text_pos_by_index(text_index) : -1;
-        if (pos >= 0)
+        if (pos >= 0) {
+            SDL_Log("dialogue open: raw=0x%04X flags=0x%02X message=%d",
+                    raw, (raw >> 8) & 0xFF, text_index);
             g_message = pos;
-        else
-            SDL_Log("dialogue unresolved: id=%d kind=%d param1=%d",
-                    lv->objects[g_near_box].param2,
+        } else {
+            SDL_Log("dialogue unavailable: raw=0x%04X flags=0x%02X message=%d kind=%d param1=%d",
+                    raw, (raw >> 8) & 0xFF, raw & 0xFF,
                     lv->objects[g_near_box].kind,
                     lv->objects[g_near_box].param1);
+        }
     }
 }
 
