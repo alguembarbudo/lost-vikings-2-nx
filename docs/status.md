@@ -67,8 +67,10 @@ Atualizado em 2026-12.
   `(x-center_x, y-center_y)`, mas os retângulos de destaque/debug do port
   usam `2*center_x/2*center_y` como dimensões. Isso trata offsets como
   meia dimensão. Registrado para correção posterior; **engine não alterado**.
-  Os marcadores de spawn STRT `y=-128` continuam sem transformação/posição
-  confirmada e são ignorados pelo port.
+  A referência `entityVikingCreate()` usa `uwPosX/uwPosY` diretamente
+  e ignora os offsets centrais; a fórmula de spawn atual do port não é
+  sustentada. Os marcadores STRT `y=-128` continuam ignorados, sem
+  transformação/posição confirmada.
 
 - A auditoria estatística de `param1` foi concluída nos 47 níveis:
   1718 objetos, 47 valores distintos e 245 pares `(param1, kind)`.
