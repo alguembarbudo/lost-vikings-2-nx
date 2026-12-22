@@ -39,6 +39,35 @@ Container **SIFF**:
 WAV PCM 8-bit mono 22050 Hz. 707 arquivos têm `fmt ` + `data` + `LIST`
 (metadados), 18 têm só `fmt ` + `data`. Total: ~45:57 de fala.
 
+### Nomeação dos arquivos e vínculo com TXT2
+
+A auditoria local mais recente identificou a convenção dos nomes como
+<id_texto><personagens>.WAV. O prefixo numérico aponta para o texto e
+o sufixo identifica quem fala. As letras observadas são:
+
+| Sufixo | Falante |
+|---|---|
+| B/E/F/O/S | os cinco personagens jogáveis |
+| N | narrador |
+| T | Tomator |
+| G | Gypsy |
+| TM/SO/TR/DA | outros personagens |
+
+Dos 478 textos extraídos para TXT2, 445 possuem voz associada segundo o
+cruzamento local. Isso não significa que todos os textos devam ser
+reproduzidos automaticamente: o sufixo precisa ser preservado para selecionar
+a voz correta e há 33 textos sem arquivo de fala identificado.
+
+Textos consecutivos com vozes alternadas fornecem candidatos fortes a turnos
+de conversa. Exemplo observado: 261–263 formam a sequência
+"I'm rubber..." / "Does not!" / "Does too!". A sequência é evidência para
+reconstrução de diálogo, mas a proximidade dos IDs, sozinha, não prova que
+todo bloco consecutivo seja uma conversa ou que a ordem numérica seja a ordem
+de execução em todos os contextos.
+
+Os nomes e as contagens acima vêm da auditoria local do usuário/OpenCode;
+os arquivos WAV e os metadados privados não foram enviados ao repositório.
+
 ## `SOUND/*.SLV` - bancos de efeitos
 
 Banco de amostras `.smp` nomeadas. Layout observado:
