@@ -289,3 +289,12 @@ No interpretador, $0DB7,X é carregado como word para $64/$65, enquanto $0DDF,X 
 $0E07,X é salvo em $6A e restaurado sem alteração no ciclo analisado; há também escrita por uma entrada de dispatch em $C97C. O papel como estado persistente é plausível, mas o significado do campo permanece desconhecido.
 
 Próxima prioridade: descobrir a origem do índice *21, extrair registros reais de 21 bytes no banco $82, reconstruir o contexto de Y no bloco $D6A3 e provar/refutar a relação com $114F. Manter separados os formatos de 21 e 14 bytes até haver evidência direta.
+
+
+## Revisão dos registros de 21 bytes (2026-12-22)
+
+Os registros publicados pelo OpenCode contêm, nos primeiros exemplos, um word em +3 (0x9773, 0x807E, 0xBEA8) e o word seguinte em +5 (0x0083). Os valores em +3 são offsets, não endereços completos do banco $82. Se o byte baixo de +5 for o banco consumido em $66, os destinos candidatos são $83:9773, $83:807E e $83:BEA8; isso depende de confirmar M e a largura de $0DDF em $D6A3.
+
+O padrão FE FF 01 ainda não tem semântica demonstrada. A ausência de JSR abs direto para $D538 também não prova entrada por queda/ramo; verificar JMPs, chamadas indiretas e a origem do retorno usado pelo RTS.
+
+Não há prova de relação entre o índice *21 e $114F (índice *14). Manter os dois formatos separados até obter correspondência concreta.
