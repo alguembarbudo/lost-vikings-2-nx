@@ -1593,8 +1593,8 @@ int main(int argc, char *argv[])
                 for (i = 0; i < info.object_count; i++) {
                     LevelObject *o = &info.objects[i];
                     int ddx, ddy, dist;
-                    /* No esquema documentado do SNES, param1=36 identifica
-                     * InfoBox e param2 é o índice do diálogo em TXT2. */
+                    /* Heurística provisória: o Help/STRT usa param1=36.
+                     * param2 só abre diálogo quando coincide exatamente com TXT2. */
                     if (o->param1 != 36)
                         continue;
                     if (text_pos_by_index(o->param2) < 0)
