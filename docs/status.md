@@ -50,13 +50,13 @@ Atualizado em 2026-12.
 - Tela cheia/modo dock, configurações e menu de opções.
 - Colisão de teto e dos demais atributos do tilemap (água/perigo/escada).
 - Despacho completo de entidades ainda pendente: os registros são lidos como
-  `x/y/center_x/center_y/kind/param1/param2`. Auditoria local dos 47 níveis
-  (1718 objetos, 47 valores e 245 pares `(param1, kind)`) classificou 4 valores
-  como confirmados por referência/código, 18 como evidência forte de
-  coocorrência visual, 1 como hipótese e 24 como desconhecidos. Isso não
-  decodifica o dispatcher nem prova identidade/comportamento; os 24 permanecem
-  desconhecidos. `kind=36` e `kind=21/24` continuam sem interpretação de
-  `param2`. CSVs/relatório privados não foram enviados ao GitHub.
+  `x/y/center_x/center_y/kind/param1/param2`. Auditoria local corrigida dos 47 níveis (1718 objetos, 47 valores e 245 pares
+  (`param1`, `kind`)): 4 confirmados, 2 evidências fortes, 33 hipóteses e
+  8 desconhecidos. Exige concordância de todos os kinds de um mesmo param1
+  com o mesmo asset; `n >= 3` conta níveis que sustentam o asset por kind,
+  não objetos do param1. Isso não decodifica o dispatcher nem prova
+  identidade/comportamento; os 8 permanecem desconhecidos. `kind=36` e
+  `kind=21/24` continuam sem interpretação de `param2`. CSVs/relatório privados não foram enviados ao GitHub.
 - Inimigos, itens e HUD.
 - Reproduzir SFX e voz (WAV/ADPCM).
 
@@ -64,10 +64,10 @@ Atualizado em 2026-12.
 
 - A auditoria estatística de `param1` foi concluída nos 47 níveis:
   1718 objetos, 47 valores distintos e 245 pares `(param1, kind)`.
-  Resultado: 4 valores confirmados por referência/código (`36`, `2087`,
-  `2093`, `2095`), 18 com evidência forte de coocorrência visual,
-  1 hipótese (`32`) e 24 desconhecidos. Os 24 continuam explicitamente
-  desconhecidos; 100% de coocorrência isolada não basta para promovê-los.
+  Resultado corrigido: 4 confirmados (`36`, `2087`, `2093`, `2095`), 2 evidências
+  fortes (`42`, `104`), 33 hipóteses e 8 desconhecidos (`162, 2083, 2071,
+  2081, 2096, 2145, 2080, 2147`). A concordância entre todos os kinds de cada
+  param1 impede promoção baseada apenas no asset top agregado.
 - A auditoria não alterou o engine. Nenhum handler foi implementado nem
   validado em runtime. Os arquivos `param1_classes.csv`,
   `param1_evidence.csv` e `param1_report.md` são privados e não estão no Git.
