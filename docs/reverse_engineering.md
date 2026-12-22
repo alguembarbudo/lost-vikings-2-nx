@@ -72,7 +72,7 @@ faixa de endereços.
 | 48 | `$E88D` | altera `$09D3` | observada |
 | 164 | `$CBD9` | limpa intervalo de tiles (`&= ~0x60`) | observada |
 | 165 | `$E8CA` | altera `$09D3` | observada |
-| 168 | `$D519` | usa `$036A` | observada |
+| 168 | `$D519` | consome 3 bytes, monta `$60/$62`, grava `$036A`, ajusta `$100F,X` e chama `$F041` para registrar colisão | bytes confirmados; leitura funcional forte |
 | 242 | — | inválido: cai em dados de texto | confirmado inválido |
 | 244 | `$8D20` | cauda de rotina: `ORA $21228D,X`, `STZ $2122`, `REP`, `RTS` | cauda confirmada; não é escritora de cor |
 
@@ -81,6 +81,12 @@ Implicações para o runtime:
 - comandos 47 e 164 parecem ser operações de máscara em atributos de tiles,
   mas ainda não devem ser convertidos diretamente em “liga/desliga perigo”
   sem decodificar os operandos e o intervalo;
+- o opcode 168 é a ponte confirmada entre o bytecode e o registro espacial:
+  consome 3 bytes do script, calcula a posição em `$60/$62` por meio de
+  `$DFBE/$DFBB`, grava o id em `$036A`, ajusta os bits `0x0801` de `$100F,X`
+  e chama `$F041`. A leitura funcional indica criação de entidade interativa
+  (conversável/inimigo com id de mensagem), mas a semântica exata das rotinas de
+  conversão de coordenadas ainda é desconhecida;
 - o opcode 244 não deve ser classificado como comando de paleta: `$8D20` é uma
   cauda de rotina. Os bytes observados são `1F 8D 22 21`, `9C 22 21`, `REP` e
   `RTS`; o `STZ $2122` nessa cauda não prova uma escrita de cor;
@@ -128,12 +134,14 @@ Implicações para o runtime:
 
 ## Próximos passos
 
-1. Decodificar os corpos dos opcodes 47/164 (mapa de tiles) e classificar o
-   opcode 244 como cauda/retorno, incluindo operandos, largura de acesso e
-   limites de intervalo.
-2. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
+1. Decodificar `$DFBE/$DFBB` (conversão de coordenadas usada pelo opcode 168)
+   e os corpos dos opcodes 47/164 (mapa de tiles), mantendo operandos, largura
+   de acesso e limites de intervalo separados da hipótese de alto nível.
+2. Agrupar os demais handlers por família e classificar o opcode 244 como
+   cauda/retorno, não como escritora de paleta.
+3. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
    apontados (objdump i386 já disponível no devkitPro).
-3. Achar como a string "CRETIN..." é referenciada (relocations `.reloc`).
-4. Se o estático não bastar: rodar o jogo com breakpoint (DOSBox-X com
+4. Achar como a string "CRETIN..." é referenciada (relocations `.reloc`).
+5. Se o estático não bastar: rodar o jogo com breakpoint (DOSBox-X com
    debug, ou emulador com debugger) para ver qual handler é chamado por
    tipo de objeto.
