@@ -29,7 +29,7 @@ static void test_spawn_floor_and_fallback(void)
     const uint16_t attrs[] = {
         0, 0,
         0x01, 0,
-        0, 0x31,
+        0x01, 0x31,
         0, 0
     };
     assert(lv_physics_floor_spawn_y(attrs, 2, 4, 16, 64, 4, 20) == 12);
