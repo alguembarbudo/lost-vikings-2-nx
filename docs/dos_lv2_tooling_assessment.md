@@ -20,6 +20,8 @@ A instalação indicada pelo usuário está presente em `C:\Users\dias\Downloads
 
 Uma busca exploratória por bytes `LRCS` encontrou quatro ocorrências em 33 níveis e uma em `DEATH.LVL` e `WAIT.LVL`. Em `D1.LVL`, alvos de ponteiros de `MAPD` e `MOBD` levam a estruturas que começam com oito bytes seguidos de `LRCS`, campos little-endian e uma tabela de offsets. `LRCS` pode representar um FourCC `SCRL` guardado little-endian, mas sua função ainda é hipótese. Esse marcador não prova que a compressão LV1 se aplica aos dados LV2.
 
+`tools/dos_lvl_probe.py` é um primeiro instrumento para essa análise. Ele mostra as entradas do diretório, offsets de `LRCS` e palavras little-endian seguintes sem gravar nem exportar conteúdo dos níveis. Para `D1.LVL`, os quatro campos observados após os marcadores são `10 10 44 30` (duas vezes), `10 10 15 08` e `10 10 28 1e`; ainda não atribuí significado a eles.
+
 ## O que pode ser reaproveitado
 
 O projeto público [RyanMallon/TheLostVikingsTools](https://github.com/RyanMallon/TheLostVikingsTools) é CC0 e contém parsers, rotinas de compressão, visualizadores de sprites/níveis e ferramentas de VM do primeiro jogo DOS. É uma boa referência e seus componentes podem ser incorporados quando a compatibilidade de formato for demonstrada.
@@ -28,7 +30,7 @@ A estrutura externa não é diretamente compatível: a biblioteca LV1 espera `DA
 
 ## Caminho técnico recomendado
 
-1. Decodificar o registro apontado por `MAPD` em `D1.LVL`: documentar os campos e as tabelas de ponteiros sem assumir a semântica do marcador `LRCS`.
+1. Seguir as referências apontadas por `MAPD` em `D1.LVL` e determinar se os quatro campos de `LRCS` são dimensões, contagens ou outro tipo de metadado.
 2. Identificar o bloco que contém células/tiles e produzir um preview inicial de mapa. Reutilizar a descompressão LV1 somente se um bloco real passar validações estruturais.
 3. Fazer um viewer mínimo para comparar `MAPD`, paleta `CPLC` e caixas `BOXD` entre níveis. Deixar renderização de sprites e VM para depois de provar os formatos.
 4. Decodificar `MOBD` em seguida e gerar uma tabela de instâncias e tipos de objetos; comparar essas pistas com a matriz de entidades SNES.
