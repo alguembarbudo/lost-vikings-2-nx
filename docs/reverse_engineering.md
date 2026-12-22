@@ -573,3 +573,14 @@ Separadamente, o alocador espacial em $80:CC30 usa $98=$114F,Y e $9C=14; o resul
 6. Identificar o significado de X nos campos do registro espacial e os escritores/consumidores dos 14 bytes.
 
 Esses resultados são evidência local reportada pelo OpenCode; a ROM não foi reanalisada independentemente nesta atualização. Não implementar a ligação entre os dois formatos antes de demonstrá-la.
+
+
+## Registros de 21 bytes no banco $82: revisão de offsets e possível ponteiro para $83 (2026-12-22)
+
+O OpenCode publicou três registros de 21 bytes em $82:8000 (ROM 0x10000). A leitura little-endian do registro 0 é: +0..+2 = FE FF 01 (sem semântica confirmada); +3..+4 = 73 97 -> 0x9773; +5..+6 = 83 00 -> 0x0083; +7..+8 = 06 00; +9..+10 = 14 1C. Nos registros 1 e 2, o word em +3 é 0x807E e 0xBEA8, enquanto +5 continua 0x0083.
+
+**Correção de interpretação:** os valores em +3 são offsets de 16 bits, não endereços completos no banco $82. Se o byte baixo do word em +5 for efetivamente o banco consumido por $66, os ponteiros candidatos seriam $83:9773, $83:807E e $83:BEA8. Isso é hipótese a testar: depende da largura M em $D6A3, do armazenamento em $0DDF e da forma como o valor é consumido. A tabela de registros pode estar no banco $82 enquanto os scripts apontam para $83.
+
+O padrão FE FF 01 permanece sem semântica. Também não está demonstrado que $D538 seja chamado por simples queda/ramo: a ausência de JSR abs direto não exclui chamada indireta, JMP, alias de entrada ou outro arranjo de fluxo. Como termina em RTS, é necessário identificar o caminho que estabelece o endereço de retorno.
+
+Próximas verificações: largura M em $D6A3; todos os leitores/escritores e stride de $0DDF; inspeção dos bytes nos alvos calculados; xrefs de entrada/retorno de $D538; e origem do índice multiplicado por 21. Não ligar os registros de 21 bytes a $114F sem evidência direta.
