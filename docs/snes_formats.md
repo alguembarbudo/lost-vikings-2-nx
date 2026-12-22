@@ -163,15 +163,13 @@ InfoBox; em 136, o valor completo de 16 bits não coincide com um índice
 é `Box1` e usa a mensagem 6.
 A ressalva é que `s_Dialogues` na referência tem tamanho `0x120`: só o caso `0x106` está diretamente demonstrado como cadeia que leva à mensagem 6. Os outros quatro valores excedem essa tabela; neles, a coincidência do byte baixo com `s_pMessages` é evidência favorável, mas não prova de como o código SNES os interpreta.
 
-A leitura provisória é: byte baixo = ID da mensagem; byte superior = flags ou
-qualificadores ainda não decifrados; byte baixo zero = sem diálogo. Isso
-explica por que `param2=262` não deve ser lido como `TXT2[262]` ("DOES NOT!").
-Também invalida o crosswalk anterior `0x106 -> TXT2[31]`: o valor 31 em
-`kind` não é o ID dessa mensagem. O motor agora tenta resolver
-`param2 & 0xFF` para objetos candidatos a InfoBox e mantém/loga o byte
-superior. A hipótese tem cinco exemplos fortes, mas ainda precisa ser
-cruzada contra todas as 565 entradas; o significado individual dos bits
-superiores permanece desconhecido.
+Os dados locais demonstram que a codificação depende de `kind`, não de uma
+máscara global. O motor interpreta texto somente em `param1=36` com
+`kind=29/30/31`: usa o valor integral em 29/30 e o byte baixo em 31. O
+`kind=21/24` parece usar bitmasks e `kind=36` permanece sem decodificação.
+`param2=262` não deve ser lido como `TXT2[262]` ("DOES NOT!"); no Help
+STRT (`kind=31`) o byte baixo 6 corresponde ao texto esperado. O crosswalk
+anterior `0x106 -> TXT2[31]` foi descartado.
 
 A enumeração interna do AmiVikings2 (`Erik=1`, `Baelog=2`, `Olaf=3`,
 `InfoBox=8`) não é o campo bruto `kind`: em STRT os valores são `0/1/2`
@@ -180,9 +178,9 @@ entidades manualmente e não implementa o despacho genérico da lista.
 
 Modelo de trabalho: `kind` = provável chave visual/animação; `param1` =
 provável classe/identificador do objeto ou comportamento; `param2` =
-parâmetro dessa classe. Nos InfoBoxes, a hipótese atual é byte baixo = ID de
-mensagem e byte alto = flags/qualificadores. A tabela completa
-`param1 -> comportamento` e os bits altos ainda precisam ser decifrados.
+parâmetro dessa classe, com codificação dependente de `kind`. A tabela
+completa `param1 -> comportamento` e os padrões ainda desconhecidos de
+`param2` precisam ser decifrados.
 
 **Ressalva no código atual:** `strip_for_param1()` ainda usa 2087/2093/2095
 para escolher as tiras de Erik/Baelog/Olaf. Isso é uma heurística herdada
