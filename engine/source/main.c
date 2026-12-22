@@ -528,6 +528,8 @@ static int open_audio(int rate)
         return 0;
     }
     g_audio_rate = have.freq;
+    SDL_Log("audio: pedido %d Hz mono S16, obtido %d Hz %d ch formato 0x%x",
+            rate, have.freq, have.channels, have.format);
     SDL_PauseAudioDevice(g_audio, 0);
     return 1;
 }
@@ -690,6 +692,117 @@ static void load_sprites(SDL_Renderer *renderer)
         }
         SDL_free(data);
     }
+}
+
+/* --------------------------------------------------------------- entities */
+
+typedef struct {
+    SDL_Texture *texture;
+    int w, h;
+} EntitySprite;
+
+static EntitySprite g_entity_sprites[256];
+static int g_entity_sprite_count;
+
+static void load_entity_sprites(SDL_Renderer *renderer)
+{
+    char path[512];
+    char *text, *line;
+    size_t size = 0;
+
+    snprintf(path, sizeof(path), "%s/assets/entities/entities.txt", g_root);
+    text = (char *)SDL_LoadFile(path, &size);
+    if (!text)
+        return;
+    line = text;
+    while (line && *line) {
+        char *eol = strchr(line, '\n');
+        if (eol)
+            *eol = '\0';
+        if (line[0] && line[0] != '#') {
+            int kind, w, h;
+            char file[64];
+            if (sscanf(line, "%d\t%63[^\t]\t%d\t%d", &kind, file, &w, &h) == 4 &&
+                kind >= 0 && kind < 256) {
+                char fpath[512];
+                size_t fsize = 0;
+                Uint8 *data;
+                snprintf(fpath, sizeof(fpath), "%s/assets/entities/%s", g_root, file);
+                data = (Uint8 *)SDL_LoadFile(fpath, &fsize);
+                if (data && fsize >= (size_t)w * h * 4) {
+                    SDL_Texture *tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888,
+                                                         SDL_TEXTUREACCESS_STATIC, w, h);
+                    if (tex) {
+                        SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+                        SDL_UpdateTexture(tex, NULL, data, w * 4);
+                        g_entity_sprites[kind].texture = tex;
+                        g_entity_sprites[kind].w = w;
+                        g_entity_sprites[kind].h = h;
+                        g_entity_sprite_count++;
+                    }
+                }
+                SDL_free(data);
+            }
+        }
+        line = eol ? eol + 1 : NULL;
+    }
+    SDL_free(text);
+    SDL_Log("entidades com sprite: %d", g_entity_sprite_count);
+}
+
+/* -------------------------------------------------------------------- ui */
+
+static EntitySprite g_ui_logo;
+static EntitySprite g_ui_cursor;
+static int g_menu;
+
+static void load_ui(SDL_Renderer *renderer)
+{
+    char path[512], *text, *line;
+    size_t size = 0;
+
+    snprintf(path, sizeof(path), "%s/assets/ui/ui.txt", g_root);
+    text = (char *)SDL_LoadFile(path, &size);
+    if (!text)
+        return;
+    line = text;
+    while (line && *line) {
+        char *eol = strchr(line, '\n');
+        if (eol)
+            *eol = '\0';
+        if (line[0] && line[0] != '#') {
+            char name[32], file[64];
+            int w, h;
+            if (sscanf(line, "%31[^\t]\t%63[^\t]\t%d\t%d", name, file, &w, &h) == 4) {
+                char fpath[512];
+                size_t fsize = 0;
+                Uint8 *data;
+                snprintf(fpath, sizeof(fpath), "%s/assets/ui/%s", g_root, file);
+                data = (Uint8 *)SDL_LoadFile(fpath, &fsize);
+                if (data && fsize >= (size_t)w * h * 4) {
+                    SDL_Texture *tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888,
+                                                         SDL_TEXTUREACCESS_STATIC, w, h);
+                    if (tex) {
+                        SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+                        SDL_UpdateTexture(tex, NULL, data, w * 4);
+                        if (strcmp(name, "logo") == 0) {
+                            g_ui_logo.texture = tex;
+                            g_ui_logo.w = w;
+                            g_ui_logo.h = h;
+                        } else if (strcmp(name, "cursor") == 0) {
+                            g_ui_cursor.texture = tex;
+                            g_ui_cursor.w = w;
+                            g_ui_cursor.h = h;
+                        }
+                    }
+                }
+                SDL_free(data);
+            }
+        }
+        line = eol ? eol + 1 : NULL;
+    }
+    SDL_free(text);
+    SDL_Log("ui: logo=%d cursor=%d", g_ui_logo.texture != NULL, g_ui_cursor.texture != NULL);
 }
 
 /* --------------------------------------------------------------- physics */
@@ -1148,12 +1261,30 @@ static void draw_message(SDL_Renderer *renderer)
 
 /* ------------------------------------------------------------ title screen */
 
-#define STATE_TITLE 0
-#define STATE_GAME  1
+#define STATE_COPYRIGHT 0
+#define STATE_LOGO_A    1
+#define STATE_LOGO_B    2
+#define STATE_TITLE     3
+#define STATE_MENU      4
+#define STATE_GAME      5
 
-static int g_state = STATE_TITLE;
+static int g_state = STATE_COPYRIGHT;
+static Uint32 g_state_start;
+static int g_paused;      /* overlay de pausa durante o jogo */
+static int g_inventory;   /* tela de inventario */
+static int g_overlay_sel;
 static SDL_Texture *g_title_texture;
 static LevelInfo g_title_info;
+static SDL_Texture *g_logo_a_texture;
+static LevelInfo g_logo_a_info;
+static SDL_Texture *g_logo_b_texture;
+static LevelInfo g_logo_b_info;
+
+static void set_state(int state)
+{
+    g_state = state;
+    g_state_start = SDL_GetTicks();
+}
 
 static void draw_text_centered(SDL_Renderer *renderer, int y, int scale, const char *text)
 {
@@ -1162,23 +1293,168 @@ static void draw_text_centered(SDL_Renderer *renderer, int y, int scale, const c
     draw_text(renderer, (SCREEN_W - w) / 2, y, scale, text);
 }
 
+static Uint32 g_title_start;
+static Uint32 g_fade_start; /* inicio do fade dos vikings ao apertar Start */
+static Uint32 g_menu_start; /* inicio da subida do logo no menu */
+
+static void draw_viking(SDL_Renderer *renderer, const char *name,
+                        int x, int y, int scale, int frame_offset)
+{
+    int i;
+    SpriteStrip *s = NULL;
+
+    for (i = 0; i < g_char_count; i++)
+        if (strncmp(g_chars[i].name, name, strlen(name)) == 0)
+            s = &g_chars[i];
+    if (!s)
+        return;
+    {
+        int frame = ((int)(SDL_GetTicks() / 150) + frame_offset) % s->frame_count;
+        SDL_Rect src = {0, frame * s->frame_h, s->frame_w, s->frame_h};
+        SDL_Rect dst = {x, y, s->frame_w * scale, s->frame_h * scale};
+        SDL_RenderCopyEx(renderer, s->texture, &src, &dst, 0, NULL, SDL_FLIP_NONE);
+    }
+}
+
+static void draw_level_screen(SDL_Renderer *renderer, SDL_Texture *tex, LevelInfo *li, int viking_y)
+{
+    SDL_Rect dst;
+    int scale;
+
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    if (tex && li->width > 0 && li->height > 0) {
+        scale = SCREEN_W / li->width;
+        if (SCREEN_H / li->height < scale)
+            scale = SCREEN_H / li->height;
+        if (scale < 1)
+            scale = 1;
+        dst.w = li->width * scale;
+        dst.h = li->height * scale;
+        dst.x = (SCREEN_W - dst.w) / 2;
+        dst.y = (SCREEN_H - dst.h) / 2;
+        SDL_RenderCopy(renderer, tex, NULL, &dst);
+    }
+    if (viking_y >= 0) {
+        draw_viking(renderer, "erik", 320, viking_y, 2, 0);
+        draw_viking(renderer, "baelog", 520, viking_y, 2, 20);
+        draw_viking(renderer, "olaf", 720, viking_y, 2, 40);
+    }
+}
+
+/* tela 0: copyright */
+static void draw_copyright(SDL_Renderer *renderer)
+{
+    static const char *lines[] = {
+        "THE LOST VIKINGS II", "COPYRIGHT 1995", "INTERPLAY PRODUCTIONS",
+        "BLIZZARD ENTERTAINMENT", "", "DEVELOPED BY", "BLIZZARD ENTERTAINMENT",
+        "", "PRODUCED AND DISTRIBUTED BY", "INTERPLAY PRODUCTIONS", "",
+        "LICENSED BY NINTENDO",
+    };
+    int i;
+    int count = (int)(sizeof(lines) / sizeof(lines[0]));
+
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    for (i = 0; i < count; i++)
+        if (lines[i][0])
+            draw_text_centered(renderer, 120 + i * 36, 2, lines[i]);
+    draw_viking(renderer, "erik", 120, 460, 2, 0);
+    draw_viking(renderer, "fang", 620, 120, 2, 30);
+}
+
+static Uint32 title_clock(void)
+{
+    if (g_title_start == 0)
+        g_title_start = SDL_GetTicks();
+    return SDL_GetTicks() - g_title_start;
+}
+
+/* queda do logo (ease-in por gravidade) e tremor no impacto */
+static void logo_motion(Uint32 t, int rest_y, int *logo_y, int *sx, int *sy)
+{
+    *logo_y = rest_y;
+    *sx = *sy = 0;
+    if (t < 400) {
+        double p = t / 400.0;
+        *logo_y = -128 + (int)((128 + rest_y) * p * p);
+    } else if (t < 700) {
+        int k = (int)(700 - t) / 6;
+        *sx = ((t / 16) & 1) ? k : -k;
+        *sy = ((t / 24) & 1) ? -k : k;
+    }
+}
+
+static void draw_logo_tex(SDL_Renderer *renderer, int y, int sx, int sy)
+{
+    SDL_Rect r;
+
+    if (!g_ui_logo.texture)
+        return;
+    r.w = g_ui_logo.w * 2;
+    r.h = g_ui_logo.h * 2;
+    r.x = (SCREEN_W - r.w) / 2 + sx;
+    r.y = y + sy;
+    SDL_RenderCopy(renderer, g_ui_logo.texture, NULL, &r);
+}
+
+static void draw_logo(SDL_Renderer *renderer, Uint32 t, int sx, int sy, int rest_y)
+{
+    int logo_y;
+    int dx, dy;
+
+    logo_motion(t, rest_y, &logo_y, &dx, &dy);
+    draw_logo_tex(renderer, logo_y, sx + dx, sy + dy);
+}
+
+/* tela 1: vikings + logo + PRESS START */
 static void draw_title(SDL_Renderer *renderer)
 {
+    Uint32 t = title_clock();
     SDL_Rect dst;
 
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     if (g_title_texture) {
         int scale = 2;
+        int alpha = 255;
+        if (g_fade_start) {
+            Uint32 fade = SDL_GetTicks() - g_fade_start;
+            alpha = fade >= 500 ? 0 : 255 - (int)(fade * 255 / 500);
+        }
+        SDL_SetTextureAlphaMod(g_title_texture, (Uint8)alpha);
         dst.w = g_title_info.width * scale;
         dst.h = g_title_info.height * scale;
         dst.x = (SCREEN_W - dst.w) / 2;
-        dst.y = 90;
+        dst.y = 10;
         SDL_RenderCopy(renderer, g_title_texture, NULL, &dst);
     }
-    draw_text_centered(renderer, 24, 4, "THE LOST VIKINGS 2");
+    draw_logo(renderer, t, 0, 0, 500);
     if ((SDL_GetTicks() / 500) & 1)
-        draw_text_centered(renderer, SCREEN_H - 72, 2, "PRESS START");
+        draw_text_centered(renderer, 650, 2, "PRESS START");
+}
+
+/* tela 2: menu principal */
+static void draw_menu(SDL_Renderer *renderer)
+{
+    static const char *items[] = {"NEW GAME", "OPTIONS", "PASSWORD", "INTRO SNES", "INTRO DOS"};
+    Uint32 t = SDL_GetTicks() - g_menu_start;
+    int logo_y = 60;
+    int i;
+
+    if (t < 400) /* sobe do rodape (press start) para o topo */
+        logo_y = 500 + (60 - 500) * (int)t / 400;
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    draw_logo_tex(renderer, logo_y, 0, 0);
+    for (i = 0; i < 5; i++)
+        draw_text_centered(renderer, 400 + i * 40, 2, items[i]);
+    if (g_ui_cursor.texture) {
+        int w = (int)strlen(items[g_menu]) * 8 * 2;
+        SDL_Rect r = {(SCREEN_W - w) / 2 - 44, 400 + g_menu * 40 - 8,
+                      g_ui_cursor.w * 2, g_ui_cursor.h * 2};
+        SDL_RenderCopy(renderer, g_ui_cursor.texture, NULL, &r);
+    }
 }
 
 /* ------------------------------------------------------------------ movies */
@@ -1227,7 +1503,7 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
     VbMovie movie;
     SDL_Texture *texture;
     Uint32 *argb;
-    SDL_Rect dst;
+    SDL_Rect dst, src_rect;
     Uint32 start, elapsed = 0;
     int scale, w, h, was_paused;
 
@@ -1248,25 +1524,42 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
         vb_close(&movie);
         return;
     }
+    /* preenche a tela: escala pelo maior fator e corta o excesso no centro */
     scale = SCREEN_W / w;
-    if (SCREEN_H / h < scale)
+    if (SCREEN_H / h > scale)
         scale = SCREEN_H / h;
     if (scale < 1)
         scale = 1;
-    dst.w = w * scale;
-    dst.h = h * scale;
+    src_rect.w = SCREEN_W / scale;
+    src_rect.h = SCREEN_H / scale;
+    if (src_rect.w > w)
+        src_rect.w = w;
+    if (src_rect.h > h)
+        src_rect.h = h;
+    src_rect.x = (w - src_rect.w) / 2;
+    src_rect.y = (h - src_rect.h) / 2;
+    dst.w = src_rect.w * scale;
+    dst.h = src_rect.h * scale;
     dst.x = (SCREEN_W - dst.w) / 2;
     dst.y = (SCREEN_H - dst.h) / 2;
 
     was_paused = g_music_paused;
     g_music_paused = 1;
+    if (g_audio) { /* corta SFX pendentes para nao vazar sobre o filme */
+        int v;
+        SDL_LockAudioDevice(g_audio);
+        for (v = 0; v < MAX_VOICES; v++)
+            g_voices[v].active = 0;
+        SDL_UnlockAudioDevice(g_audio);
+    }
     movie_audio_start(movie.audio, movie.audio_size, movie.rate);
 
     start = SDL_GetTicks();
+    elapsed = 0;
     for (;;) {
         SDL_Event ev;
-        Uint32 dur = vb_next_frame(&movie);
         int skip = 0;
+        Uint32 dur = vb_next_frame(&movie);
 
         if (dur == 0)
             break;
@@ -1274,7 +1567,7 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
         SDL_UpdateTexture(texture, NULL, argb, w * 4);
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
-        SDL_RenderCopy(renderer, texture, NULL, &dst);
+        SDL_RenderCopy(renderer, texture, &src_rect, &dst);
         SDL_RenderPresent(renderer);
         elapsed += dur;
         while ((SDL_GetTicks() - start) < elapsed) {
@@ -1299,6 +1592,149 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
     SDL_free(argb);
     SDL_DestroyTexture(texture);
     vb_close(&movie);
+}
+
+/* ------------------------------------------------------------------- overlay */
+
+enum { OVL_NONE, OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_QUIT };
+
+static int overlay_key(int sym)
+{
+    static const int actions[] = {OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_QUIT};
+
+    if (sym == SDLK_UP) {
+        g_overlay_sel = (g_overlay_sel + 4) % 5;
+        return OVL_NONE;
+    }
+    if (sym == SDLK_DOWN) {
+        g_overlay_sel = (g_overlay_sel + 1) % 5;
+        return OVL_NONE;
+    }
+    if (sym == SDLK_ESCAPE || sym == SDLK_b)
+        return OVL_RESUME;
+    if (sym == SDLK_RETURN || sym == SDLK_SPACE || sym == SDLK_a)
+        return actions[g_overlay_sel];
+    return OVL_NONE;
+}
+
+static int overlay_sym_for_button(int b)
+{
+    if (b == 13) return SDLK_UP;
+    if (b == 15) return SDLK_DOWN;
+    if (b == 0) return SDLK_a;
+    if (b == 1) return SDLK_b;
+    return 0;
+}
+
+static void overlay_apply(int act, int *done, int *reload, int *current)
+{
+    if (act == OVL_RESUME) {
+        g_paused = 0;
+    } else if (act == OVL_MUSIC) {
+        g_music_paused = !g_music_paused;
+    } else if (act == OVL_PREV && *current > 0) {
+        (*current)--;
+        *reload = 1;
+        g_paused = 0;
+    } else if (act == OVL_NEXT) {
+        *current = next_level_index(*current);
+        *reload = 1;
+        g_paused = 0;
+    } else if (act == OVL_QUIT) {
+        *done = 1;
+    }
+}
+
+/* demo do SNES: telas de cutscene de intro, uma por vez (A avanca) */
+static void play_snes_intro(SDL_Renderer *renderer)
+{
+    SDL_Texture *screens[2];
+    LevelInfo infos[2];
+    int count = 0, i;
+
+    for (i = 0; i < g_level_count && count < 2; i++) {
+        if (strcmp(g_levels[i].short_name, "cutscene_intro_viking_ship") == 0 ||
+            strcmp(g_levels[i].short_name, "cutscene_intro_prison") == 0) {
+            screens[count] = load_level(renderer, i, &infos[count]);
+            count++;
+        }
+    }
+    for (i = 0; i < count; i++) {
+        Uint32 start = SDL_GetTicks();
+        int advance = 0;
+        while (!advance) {
+            SDL_Event ev;
+            draw_level_screen(renderer, screens[i], &infos[i], -1);
+            SDL_RenderPresent(renderer);
+            while (SDL_PollEvent(&ev)) {
+                if (ev.type == SDL_KEYDOWN || ev.type == SDL_JOYBUTTONDOWN)
+                    advance = 1;
+            }
+            if (SDL_GetTicks() - start > 5000)
+                advance = 1;
+            SDL_Delay(16);
+        }
+        if (screens[i])
+            SDL_DestroyTexture(screens[i]);
+        SDL_free(infos[i].attrs);
+        SDL_free(infos[i].objects);
+    }
+}
+
+static void draw_inventory(SDL_Renderer *renderer)
+{
+    static const char *names[] = {"ERIK", "BALEOG", "OLAF"};
+    SDL_Rect panel = {SCREEN_W / 2 - 300, 120, 600, 420};
+    int i, s;
+
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 210);
+    SDL_RenderFillRect(renderer, &panel);
+    SDL_SetRenderDrawColor(renderer, 220, 220, 220, 255);
+    SDL_RenderDrawRect(renderer, &panel);
+    draw_text_centered(renderer, panel.y + 16, 2, "INVENTARIO");
+    for (i = 0; i < 3; i++) {
+        int cx = panel.x + 70 + i * 170;
+        draw_text(renderer, cx, panel.y + 70, 2, names[i]);
+        for (s = 0; s < 4; s++) {
+            SDL_Rect slot = {cx, panel.y + 110 + s * 62, 44, 44};
+            SDL_SetRenderDrawColor(renderer, 90, 90, 90, 255);
+            SDL_RenderDrawRect(renderer, &slot);
+        }
+    }
+    draw_text_centered(renderer, panel.y + panel.h - 36, 2, "B FECHA");
+}
+
+static void draw_overlay(SDL_Renderer *renderer)
+{
+    static const char *items[] = {"CONTINUAR", "MUSICA", "NIVEL ANTERIOR", "NIVEL PROXIMO", "SAIR"};
+    SDL_Rect panel = {SCREEN_W / 2 - 240, 140, 480, 400};
+    int i;
+
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 210);
+    SDL_RenderFillRect(renderer, &panel);
+    SDL_SetRenderDrawColor(renderer, 220, 220, 220, 255);
+    SDL_RenderDrawRect(renderer, &panel);
+    draw_text_centered(renderer, panel.y + 16, 2, "PAUSA");
+    for (i = 0; i < 5; i++) {
+        const char *label = items[i];
+        int y = panel.y + 80 + i * 56;
+        int w;
+        SDL_Rect r;
+        if (i == 1)
+            label = g_music_paused ? "MUSICA OFF" : "MUSICA ON";
+        draw_text_centered(renderer, y, 2, label);
+        if (i == g_overlay_sel) {
+            w = (int)strlen(label) * 8 * 2;
+            r.x = (SCREEN_W - w) / 2 - 36;
+            r.y = y - 4;
+            r.w = 20;
+            r.h = 20;
+            SDL_SetRenderDrawColor(renderer, 255, 220, 60, 255);
+            SDL_RenderFillRect(renderer, &r);
+        }
+    }
 }
 
 int main(int argc, char *argv[])
@@ -1347,17 +1783,21 @@ int main(int argc, char *argv[])
     else {
         int i;
         for (i = 0; i < g_level_count; i++) {
-            if (strcmp(g_levels[i].short_name, "menu") == 0) {
+            if (strcmp(g_levels[i].short_name, "menu") == 0)
                 g_title_texture = load_level(renderer, i, &g_title_info);
-                break;
-            }
+            else if (strcmp(g_levels[i].short_name, "logo_interplay_initial") == 0)
+                g_logo_a_texture = load_level(renderer, i, &g_logo_a_info);
+            else if (strcmp(g_levels[i].short_name, "logo_blizzard") == 0)
+                g_logo_b_texture = load_level(renderer, i, &g_logo_b_info);
         }
     }
     if (texture)
         players_spawn(&info);
     if (list_sprites())
         load_sprites(renderer);
+    load_entity_sprites(renderer);
     load_font(renderer);
+    load_ui(renderer);
     load_texts();
     if (list_sfx()) {
         g_sfx_land = sfx_by_name("blkland");
@@ -1366,14 +1806,11 @@ int main(int argc, char *argv[])
     }
     if (list_music())
         play_music(0);
-    if (g_sfx_count && g_audio) { /* teste rápido do mixer de SFX */
-        g_sfx_index = 0;
-        play_sfx(0);
-    }
 
     while (!done) {
         int reload = 0;
         int want_movie = 0;
+        int movie_then_game = 0;
 
         while (SDL_PollEvent(&event)) {
             switch (event.type) {
@@ -1381,16 +1818,52 @@ int main(int argc, char *argv[])
                 done = 1;
                 break;
             case SDL_KEYDOWN:
+                if (g_state == STATE_COPYRIGHT || g_state == STATE_LOGO_A || g_state == STATE_LOGO_B) {
+                    if (event.key.keysym.sym == SDLK_ESCAPE)
+                        done = 1;
+                    else if (g_state == STATE_COPYRIGHT)
+                        set_state(STATE_LOGO_A);
+                    else if (g_state == STATE_LOGO_A)
+                        set_state(STATE_LOGO_B);
+                    else {
+                        g_title_start = 0;
+                        set_state(STATE_TITLE);
+                    }
+                    break;
+                }
                 if (g_state == STATE_TITLE) {
                     int sym = event.key.keysym.sym;
                     if (sym == SDLK_RETURN || sym == SDLK_SPACE || sym == SDLK_a) {
-                        g_state = STATE_GAME;
-                        reload = 1;
-                    } else if (sym == SDLK_v) {
-                        want_movie = 1;
+                        if (!g_fade_start)
+                            g_fade_start = SDL_GetTicks();
                     } else if (sym == SDLK_ESCAPE) {
                         done = 1;
                     }
+                    break;
+                }
+                if (g_state == STATE_MENU) {
+                    int sym = event.key.keysym.sym;
+                    if (sym == SDLK_UP) {
+                        g_menu = (g_menu + 4) % 5;
+                    } else if (sym == SDLK_DOWN) {
+                        g_menu = (g_menu + 1) % 5;
+                    } else if (sym == SDLK_RETURN || sym == SDLK_SPACE || sym == SDLK_a) {
+                        if (g_menu == 0) {
+                            set_state(STATE_GAME);
+                            reload = 1;
+                        } else if (g_menu == 3) {
+                            play_snes_intro(renderer);
+                        } else if (g_menu == 4) {
+                            want_movie = 1;
+                        }
+                    } else if (sym == SDLK_ESCAPE || sym == SDLK_b) {
+                        g_state = STATE_TITLE;
+                        g_title_start = 0;
+                    }
+                    break;
+                }
+                if (g_paused) {
+                    overlay_apply(overlay_key(event.key.keysym.sym), &done, &reload, &current);
                     break;
                 }
                 switch (event.key.keysym.sym) {
@@ -1438,40 +1911,86 @@ int main(int argc, char *argv[])
             case SDL_JOYBUTTONDOWN:
                 if (event.jbutton.which == 0) {
                     int b = event.jbutton.button;
-                    if (g_state == STATE_TITLE) {
+                    if (g_state == STATE_COPYRIGHT || g_state == STATE_LOGO_A || g_state == STATE_LOGO_B) {
                         if (b == 0 || b == 10) {
-                            g_state = STATE_GAME;
-                            reload = 1;
-                        } else if (b == 3) {
-                            want_movie = 1;
+                            if (g_state == STATE_COPYRIGHT)
+                                set_state(STATE_LOGO_A);
+                            else if (g_state == STATE_LOGO_A)
+                                set_state(STATE_LOGO_B);
+                            else {
+                                g_title_start = 0;
+                                set_state(STATE_TITLE);
+                            }
                         }
                         break;
                     }
-                    if (b == 10) { /* (+) */
-                        done = 1;
-                    } else if (b == 11) { /* (-) */
-                        g_music_paused = !g_music_paused;
-                    } else if (b == 0) { /* (A): opera */
+                    if (g_state == STATE_TITLE) {
+                        if (b == 0 || b == 10) {
+                            if (!g_fade_start)
+                                g_fade_start = SDL_GetTicks();
+                        }
+                        break;
+                    }
+                    if (g_state == STATE_MENU) {
+                        if (b == 13) { /* cima */
+                            g_menu = (g_menu + 4) % 5;
+                        } else if (b == 15) { /* baixo */
+                            g_menu = (g_menu + 1) % 5;
+                        } else if (b == 0 || b == 10) {
+                            if (g_menu == 0) {
+                                set_state(STATE_GAME);
+                                reload = 1;
+                            } else if (g_menu == 3) {
+                                play_snes_intro(renderer);
+                            } else if (g_menu == 4) {
+                                want_movie = 1;
+                            }
+                        } else if (b == 1) { /* (B): volta */
+                            g_state = STATE_TITLE;
+                            g_title_start = 0;
+                        }
+                        break;
+                    }
+                    if (b == 10 || b == 5) { /* Start / R3: overlay de pausa */
+                        g_paused = !g_paused;
+                        g_overlay_sel = 0;
+                        g_inventory = 0;
+                        if (g_paused)
+                            g_message = -1;
+                    } else if (g_paused) {
+                        int sym = overlay_sym_for_button(b);
+                        if (sym)
+                            overlay_apply(overlay_key(sym), &done, &reload, &current);
+                    } else if (b == 11) { /* Back: inventario */
+                        g_inventory = !g_inventory;
+                        if (g_inventory)
+                            g_message = -1;
+                    } else if (g_inventory) {
+                        if (b == 1)
+                            g_inventory = 0;
+                    } else if (g_message >= 0) { /* mensagem aberta: A/B fecha */
+                        if (b == 0 || b == 1)
+                            g_message = -1;
+                    } else if (b == 0 || b == 2) { /* (A)/(X): opera / fala */
                         operate(&info);
                     } else if (b == 2) { /* (X) */
                         if (g_sfx_count) {
                             g_sfx_index = (g_sfx_index + 1) % g_sfx_count;
                             play_sfx(g_sfx_index);
                         }
-                    } else if (b == 8) { /* (ZL) */
-                        play_music((g_music_index - 1 + g_track_count) % g_track_count);
-                    } else if (b == 9) { /* (ZR) */
-                        play_music((g_music_index + 1) % g_track_count);
-                    } else if (b == 6 && current > 0) { /* (L) */
+                    } else if (b == 8 && current > 0) { /* (ZL): nivel anterior */
                         current--;
                         reload = 1;
-                    } else if (b == 7) { /* (R): segue next_level do jogo */
+                    } else if (b == 9) { /* (ZR): proximo nivel do jogo */
                         current = next_level_index(current);
                         reload = 1;
-                    } else if (b == 2) {
-                        zoom = zoom % 3 + 1;
-                    } else if (b == 3) {
+                    } else if (b == 6 || b == 7) { /* (L)/(R): troca de viking */
                         g_active = (g_active + 1) % VIKING_COUNT;
+                    } else if (b == 2) { /* (X): dev - proximo SFX */
+                        if (g_sfx_count) {
+                            g_sfx_index = (g_sfx_index + 1) % g_sfx_count;
+                            play_sfx(g_sfx_index);
+                        }
                     }
                 }
                 break;
@@ -1480,10 +1999,30 @@ int main(int argc, char *argv[])
             }
         }
 
+        if ((g_state == STATE_COPYRIGHT || g_state == STATE_LOGO_A || g_state == STATE_LOGO_B) &&
+            SDL_GetTicks() - g_state_start > 6000) {
+            if (g_state == STATE_COPYRIGHT)
+                set_state(STATE_LOGO_A);
+            else if (g_state == STATE_LOGO_A)
+                set_state(STATE_LOGO_B);
+            else {
+                g_title_start = 0;
+                set_state(STATE_TITLE);
+            }
+        }
+        if (g_fade_start && SDL_GetTicks() - g_fade_start >= 500) {
+            g_fade_start = 0;
+            set_state(STATE_MENU);
+            g_menu_start = SDL_GetTicks();
+        }
         if (want_movie) {
             char path[512];
             snprintf(path, sizeof(path), "%s/assets/fmv/intro.vb", g_root);
             play_movie(renderer, path);
+            if (movie_then_game) {
+                g_state = STATE_GAME;
+                reload = 1;
+            }
         }
         if (reload) {
             if (texture)
@@ -1498,8 +2037,16 @@ int main(int argc, char *argv[])
             players_spawn(&info);
         }
 
-        if (g_state == STATE_TITLE) {
+        if (g_state == STATE_COPYRIGHT) {
+            draw_copyright(renderer);
+        } else if (g_state == STATE_LOGO_A) {
+            draw_level_screen(renderer, g_logo_a_texture, &g_logo_a_info, 560);
+        } else if (g_state == STATE_LOGO_B) {
+            draw_level_screen(renderer, g_logo_b_texture, &g_logo_b_info, 40);
+        } else if (g_state == STATE_TITLE) {
             draw_title(renderer);
+        } else if (g_state == STATE_MENU) {
+            draw_menu(renderer);
         } else if (texture && info.width > 0 && info.height > 0) {
             const Uint8 *keys = SDL_GetKeyboardState(NULL);
             int ax = joy ? SDL_JoystickGetAxis(joy, 0) : 0;
@@ -1531,7 +2078,8 @@ int main(int argc, char *argv[])
             {
                 int jump = keys[SDL_SCANCODE_Z] || keys[SDL_SCANCODE_SPACE] ||
                            (joy && SDL_JoystickGetButton(joy, 1));
-                player_update(&info, &g_vikings[g_active], pdx, jump);
+                if (!g_paused && !g_inventory && g_message < 0)
+                    player_update(&info, &g_vikings[g_active], pdx, jump);
             }
             {
                 int i;
@@ -1597,6 +2145,24 @@ int main(int argc, char *argv[])
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
             SDL_RenderCopy(renderer, texture, &src, &dst);
+            {
+                int i;
+                for (i = 0; i < info.object_count; i++) {
+                    LevelObject *o = &info.objects[i];
+                    EntitySprite *es;
+                    SDL_Rect r;
+                    if (o->f5 < 0 || o->f5 >= 256)
+                        continue;
+                    es = &g_entity_sprites[o->f5];
+                    if (!es->texture)
+                        continue;
+                    r.x = dst.x + (o->x - es->w / 2 - cam_x) * zoom;
+                    r.y = dst.y + (o->y - es->h / 2 - cam_y) * zoom;
+                    r.w = es->w * zoom;
+                    r.h = es->h * zoom;
+                    SDL_RenderCopy(renderer, es->texture, NULL, &r);
+                }
+            }
             if (g_char_count > 0) {
                 int vi;
                 for (vi = 0; vi < VIKING_COUNT; vi++) {
@@ -1671,6 +2237,10 @@ int main(int argc, char *argv[])
                     draw_text(renderer, 12, 36, 2, g_sfx_label);
             }
         }
+        if (g_paused)
+            draw_overlay(renderer);
+        else if (g_inventory)
+            draw_inventory(renderer);
         draw_message(renderer);
         SDL_RenderPresent(renderer);
     }
@@ -1693,6 +2263,12 @@ int main(int argc, char *argv[])
         int i;
         for (i = 0; i < g_char_count; i++)
             SDL_DestroyTexture(g_chars[i].texture);
+    }
+    {
+        int i;
+        for (i = 0; i < 256; i++)
+            if (g_entity_sprites[i].texture)
+                SDL_DestroyTexture(g_entity_sprites[i].texture);
     }
     if (g_audio)
         SDL_CloseAudioDevice(g_audio);

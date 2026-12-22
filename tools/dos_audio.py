@@ -198,12 +198,15 @@ def scan_speech(dos, out, copy):
         "pcm_bytes": 0,
         "formats": {},
         "chunk_layouts": {},
+        "named_by_text": 0,
+        "speakers": {},
         "files": [],
     }
     if not src.is_dir():
         return result
     formats = Counter()
     layouts = Counter()
+    speakers = Counter()
     for wav_path in sorted(src.glob("*.WAV")):
         data = wav_path.read_bytes()
         chunks, _end = riff_chunks(data)
@@ -219,14 +222,24 @@ def scan_speech(dos, out, copy):
         seconds = frames / rate
         formats["%d ch, %d bits, %d Hz, %s" % (ch, bits, rate, params[3])] += 1
         layouts["+".join(cid for cid, _p, _pl in chunks)] += 1
+        # nome no padrão <id do texto><personagens>.WAV (ex. 100B, 262BESO)
+        m = re.match(r"^(\d+)([A-Z]+)$", wav_path.stem, re.I)
+        text_id = int(m.group(1)) if m else None
+        speaker = m.group(2).upper() if m else None
+        if speaker:
+            speakers[speaker] += 1
         result["count"] += 1
         result["total_seconds"] += seconds
         result["pcm_bytes"] += len(pcm)
+        if text_id is not None:
+            result["named_by_text"] += 1
         result["files"].append({
             "file": wav_path.name,
             "bytes": len(data),
             "seconds": round(seconds, 3),
             "sha256": sha256(pcm),
+            "text_id": text_id,
+            "speaker": speaker,
         })
         if copy:
             dst = out / "speech" / wav_path.name
@@ -236,6 +249,7 @@ def scan_speech(dos, out, copy):
     result["total_seconds"] = round(result["total_seconds"], 2)
     result["formats"] = dict(formats)
     result["chunk_layouts"] = dict(layouts)
+    result["speakers"] = dict(speakers)
     return result
 
 
@@ -890,6 +904,11 @@ def build_report(index):
         add("- Formato: %s (%d arquivos)." % (fmt, count))
     for layout, count in sorted(speech["chunk_layouts"].items()):
         add("- Chunks RIFF: `%s` (%d arquivos)." % (layout, count))
+    if speech.get("speakers"):
+        add("- Nomes no padrão `<id do texto><personagens>.WAV`: %d arquivos casam com ids de texto; "
+            "falas por personagem: %s." % (
+                speech["named_by_text"],
+                ", ".join("%s: %d" % kv for kv in sorted(speech["speakers"].items()))))
     add("- Cópias gravadas em `speech/`: %d." % speech["copied"])
     add("")
     add("## Efeitos sonoros (`SOUND/*.SLV`)")

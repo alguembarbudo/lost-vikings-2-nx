@@ -6,8 +6,9 @@ Uso:
     python tools/object_overlay.py 063_w3_a3_drnk
     python tools/object_overlay.py 063_w3_a3_drnk --scale 3 --out build/objects/overlay.png
 
-As caixas são coloridas pelo campo f6 (tipo da entidade) e rotuladas com ele;
-objetos fora da área visível (x/y negativos) são ignorados.
+O registro de objeto tem 7 palavras: x, y (centro), center_x, center_y
+(meia-extensão), kind, param1 (tipo da entidade) e param2 (parâmetro).
+As caixas são coloridas por param1 e rotuladas com "kind/param1/param2".
 """
 import argparse
 import hashlib
@@ -39,20 +40,23 @@ def main():
     draw = ImageDraw.Draw(big)
     seen = {}
     for obj in meta["objects"]:
-        x, y, w, h, _f5, f6, _f7 = obj
-        color = color_for(f6)
-        seen.setdefault(f6, color)
-        if x < 0 or y < 0:
+        x, y, cx, cy, kind, param1, param2 = obj
+        color = color_for(param1)
+        seen.setdefault(param1, color)
+        left, top = x - cx, y - cy
+        right, bottom = x + cx, y + cy
+        if right < 0 or bottom < 0 or left > img.width or top > img.height:
             continue
-        draw.rectangle([x * args.scale, y * args.scale,
-                        (x + w) * args.scale - 1, (y + h) * args.scale - 1],
+        draw.rectangle([left * args.scale, top * args.scale,
+                        right * args.scale - 1, bottom * args.scale - 1],
                        outline=color, width=2)
-        draw.text((x * args.scale, y * args.scale), str(f6), fill=color)
+        draw.text((max(0, left) * args.scale, max(0, top) * args.scale),
+                  "%d/%d/%d" % (kind, param1, param2), fill=color)
     out = args.out or os.path.join(REPO, "build", "objects", args.level + "_objs.png")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     big.save(out)
     print("%s -> %s" % (args.level, out))
-    print("tipos: %s" % ", ".join("%d" % k for k in sorted(seen)))
+    print("param1: %s" % ", ".join("%d" % k for k in sorted(seen)))
 
 
 if __name__ == "__main__":

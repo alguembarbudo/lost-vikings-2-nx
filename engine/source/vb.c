@@ -44,7 +44,7 @@ static void apply_palette(VbMovie *movie, const Uint8 *p, Uint32 len)
     count = ((p[1] - 1) & 0xFF) + 1;
     for (k = 0; k < count; k++) {
         int i = start + k;
-        if (i > 255 || 5 + 3 * k >= (int)len)
+        if (i > 255 || 5 + 3 * k > (int)len)
             break;
         movie->palette[i * 3] = p[2 + 3 * k];
         movie->palette[i * 3 + 1] = p[3 + 3 * k];
