@@ -97,7 +97,8 @@ def decode(rom,bank,pc,state):
                 "ind":"( )","indl":"[,]","indly":"[,],Y","sr":",S","sry":",S,Y"}.get(mode,"")
         operand="$%02X%s"%(val,suffix)
     flow="next"
-    if op in ("RTS","RTL","RTI","STP","WAI"): flow="stop"
+    if op in ("RTS","RTL","RTI","STP","WAI","BRK","COP"): flow="stop"
+    elif op in ("PLP","XCE"): flow="state-unknown"
     elif op in ("BRA","BRL"): flow="branch"
     elif op.startswith("B") and op not in ("BIT","BRK"): flow="cond"
     elif op in ("JMP","JML"): flow="jump" if mode in ("abs","long") else "indirect"
@@ -134,6 +135,9 @@ def disassemble(data,entries,initial,limit,header):
             elif ins.flow in ("indirect","indirect-call"):
                 unresolved.append((key,ins.op,ins.operand))
                 if ins.flow=="indirect": break
+            elif ins.flow=="state-unknown":
+                unresolved.append((key,ins.op,"M/X/E state becomes unknown"))
+                break
             elif ins.flow=="stop": break
             if fall is None: break
             bank,pc=fall; state=newstate
