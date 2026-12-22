@@ -125,11 +125,12 @@ class OutOfRom(Exception):
 
 
 class Disassembler:
-    def __init__(self, rom, entries, default_m=None, default_x=None):
+    def __init__(self, rom, entries, default_m=None, default_x=None, conservative_calls=False):
         self.rom = rom
         self.entries = entries
         self.default_m = default_m
         self.default_x = default_x
+        self.conservative_calls = conservative_calls
         self.listing = {}     # cpu -> dict
         self.state = {}       # cpu -> (m, x)
         self.conflicts = []   # (cpu, estado antigo, novo)
@@ -141,6 +142,8 @@ class Disassembler:
         out = bytearray()
         bank = addr >> 16
         base = addr & 0xFFFF
+        if bank in (0x7E, 0x7F):
+            raise OutOfRom("%02X:%04X (WRAM)" % (bank, base))
         for i in range(n):
             off = base + i
             if off > 0xFFFF:
@@ -303,6 +306,8 @@ class Disassembler:
                     if ins["target"] is not None:
                         work.append((ins["target"], m, x))
                         self.calls.append((addr, ins["target"], "call"))
+                    if self.conservative_calls:
+                        m = x = None  # a rotina chamada pode mudar M/X
                     after_call = True
                     addr = nxt
                 elif ins["flow"] == "jump":
@@ -427,6 +432,8 @@ def main():
     ap.add_argument("--entries", nargs="*", default=["80CC04", "80F041", "80F2C0"],
                     help="endereços de CPU de entrada em hex (ex. 80CC04)")
     ap.add_argument("--out", default="build/disasm", help="diretório de saída")
+    ap.add_argument("--conservative-calls", action="store_true",
+                    help="marca M/X como desconhecido apos cada chamada (JSR/JSL)")
     ap.add_argument("--self-test", action="store_true", help="roda os testes de decodificação")
     args = ap.parse_args()
 
@@ -446,7 +453,7 @@ def main():
         else:
             ap.error("entrada inválida: %s" % e)
 
-    dis = Disassembler(rom, entries)
+    dis = Disassembler(rom, entries, conservative_calls=args.conservative_calls)
     dis.trace()
     refs = dis.scan_refs()
 
