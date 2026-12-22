@@ -129,12 +129,14 @@ def disassemble(data,entries,initial,limit,header):
             if ins is None: break
             decoded[key]=ins; newstate=state
             if ins.op in ("REP","SEP"):
-                mask=ins.raw[1]; setto=8 if ins.op=="SEP" else 16
-                new_m = 8 if mask&0x20 else (8 if state.e==1 else 16 if state.e==0 else None)
-                new_x = 8 if mask&0x10 else (8 if state.e==1 else 16 if state.e==0 else None)
-                if new_m is None or new_x is None:
+                mask=ins.raw[1]
+                if state.e not in (0,1):
                     unresolved.append((key,ins.op,"REP/SEP with unknown E leaves M/X ambiguous"))
                     break
+                # REP clears only selected status bits; SEP sets only selected
+                # bits. Unmasked M/X retain their current native-mode widths.
+                new_m = 8 if state.e==1 or (ins.op=="SEP" and mask&0x20) else 16 if ins.op=="REP" and mask&0x20 else state.m
+                new_x = 8 if state.e==1 or (ins.op=="SEP" and mask&0x10) else 16 if ins.op=="REP" and mask&0x10 else state.x
                 newstate=State(new_m,new_x,state.e)
             fall=(bank,pc+len(ins.raw)) if pc+len(ins.raw)<=0xFFFF else None
             if ins.flow in ("branch","cond"):
