@@ -62,6 +62,14 @@ Atualizado em 2026-12.
 
 ### Engenharia reversa de entidades
 
+- Revisão de geometria identificou uma inconsistência ainda aberta:
+  `entityInfoBoxCreate()` na referência usa caixa 16×16 em
+  `(x-center_x, y-center_y)`, mas os retângulos de destaque/debug do port
+  usam `2*center_x/2*center_y` como dimensões. Isso trata offsets como
+  meia dimensão. Registrado para correção posterior; **engine não alterado**.
+  Os marcadores de spawn STRT `y=-128` continuam sem transformação/posição
+  confirmada e são ignorados pelo port.
+
 - A auditoria estatística de `param1` foi concluída nos 47 níveis:
   1718 objetos, 47 valores distintos e 245 pares `(param1, kind)`.
   Resultado corrigido: 4 confirmados (`36`, `2087`, `2093`, `2095`), 2 evidências
