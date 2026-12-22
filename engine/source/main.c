@@ -1098,6 +1098,18 @@ static int text_pos_by_index(int index)
     return -1;
 }
 
+/* param2 is a dialogue-chain ID, not a TXT2 text index. Keep only
+ * explicitly verified crosswalks here; never assume identity or mask bits. */
+static int dialogue_text_index(int dialogue_id)
+{
+    switch (dialogue_id) {
+    case 0x0106: /* STRT Help: reference chain 0x106 -> Help message. */
+        return 31; /* matching hint in this port's extracted TXT2 table */
+    default:
+        return -1;
+    }
+}
+
 /* One report per loaded level. Do not mask unknown param2 values: values that
  * do not exactly match a TXT2 index may be flags or another parameter. */
 static void log_level_object_text_candidates(const LevelEntry *entry, LevelInfo *lv)
@@ -1110,26 +1122,28 @@ static void log_level_object_text_candidates(const LevelEntry *entry, LevelInfo 
 
     for (i = 0; i < lv->object_count; i++) {
         const LevelObject *o = &lv->objects[i];
-        int text_pos = text_pos_by_index(o->param2);
+        int text_index = dialogue_text_index(o->param2);
+        int text_pos = text_index >= 0 ? text_pos_by_index(text_index) : -1;
 
         if (o->param1 == 36) {
             help_candidates++;
             if (text_pos >= 0) {
                 help_text_matches++;
-                SDL_Log("objtext %s: candidate kind=%d param1=%d param2=%d x=%d y=%d",
-                        entry->short_name, o->kind, o->param1, o->param2,
-                        o->x, o->y);
+                SDL_Log("objtext %s: mapped dialogue=%d to TXT2=%d kind=%d param1=%d x=%d y=%d",
+                        entry->short_name, o->param2, text_index,
+                        o->kind, o->param1, o->x, o->y);
             } else {
                 help_unmatched++;
-                SDL_Log("objtext %s: unresolved kind=%d param1=%d param2=0x%04X x=%d y=%d",
-                        entry->short_name, o->kind, o->param1,
-                        (unsigned)(o->param2 & 0xFFFF), o->x, o->y);
+                SDL_Log("objtext %s: unresolved dialogue=%d (0x%04X) kind=%d param1=%d x=%d y=%d",
+                        entry->short_name, o->param2,
+                        (unsigned)(o->param2 & 0xFFFF),
+                        o->kind, o->param1, o->x, o->y);
             }
         } else if (text_pos >= 0) {
             other_text_matches++;
-            SDL_Log("objtext %s: other-kind candidate kind=%d param1=%d param2=%d x=%d y=%d",
-                    entry->short_name, o->kind, o->param1, o->param2,
-                    o->x, o->y);
+            SDL_Log("objtext %s: mapped dialogue=%d to TXT2=%d other-param1=%d kind=%d x=%d y=%d",
+                    entry->short_name, o->param2, text_index,
+                    o->param1, o->kind, o->x, o->y);
         }
     }
 
@@ -1146,9 +1160,15 @@ static void operate(LevelInfo *lv)
         return;
     }
     if (g_near_box >= 0 && g_near_box < lv->object_count) {
-        int pos = text_pos_by_index(lv->objects[g_near_box].param2);
+        int text_index = dialogue_text_index(lv->objects[g_near_box].param2);
+        int pos = text_index >= 0 ? text_pos_by_index(text_index) : -1;
         if (pos >= 0)
             g_message = pos;
+        else
+            SDL_Log("dialogue unresolved: id=%d kind=%d param1=%d",
+                    lv->objects[g_near_box].param2,
+                    lv->objects[g_near_box].kind,
+                    lv->objects[g_near_box].param1);
     }
 }
 
@@ -1593,8 +1613,9 @@ int main(int argc, char *argv[])
                 for (i = 0; i < info.object_count; i++) {
                     LevelObject *o = &info.objects[i];
                     int ddx, ddy, dist;
-                    /* Heurística provisória: o Help/STRT usa param1=36.
-                     * param2 só abre diálogo quando coincide exatamente com TXT2. */
+                    /* param1=36 é só uma correlação observada no STRT.
+                     * param2 é ID de cadeia de diálogo; a tradução para TXT2
+                     * precisa de crosswalk explícito em dialogue_text_index(). */
                     if (o->param1 != 36)
                         continue;
                     if (text_pos_by_index(o->param2) < 0)
