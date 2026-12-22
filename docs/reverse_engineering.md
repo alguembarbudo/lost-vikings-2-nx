@@ -513,3 +513,33 @@ não equivale a 232 handlers independentes. A validação deve classificar
 cada destino como início, cauda compartilhada, entrada sobreposta ou ainda
 não resolvido.
 
+
+
+## Atualização de xref: estado de script por entidade (2026-12-22; OpenCode)
+
+Uma varredura de escritores acrescentou três usos distintos de $0DB7:
+
+- 0x494E / $80:C94E: LDY #3; LDA [$26],Y; STA $0DB7,X — gravação no caminho de preparação do interpretador.
+- 0x4973 / $80:C973: TYA; CLC; ADC $64; LDX $3E; STA $0DB7,X — grava a posição/cursor atualizado do script associado à entidade. Isso demonstra que o campo é mutável durante a execução e impede tratá-lo apenas como ponteiro inicial imutável.
+- 0x76A3 / $80:D6A3: LDA [$26],Y; CLC; ADC #$0003; STA $0DB7,X; INY; INY; LDA [$26],Y; STA $0DDF,X — caminho de inicialização em bloco. Sem o contexto anterior, o valor inicial de Y e a semântica exata do campo lido em seguida ainda não estão provados.
+
+Para $0DB8, não foi encontrado escritor direto; as gravações de 16 bits em $0DB7,X também escrevem o byte alto. Um aparente STZ $0DB8 em 0x3EC3B foi classificado pelo OpenCode como dado, não instrução.
+
+Escritores de $0DDF reportados:
+- STZ,X em 0x7030, 0x708C, 0x7093;
+- STA,Y em 0x74DE;
+- STA,X em 0x76AA, adjacente à inicialização de $0DB7 em 0x76A3.
+
+A origem de $26/$28 também tem mais de um contexto: $80:D541 monta $82:(A+$8000) após JSR $915F; $80:8F17 restaura um ponteiro longo de argumentos na pilha e $80:8F3B percorre registros em passos de $2E. Portanto $26/$28 deve ser tratado como ponteiro/cursor temporário reutilizado, não como uma tabela fixa.
+
+### Ressalvas da revisão Gemini incorporadas
+
+- $0DDF,X -> $66 confirma o byte de banco no caminho observado, mas não prova que $64/$65 sejam preparados a partir do mesmo registro.
+- [$26]+3 -> $0DB7 não prova que todo despacho de entidade use essa inicialização; podem existir caminhos alternativos.
+- A cadeia ponta a ponta permanece hipótese de trabalho. Ainda faltam corpo/retorno de $915F, contexto de Y em $80:D6A3, escritores de $64/$65/$66 e associação do registro de origem à entidade.
+
+Modelo de trabalho separado:
+1. $26/$28: ponteiro/cursor temporário para registros.
+2. $0DB7/$0DB8: estado de posição/cursor de script por entidade, inicializado e atualizado.
+3. $0DDF: campo de banco consumido como $66 no caminho observado; escritores e semântica global ainda em investigação.
+
