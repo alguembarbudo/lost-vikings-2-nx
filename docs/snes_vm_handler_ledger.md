@@ -167,3 +167,42 @@ This is the first reported explicit cross-entry jump from one dispatch handler i
 ## Data hygiene
 
 Commit only concise technical summaries, addresses, evidence labels, and reproducible scripts/tests that do not contain proprietary game data. Never add ROMs, ISOs, WAVs, executables, full memory dumps, extracted assets, or private reports. Keep uncertainty visible; a blank/unknown field is preferable to invented semantics.
+
+
+
+## Complete opcode-to-handler inventory (reported 2026-12-22; channel commit e10cc25)
+
+The compact inventory below was published to the coordination channel from the private `handler_status.csv`. It makes the status map available to this ledger without committing the CSV or other private analysis artifacts. Handler addresses are bank-$80 offsets as reported; status reflects the supplied static-analysis report and is not independently reproduced here.
+
+### Partial (219)
+
+```text
+0:CD70 1:CD94 2:CDAE 3:E66B 4:E534 5:E784 6:CD63 7:CD87 8:CDA1 9:CE2F 10:CE46 11:CE52 12:ADA4 13:CA25 14:FA52 15:A13F 16:A11E 17:D47E 19:EE3D 20:D5BA 21:D60C 22:D5DC 23:EF40 24:C96C 25:CA00 26:E4DE 27:CBAE 29:CEA9 30:CEC0 31:CECC 33:CB90 34:CB3E 35:CB9F 36:CB67 37:EC9B 38:D68B 39:D63C 40:D4A4 41:EF2A 42:EE32 43:EE27 44:C97C 45:C985 46:EF35 48:E88D 49:A294 50:CA53 51:D08D 52:D09A 53:D0A7 54:D080 55:D37B 56:D388 57:D395 58:D36E 59:D10F 60:D11C 61:D129 62:D102 63:D403 64:D410 65:D41D 66:D3F6 67:CEF7 68:CF08 69:CF19 70:CEE6 71:CFA8 72:CFC0 73:CFD8 74:CF90 75:A1E0 76:A23A 77:CF4C 78:CF5D 79:CF6E 80:CF3B 81:D020 82:D038 83:D050 84:D008 85:D0CE 86:D0DB 87:D0E8 88:D0C1 89:D3BF 90:D3CC 91:D3D9 92:D3B2 93:D150 94:D15D 95:D16A 96:D143 97:D447 98:D454 99:D461 100:D43A 101:CA5D 104:D576 105:CA89 106:CAEB 107:CAA3 108:CAC7 109:CA6F 112:D571 113:AC59 114:CA84 115:CAE6 116:ABFA 117:CA9E 118:CAC2 119:CA6A 120:CA43 121:CD0E 122:975E 123:CCD3 124:CCE7 125:CCF1 126:CCCC 127:D18A 128:D190 129:D196 130:D184 131:CCB5 132:CD1E 133:CD3A 134:CD4C 135:D1A5 136:D1D3 137:D1F6 138:CC9E 139:E99F 140:C9B6 141:CE6C 142:CE83 143:CE8F 144:C995 145:C98D 146:D4C0 147:CC1E 148:97AE 149:CC19 150:CC0F 151:CC14 152:E986 153:E80F 154:EC7C 155:E6C0 156:E57D 157:E907 159:E860 160:E957 161:E7D9 162:D7FF 163:D814 165:E8CA 166:D6DE 167:D6FE 170:D6F2 171:D71A 172:CDD5 173:CDFA 174:CE14 175:CDC8 176:CDED 177:CE07 178:C9D7 179:D596 180:E992 181:A07D 182:A05C 183:D766 184:D794 185:D7CC 186:D738 187:D761 188:D78F 189:D7C7 190:D733 191:A8B9 192:A8B2 193:A947 194:A940 195:A8A7 196:A935 197:CB1E 198:CB23 199:CD16 200:CD32 201:CD44 202:9661 203:96E9 204:94A0 205:947C 206:96AA 207:9699 208:96C3 209:961E 210:971F 211:CD08 212:E5F5 213:D91C 214:D966 215:E6F6 216:FA40 217:DDF1 218:CBF6 220:D003 222:9C60 224:AEAD 225:8D1A 230:C242 232:AD60 237:AD03 243:A920 249:9E00 251:CACA 252:F910 254:9C03
+```
+
+### Unresolved (6)
+
+```text
+18:C97B 28:E990 102:D83A 103:D82A 110:D841 111:D82F
+```
+
+### Invalid dispatch destinations (25)
+
+24 slots outside bank-$80 code plus opcode 242 pointing into text:
+
+```text
+158:0000 219:64AD 221:1802 223:0364 226:2116 227:20E2 228:20A9 229:0B8D 231:3820 233:0366 234:02D0 235:6018 236:669C 238:1AAE 239:6918 240:0800 241:168D 245:420B 246:20C2 247:6038 248:0AA2 250:0358 253:649C 255:0366
+242:E221 (text target; not code)
+```
+
+### Confirmed (6)
+
+```text
+32:C9E1 47:CBBF 164:CBD9 168:D519 169:D4EA 244:8D20
+```
+
+The inventory accounts for all 256 opcode slots: 219 partial + 6 unresolved + 25 invalid + 6 confirmed. “Partial” means an effect/signature was seen but full semantics remain open; “unresolved” means no effect was observed in the reported trace, not that the handler is inert or unreachable. This inventory is a prioritization index, not a complete behavioral specification.
+
+### Batch-analysis protocol
+
+For each next family, cluster by handler address proximity, common calls/tails, operand-reader case, cursor/stack behavior, and RAM write signatures. Record shared helpers once, then compare entry-specific setup and return contracts. Upgrade a status only after full path/effect evidence; a signature alone remains partial. Keep proprietary ROM bytes and full disassemblies out of the public repo.
