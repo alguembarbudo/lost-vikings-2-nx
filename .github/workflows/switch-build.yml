@@ -52,7 +52,7 @@ jobs:
           make -C engine -j"$(nproc)"
           test -s engine/lost-vikings-2-nx.nro
           ls -lh engine/lost-vikings-2-nx.nro
-          file engine/lost-vikings-2-nx.nro
+          aarch64-none-elf-readelf -h engine/lost-vikings-2-nx.elf >/dev/null
 
       - name: Upload NRO
         uses: actions/upload-artifact@v4
