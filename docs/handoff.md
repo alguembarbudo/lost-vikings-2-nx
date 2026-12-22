@@ -57,46 +57,41 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
 - Lista de objetos no def do nível:
   `[x i16, y i16, center_x i16, center_y i16, kind u16, param1 u16,
   param2 u16]`, terminada em `x = -1`.
-- Esquema documentado pelo AmiVikings2: `center_x/y` são offsets assinados;
-  `param1/param2` são parâmetros. No Help STRT, `param1=36`,
-  `kind=31` e `param2=0x0106` identifica a cadeia de diálogo `0x106`,
-  que leva à mensagem 6. Isso não estabelece uma regra global para outros
-  kinds. O `kind` bruto não é o enum interno da referência.
-- No exemplo STRT: Erik/Baelog/Olaf aparecem na ordem `kind=0/1/2` e
+- Esquema documentado pelo AmiVikings2: `center_x/y` são offsets assinados.
+  No Help STRT, `param1=36`, `kind=31` e `param2=0x0106` identifica a
+  cadeia `0x106`, que leva à mensagem 6. Isso não estabelece uma regra
+  global para outros kinds. O `kind` bruto não é o enum interno da referência.
+- No STRT: Erik/Baelog/Olaf aparecem na ordem `kind=0/1/2` e
   `param1=2087/2093/2095`; Help usa `kind=31`, `param1=36`,
-  `param2=262`. Os demais valores associados a Scorch, Fang, senha, continue,
-  cutscene e opções ainda precisam ser classificados como parâmetros, não
-  como classes globais.
-- Os três spawns STRT têm `y=-128`. O motor ainda os ignora e usa o spawn
-  genérico; o build atual registra esses marcadores no `engine.log` para
-  orientar o próximo teste no Eden. A posição/âncora não deve ser alterada
-  até confirmar como a coordenada negativa é tratada pelo jogo original.
-- Auditoria local completa dos 565 candidatos `param1=36` nos 47 níveis:
-  400 byte-baixo -> texto não vazio, 156 byte baixo zero e 9 entradas vazias.
-  A codificação depende de `kind`: 29 (82 objetos) e 30 (32) têm IDs de texto
-  puros 1..40 com byte alto zero; 21/24 parecem bitmasks; 36 (68 objetos)
-  permanece desconhecido (IDs pares 4..80, byte alto variável); 31 inclui
-  o Help STRT `0x0106`, cujo byte baixo 6 corresponde à mensagem esperada.
-  O motor limita a resolução a `param1=36` e `kind=29/30/31`: valor integral
-  em 29/30, byte baixo em 31. Outros kinds não são interpretados como texto.
-  As cinco amostras 6/24/10/36/78 conferem com textos, mas só `0x106 -> Box1
-  -> mensagem 6` é diretamente confirmado pelo dispatcher AmiVikings2.
-  O relatório privado não foi enviado ao GitHub. A correspondência anterior
-  `0x106 -> TXT2[31]` foi descartada; `kind=31` não é índice de texto.
-- Modelo de dois níveis em investigação: `kind` apresenta coocorrência
-  consistente com famílias de sprites/animações pré-carregadas; `param1`
-  parece indicar classe/comportamento, mas a tabela global continua pendente.
-  `param2` tem codificação dependente de `kind`, não uma máscara global.
-  A auditoria dos 565 candidatos `param1=36` mostrou: `kind=29/30` têm
-  IDs de texto puros; `kind=21/24` parecem bitmasks; `kind=36` permanece
-  desconhecido; `kind=31` contém o Help STRT. O motor limita a consulta de
-  texto a `kind=29/30/31`, usando o valor integral em 29/30 e byte baixo
-  em 31. A evidência `kind -> asset` é correlação visual, não prova de
-  índice direto de sprite. A ferramenta de auditoria usa apenas metadados
-  locais exportados; o relatório privado não foi enviado ao repositório.
-
-- Colisão: `attr = v >> 10` no tilemap - `0x01` chão plano, `0x30..0x35`
-  rampas; `0x10`, `0x03`, `0x20`, `0x0C` ainda sem semântica.
+  `param2=262`. Os três marcadores de spawn têm `y=-128`; o motor ainda
+  ignora essas coordenadas negativas e usa spawn genérico provisório.
+- Auditoria local de `param1`: 1718 objetos, 47 valores e 245 pares
+  `(param1, kind)` nos 47 níveis. Classificação: 4 valores confirmados por
+  referência/código (`36`, `2087`, `2093`, `2095`); 18 com evidência
+  forte de coocorrência visual (100%, lift >= 4, n >= 3); 1 hipótese (`32`);
+  24 desconhecidos. A lista dos desconhecidos é
+  `2088, 100, 2048, 2159, 2091, 164, 162, 99, 2151, 2157, 2083, 2089,
+  2153, 2082, 101, 2071, 2081, 2155, 2096, 103, 109, 2145, 2080, 2147`.
+  **Não promover esses 24** por correlação de asset isolada.
+- Associações visuais fortes incluem `34/98/33/97 -> tile_elevator_updown1`,
+  `0 -> obstacle_spike_ball_underwater_2`, `41/43/47 -> items_specials_w4`,
+  `37 -> obstacle_flame`, `35/45 -> npc_time_machine`,
+  `40/42 -> enemy_pirate`, `39 -> enemy_fish`, `107/105 -> npc_witch`,
+  `46 -> projectile_dunno2` e `104 -> enemy_robot`. São associações
+  estatísticas de assets, não identidade de entidade nem comportamento
+  confirmado; `param1` ainda pode ser chave visual, classe, parâmetro ou
+  combinação dependente de `kind`.
+- Em `kind=29/30`, três valores de `param1` têm múltiplos textos; 28 textos
+  são compartilhados por mais de um `param1` (ex.: “PRESS 'B' TO JUMP” em
+  32 e 36). Portanto, preservar o par `(param1, kind)`, não tratar
+  `param1` isoladamente como ID de texto.
+- Os CSVs completos e o relatório permanecem privados em
+  `build/analysis/`; nenhum dado derivado da ROM/instalação privada foi
+  enviado ao GitHub. Nenhum handler foi implementado com base nessa auditoria.
+- `param2` permanece dependente de `kind`: `kind=29/30` têm IDs de texto
+  puros em casos `param1=36`; `kind=31` inclui o Help STRT; `kind=36`
+  e `kind=21/24` continuam sem interpretação. Sequências longas de texto
+  não provam uma conversa única.
 
 ## Diálogo e áudio: nova evidência da auditoria local
 
@@ -130,17 +125,24 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
 
 ## Próximos passos sugeridos
 
-1. Fechar a auditoria `param1 -> classe/comportamento` nos 47 níveis, cruzando
-   `(param1, kind)` com textos de `kind=29/30`, falantes/vozes e ocorrências
-   por fase. Preservar registros brutos, coordenadas e nível; separar evidência
-   confirmada, forte, hipótese e desconhecida. Não inferir classe por mera
-   proximidade ou coocorrência.
-2. Só depois da tabela de evidências, implementar handlers conservadores para
-   entidades conhecidas (inimigos, itens, portas, objetivos e habilidades).
-3. Confirmar no Eden os marcadores STRT dos vikings (`y=-128`) e a seleção
-   visual dos spawns; o spawn genérico atual é provisório.
-4. Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
-5. Codificar áudio em ADPCM para o port.
+1. Investigar o despacho real de entidades nos executáveis DOS/Win95,
+   especialmente as quatro tabelas candidatas de 43 ponteiros em
+   `LOSTV95.EXE`; seguir referências até os handlers e distinguir seleção
+   visual de comportamento.
+2. Auditar os 245 pares `(param1, kind)` em busca de contraexemplos e
+   tabelas intermediárias. Os resultados atuais são evidência estatística,
+   não dispatcher decodificado.
+3. Manter os 24 valores classificados como desconhecidos e `param1=32`
+   como hipótese até haver evidência independente. Não implementar handlers
+   por coocorrência de asset.
+4. Depois de encontrar evidência de código, implementar entidades
+   conservadoras e validar no Eden; confirmar também os marcadores STRT
+   `y=-128` antes de alterar spawn/âncora.
+5. Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
+6. Codificar áudio em ADPCM para o port.
+
+Os relatórios `param1_classes.csv`, `param1_evidence.csv` e
+`param1_report.md` são artefatos locais privados; não adicioná-los ao Git.
 
 ## Como compilar/rodar
 
