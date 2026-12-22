@@ -138,6 +138,9 @@ def disassemble(data,entries,initial,limit,header):
             elif ins.flow=="state-unknown":
                 unresolved.append((key,ins.op,"M/X/E state becomes unknown"))
                 break
+            elif ins.flow=="state-unknown":
+                unresolved.append((key,ins.op,"M/X/E state becomes unknown"))
+                break
             elif ins.flow=="stop": break
             if fall is None: break
             bank,pc=fall; state=newstate
