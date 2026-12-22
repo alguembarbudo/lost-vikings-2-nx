@@ -367,11 +367,20 @@ engine foi feita nesta revisão.
 - `LOSTV.EXE` tem as strings `dosMAPD`, `lvLoadLevel(%s) failed`,
   `CRETIN says, 'This object has me stumped boss'.` e
   `XXXGET_OBJECT_MAP` - nomes internos do sistema de objetos.
-- `LOSTV95.EXE` é PE 32-bit; foram identificadas quatro tabelas de 43
-  ponteiros para `.text` (0x0063c0, 0x006754, 0x00e518, 0x0103bc), ainda
-  candidatas a switches/dispatchers.
-- A string `CRETIN...` não tem referência absoluta óbvia no PE; pode ser
-  acessada via ponteiro relocado.
+- `LOSTV95.EXE`: quatro sequências de 43 entradas inicialmente confundidas
+  com tabelas de ponteiros para `.text` não têm referências no PE, nem
+  absolutas nem relativas à base; a regularidade sugere sequências de código,
+  não uma tabela indexada de handlers. A hipótese dessas quatro tabelas como
+  dispatchers estática foi descartada.
+- `LOSTV.EXE`: as strings `MOBD`, `CPLC` e `dosMAPD` estão em uma área
+  alinhada de nomes de recursos/opções do loader. O cruzamento das 78
+  relocações MZ, examinando os dois candidatos de palavra adjacente por
+  entrada, não encontrou alvos a menos de 0x100 bytes de nenhum dos três
+  marcadores; nenhum alvo de relocação era inválido. Não há evidência de
+  ponteiro far convencional ligando as relocações àquela região. Isso
+  enfraquece/descarta a hipótese específica de que esses marcadores ou a
+  região próxima sejam uma tabela de handlers; não prova ausência de todo
+  dispatcher estático em qualquer outra região do executável.
 
 ## Próximos passos
 
@@ -379,8 +388,8 @@ engine foi feita nesta revisão.
    `kind=36`, sem presumir que sejam diálogos ou bitmasks universais.
 2. Confirmar se `param1=36` é discriminador geral de InfoBox ou apenas uma
    correlação observada em parte dos níveis.
-3. Desassemblar as tabelas de 43 entradas do `LOSTV95.EXE` e os handlers
-   apontados.
+3. Não investir mais na hipótese das quatro sequências como dispatchers;
+   priorizar rastreamento dinâmico ou desassemblagem do leitor 65816.
 4. Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
 5. Implementar inimigos, itens, portas, objetivos e habilidades por viking.
 6. Codificar áudio para formato compacto adequado ao port.
