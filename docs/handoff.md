@@ -261,3 +261,18 @@ O HEAD atual da PR #2, `6811a74d1ce265ca8523703bd38a4fc3c915bb13`, passou no wor
 Esses resultados validam compilação/geração do NRO e os testes automatizados existentes; não validam boot no Eden, gameplay, nem a análise da ROM local. A PR #2 permanece aberta e a PR #3 permanece draft.
 
 Na revisão da ferramenta da PR #3, foi apontado um limite do CFG: o fallthrough após JSR/JSL mantém M/X do chamador sem provar que a subrotina os preserva. Também falta modelar E (emulation mode), e o mapeamento LoROM deve rejeitar bancos WRAM $7E/$7F. Ver comentário 7939764797 na PR #3. Não usar o estado após chamadas como prova até essa limitação ser resolvida.
+
+
+## Atualização: escritores de estado de script (2026-12-22)
+
+A varredura do OpenCode encontrou três escritores relevantes para $0DB7:
+- $80:C94E: carrega [$26],Y com Y=3 e grava em $0DB7,X durante a preparação do interpretador.
+- $80:C973: grava Y + $64 em $0DB7,X, evidência de que o campo é atualizado como cursor/posição do script durante a execução.
+- $80:D6A3: inicializa $0DB7,X com um valor lido de [$26],Y acrescido de 3; em seguida avança Y e lê outro word para $0DDF,X. O contexto anterior ainda é necessário para interpretar o índice e os campos.
+
+Não foi encontrado escritor direto de $0DB8; as gravações em $0DB7,X com M=16 escrevem ambos os bytes. $0DDF tem escritores de reset/limpeza e inicialização em $80:7030, $80:708C, $80:7093, $80:74DE e $80:D6AA.
+
+O ponteiro $26/$28 é reutilizado: $80:D541 monta um endereço no banco $82 a partir do retorno de $915F, enquanto $80:8F17 carrega um ponteiro longo dos argumentos na pilha e $80:8F3B percorre registros em passos de $2E.
+
+Ressalvas essenciais: $0DDF,X -> $66 não prova que $64/$65 vêm do mesmo registro; $0DB7 é mutável e não deve ser descrito apenas como endereço inicial; e a inicialização [$26]+3 não prova que todos os caminhos de entidade passam por ela. Ainda faltam corpo/retorno de $915F, contexto de Y em $80:D6A3 e xref de escrita de $64/$65/$66.
+
