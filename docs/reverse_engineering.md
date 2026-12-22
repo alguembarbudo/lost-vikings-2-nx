@@ -129,6 +129,18 @@ id == 0  -> sem diálogo
 Cinco amostras cruzadas com a tabela `s_pMessages` do AmiVikings2 deram
 correspondências exatas:
 
+**Ressalva da implementação de referência:** `dialogue.cpp` declara `s_Dialogues`
+com tamanho `0x120` e registra explicitamente a cadeia `0x106` como `Box1`,
+cuja entrada usa `s_pMessages[6]`. Portanto, essa fonte confirma diretamente
+apenas o caso `0x0106 -> cadeia 0x106 -> mensagem 6`. Os valores `0x4A18`,
+`0x5A0A`, `0x0C24` e `0x384E` excedem o tamanho dessa tabela e não são cadeias
+válidas nessa implementação AmiVikings2; a coincidência de seus bytes baixos
+com textos 24, 10, 36 e 78 é evidência independente a favor da hipótese de
+empacotamento, mas não é uma confirmação fornecida pelo dispatcher de diálogos
+do AmiVikings2. A interpretação byte alto = flags / byte baixo = ID de texto
+continua provisória até a auditoria dos 565 registros e, idealmente, a
+reconstrução da tabela/rotina SNES original.
+
 | `param2` | byte baixo | Mensagem |
 |---:|---:|---|
 | `0x0106` | 6 | PRESS 'A' TO TALK TO PEOPLE OR READ HINTS LIKE THIS ONE. |
