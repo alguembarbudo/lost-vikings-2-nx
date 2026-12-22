@@ -62,3 +62,10 @@ The repository should receive only a sanitized summary: counts by status, method
 ## Current scope
 
 The local triage reported 38 "mappable" candidates, 31 undefined candidates, and 3 probable region/auxiliary objects. This protocol covers only the 38 visual candidates; it does not classify the other groups or claim that any candidate is already confirmed.
+
+
+## Engine-side confidence gate (reported 2026-12-22)
+
+The local engine implementation reported by OpenCode exports a `confidence` field (`high`/`low`) in the kind manifest and currently totals **92 high + 34 low = 126 mapped kinds**. Kind 152 is excluded from this candidate promotion; kind 29 remains independently corroborated. The reported self-test is **50 checks, 0 failures**, including low-confidence entities not collecting or dealing damage and high-confidence controls retaining those interactions.
+
+These results are implementation/test claims from the local branch and have not been independently run from this documentation PR. The confidence field should remain a rendering/evidence gate, not a substitute for proven kind semantics. A review of the engine also spotted a separate direct Baelog sword-attack path that checks enemy role but apparently does not check `low_confidence`; until that path is gated and tested, the broad statement that low-confidence entities cannot affect gameplay is not yet fully established. Do not describe the 50-check suite as covering this bypass unless a dedicated regression test is added.
