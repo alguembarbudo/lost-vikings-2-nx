@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Cross-check level entity kinds against the exported entity manifest.
+
+The check is intentionally independent of SDL, the ROM and devkitPro.  It can
+run on a generated ``build/engine_assets`` tree or on a small fixture in CI.
+Missing kinds are reported by default because the exporter deliberately keeps
+weak visual correlations out of the runtime.  ``--strict`` turns those
+diagnostics into a failing exit status for release/content gates.
+"""
+import argparse
+import struct
+from pathlib import Path
+
+
+ROLES = {
+    "other", "item", "door", "npc", "enemy", "interact", "platform",
+    "tile", "block", "bomb", "projectile", "hazard", "character",
+}
+
+
+def _u16(data, offset):
+    return struct.unpack_from("<H", data, offset)[0]
+
+
+def read_manifest(path):
+    """Return ``kind -> row`` and a list of manifest errors."""
+    rows = {}
+    errors = []
+    for line_no, raw in enumerate(path.read_text(encoding="ascii").splitlines(), 1):
+        if not raw or raw.startswith("#"):
+            continue
+        fields = raw.split("\t")
+        if len(fields) != 5:
+            errors.append(f"{path}:{line_no}: expected 5 tab-separated fields")
+            continue
+        kind_text, filename, width_text, height_text, role = fields
+        try:
+            kind = int(kind_text)
+            width = int(width_text)
+            height = int(height_text)
+        except ValueError:
+            errors.append(f"{path}:{line_no}: invalid numeric field")
+            continue
+        if not 0 <= kind < 256:
+            errors.append(f"{path}:{line_no}: kind outside byte range: {kind}")
+        if kind in rows:
+            errors.append(f"{path}:{line_no}: duplicate kind: {kind}")
+        if width <= 0 or height <= 0:
+            errors.append(f"{path}:{line_no}: non-positive dimensions for kind {kind}")
+        if role not in ROLES:
+            errors.append(f"{path}:{line_no}: unknown role {role!r}")
+        sprite_path = Path(filename)
+        if sprite_path.is_absolute() or ".." in sprite_path.parts:
+            errors.append(f"{path}:{line_no}: unsafe sprite path {filename!r}")
+        rows[kind] = {
+            "file": filename,
+            "width": width,
+            "height": height,
+            "role": role,
+            "line": line_no,
+        }
+    return rows, errors
+
+
+def read_level_kinds(path):
+    """Return the unique ``kind`` values from an LVM2 object table."""
+    data = path.read_bytes()
+    if len(data) < 24 or data[:4] != b"LVM2":
+        raise ValueError("invalid LVM2 header")
+    width, height, tile_px, map_w, map_h, tile_count, colors, bg_w, bg_h = struct.unpack_from(
+        "<9H", data, 4
+    )
+    if not tile_px or width != map_w * tile_px or height != map_h * tile_px:
+        raise ValueError("inconsistent LVM2 dimensions")
+    need = 24 + colors * 3 + map_w * map_h * 2 + bg_w * bg_h * 2
+    need += tile_count * tile_px * tile_px
+    if len(data) < need + 2:
+        raise ValueError("truncated LVM2 payload")
+    count = _u16(data, need)
+    table_end = need + 2 + count * 14
+    if len(data) < table_end:
+        raise ValueError("truncated LVM2 object table")
+    return { _u16(data, need + 2 + index * 14 + 8) for index in range(count) }
+
+
+def validate(root, strict=False):
+    """Return ``(errors, missing, level_count, kind_count)`` for an asset root."""
+    root = Path(root)
+    manifest_path = root / "entities" / "entities.txt"
+    levels_dir = root / "levels"
+    errors = []
+    missing = {}
+    if not manifest_path.is_file():
+        return [f"missing manifest: {manifest_path}"], {}, 0, 0
+    if not levels_dir.is_dir():
+        return [f"missing levels directory: {levels_dir}"], {}, 0, 0
+
+    manifest, manifest_errors = read_manifest(manifest_path)
+    errors.extend(manifest_errors)
+    for kind, row in manifest.items():
+        sprite_path = root / "entities" / row["file"]
+        expected = row["width"] * row["height"] * 4
+        if not sprite_path.is_file():
+            errors.append(f"kind {kind}: missing sprite {sprite_path.name}")
+        elif sprite_path.stat().st_size < expected:
+            errors.append(f"kind {kind}: truncated sprite {sprite_path.name}")
+
+    used = set()
+    level_count = 0
+    for level_path in sorted(levels_dir.glob("*.lvm2")):
+        level_count += 1
+        try:
+            kinds = read_level_kinds(level_path)
+        except ValueError as exc:
+            errors.append(f"{level_path}: {exc}")
+            continue
+        used.update(kinds)
+        for kind in sorted(kinds - manifest.keys()):
+            missing.setdefault(kind, []).append(level_path.name)
+
+    if strict:
+        for kind, levels in sorted(missing.items()):
+            errors.append(f"kind {kind} has no manifest entry in {', '.join(levels)}")
+    return errors, missing, level_count, len(used)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path, help="engine_assets directory")
+    parser.add_argument("--strict", action="store_true", help="fail on a kind without a manifest entry")
+    args = parser.parse_args()
+    errors, missing, level_count, kind_count = validate(args.root, strict=args.strict)
+    print(f"entity manifest: {level_count} levels, {kind_count} distinct kinds")
+    if missing:
+        print(f"unmapped kinds: {len(missing)}")
+        for kind, levels in sorted(missing.items()):
+            print(f"  {kind}: {', '.join(levels)}")
+    if errors:
+        print("\n".join(errors))
+        return 1
+    print("entity manifest check: OK")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

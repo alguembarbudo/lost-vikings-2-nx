@@ -7,10 +7,11 @@
  * into a texture and shows them with a pannable camera. Loops the DOS music
  * tracks (WAV), mixes SFX and can play the DOS FMV intro (VBV1).
  *
- * Controls: stick / D-pad / arrow keys move, A jumps, B plays the next SFX,
- * C switches character, Q/E switches level, ZL/ZR switches music,
- * P pauses the music, TAB cycles the zoom, (+) exits. On the title screen
- * A/Start starts the game and Y plays the intro movie.
+ * Controls: stick / D-pad move, B jumps, A/X operate and read messages,
+ * Y uses the carried item, L/R switch viking, ZL/ZR switch level (dev),
+ * Back opens the inventory, Start or R3 opens the pause overlay, TAB cycles
+ * zoom. On the title screen A/Start advances; V/S are development shortcuts
+ * for the DOS/SNES introductions.
  */
 
 #include <ctype.h>
@@ -23,6 +24,7 @@
 #include <SDL.h>
 
 #include "vb.h"
+#include "physics.h"
 
 #define SCREEN_W 1280
 #define SCREEN_H 720
@@ -45,8 +47,8 @@ typedef struct {
 } LevelEntry;
 
 typedef struct {
-    int x, y, w, h;
-    int f5, f6, f7;
+    int x, y, w, h; /* x/y are the object's center */
+    int kind, param1, param2;
 } LevelObject;
 
 typedef struct {
@@ -56,6 +58,17 @@ typedef struct {
     LevelObject *objects;
     int object_count;
 } LevelInfo;
+
+/* Entidade de runtime: separa os dados do nivel do estado vivo. */
+typedef struct {
+    LevelObject def; /* x, y (centro), center_x, center_y, kind, param1, param2 */
+    int active;
+    int text_pos;    /* posicao do texto resolvido, -1 se nao conversavel */
+} Entity;
+
+static Entity *g_entities;
+static int g_entity_count;
+static int g_key_count;
 
 static LevelEntry g_levels[MAX_LEVELS];
 static int g_level_count;
@@ -119,10 +132,12 @@ static int read_manifest(void)
             continue;
         snprintf(g_root, sizeof(g_root), "%s", ASSET_ROOTS[r]);
         line = text;
-        while (line && *line) {
+        while (line) {
             char *eol = strchr(line, '\n');
             if (eol)
                 *eol = '\0';
+            if (*line && line[strlen(line) - 1] == '\r')
+                line[strlen(line) - 1] = '\0';
             if (line[0] && line[0] != '#' && g_level_count < MAX_LEVELS) {
                 char *fields[7];
                 int n = split_tabs(line, fields, 7);
@@ -249,6 +264,12 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     info->map_w = map_w;
     info->map_h = map_h;
     info->attrs = SDL_malloc((size_t)map_w * map_h * sizeof(Uint16));
+    if (!info->attrs) {
+        if (texture)
+            SDL_DestroyTexture(texture);
+        SDL_Log("sem memoria para os atributos do nivel");
+        return NULL;
+    }
     for (x = 0; x < map_w * map_h; x++)
         info->attrs[x] = (Uint16)(rd16(fg + x * 2) >> 10);
     /* objetos do nível (seção opcional no fim do arquivo) */
@@ -258,7 +279,15 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
         int count = rd16(data + need);
         if (count > 0 && count <= 512 && size >= need + 2 + (size_t)count * 14) {
             int i;
-            info->objects = SDL_malloc(count * sizeof(LevelObject));
+            info->objects = SDL_malloc((size_t)count * sizeof(LevelObject));
+            if (!info->objects) {
+                SDL_free(info->attrs);
+                info->attrs = NULL;
+                if (texture)
+                    SDL_DestroyTexture(texture);
+                SDL_Log("sem memoria para os objetos do nivel");
+                return NULL;
+            }
             for (i = 0; i < count; i++) {
                 const Uint8 *o = data + need + 2 + i * 14;
                 LevelObject *obj = &info->objects[i];
@@ -266,9 +295,9 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
                 obj->y = (Sint16)rd16(o + 2);
                 obj->w = rd16(o + 4);
                 obj->h = rd16(o + 6);
-                obj->f5 = rd16(o + 8);
-                obj->f6 = rd16(o + 10);
-                obj->f7 = rd16(o + 12);
+                obj->kind = rd16(o + 8);
+                obj->param1 = rd16(o + 10);
+                obj->param2 = rd16(o + 12);
             }
             info->object_count = count;
         }
@@ -339,7 +368,7 @@ static Track g_movie;
 static size_t g_movie_pos;
 static volatile int g_movie_active;
 
-static char g_sfx_names[1024][192];
+static char g_sfx_names[1024][512];
 static int g_sfx_count;
 static int g_sfx_index = -1;
 static char g_sfx_label[128];
@@ -386,7 +415,7 @@ static int list_music(void)
     return g_track_count;
 }
 
-/* lists assets/sfx/<banco>/*.wav como "<banco>/<arquivo>" */
+/* lists assets/sfx/<banco>/<arquivo>.wav as "<banco>/<arquivo>" */
 static int list_sfx(void)
 {
     char root[512];
@@ -445,7 +474,7 @@ static int load_audio(const char *path, Uint8 **out_pcm, Uint32 *out_len,
 
     if (!SDL_LoadWAV(path, &spec, &buf, &len))
         return 0;
-    *out_rate = spec.freq;
+    *out_rate = dst_rate > 0 ? dst_rate : spec.freq;
     needed = SDL_BuildAudioCVT(&cvt, spec.format, spec.channels, spec.freq,
                               AUDIO_S16SYS, 1, dst_rate > 0 ? dst_rate : spec.freq);
     if (needed < 0) {
@@ -528,6 +557,8 @@ static int open_audio(int rate)
         return 0;
     }
     g_audio_rate = have.freq;
+    SDL_Log("audio: pedido %d Hz mono S16, obtido %d Hz %d ch formato 0x%x",
+            rate, have.freq, have.channels, have.format);
     SDL_PauseAudioDevice(g_audio, 0);
     return 1;
 }
@@ -563,12 +594,26 @@ static void play_music(int idx)
         SDL_UnlockAudioDevice(g_audio);
     else
         open_audio(rate);
+    if (g_audio && rate != g_audio_rate) {
+        SDL_free(g_music.pcm);
+        g_music.pcm = NULL;
+        g_music.len = 0;
+        if (!load_audio(path, &pcm, &len, &rate, g_audio_rate)) {
+            SDL_Log("falha ao converter %s para %d Hz", path, g_audio_rate);
+            return;
+        }
+        g_music.pcm = pcm;
+        g_music.len = len;
+        g_music.rate = rate;
+    }
     SDL_Log("musica %d/%d: %s (%d Hz)", idx + 1, g_track_count,
             g_track_names[idx], rate);
 }
 
 static int g_sfx_land = -1;
 static int g_sfx_hit = -1;
+static int g_sfx_pickup = -1;
+static int g_sfx_sword = -1;
 
 static int sfx_by_name(const char *needle)
 {
@@ -654,12 +699,14 @@ static void load_sprites(SDL_Renderer *renderer)
     int i;
 
     for (i = 0; i < g_sprite_count && g_char_count < 16; i++) {
-        char path[512];
+        char path[768];
         size_t size = 0;
         Uint8 *data;
         Uint16 fw, fh, fc;
         SpriteStrip *s = &g_chars[g_char_count];
 
+        if (strlen(g_root) + strlen("/assets/sprites/") + strlen(g_sprite_names[i]) >= sizeof(path))
+            continue;
         snprintf(path, sizeof(path), "%s/assets/sprites/%s", g_root, g_sprite_names[i]);
         data = (Uint8 *)SDL_LoadFile(path, &size);
         if (!data)
@@ -683,13 +730,153 @@ static void load_sprites(SDL_Renderer *renderer)
             s->frame_w = fw;
             s->frame_h = fh;
             s->frame_count = fc;
-            snprintf(s->name, sizeof(s->name), "%s", g_sprite_names[i]);
+            {
+                size_t name_len = strlen(g_sprite_names[i]);
+                if (name_len >= sizeof(s->name))
+                    name_len = sizeof(s->name) - 1;
+                memcpy(s->name, g_sprite_names[i], name_len);
+                s->name[name_len] = '\0';
+            }
             g_char_count++;
             SDL_Log("sprite %d: %s (%dx%d, %d quadros)", g_char_count,
                     g_sprite_names[i], fw, fh, fc);
         }
         SDL_free(data);
     }
+}
+
+/* --------------------------------------------------------------- entities */
+
+typedef struct {
+    SDL_Texture *texture;
+    int w, h;
+    int role;
+    int low_confidence;
+} EntitySprite;
+
+enum { ROLE_OTHER, ROLE_ITEM, ROLE_DOOR, ROLE_NPC, ROLE_ENEMY, ROLE_INTERACT,
+       ROLE_PLATFORM, ROLE_TILE, ROLE_BLOCK, ROLE_BOMB, ROLE_PROJECTILE,
+       ROLE_HAZARD, ROLE_CHARACTER };
+
+static int role_from_name(const char *name)
+{
+    static const char *names[] = {"other", "item", "door", "npc", "enemy",
+                                  "interact", "platform", "tile", "block",
+                                  "bomb", "projectile", "hazard", "character"};
+    int i;
+
+    for (i = 0; i < (int)(sizeof(names) / sizeof(names[0])); i++)
+        if (strcmp(name, names[i]) == 0)
+            return i;
+    return ROLE_OTHER;
+}
+
+static EntitySprite g_entity_sprites[256];
+static int g_entity_sprite_count;
+
+static void load_entity_sprites(SDL_Renderer *renderer)
+{
+    char path[512];
+    char *text, *line;
+    size_t size = 0;
+
+    snprintf(path, sizeof(path), "%s/assets/entities/entities.txt", g_root);
+    text = (char *)SDL_LoadFile(path, &size);
+    if (!text)
+        return;
+    line = text;
+    while (line && *line) {
+        char *eol = strchr(line, '\n');
+        if (eol)
+            *eol = '\0';
+        if (line[0] && line[0] != '#') {
+            int kind, w, h;
+            char file[64];
+            char role[24] = "other";
+            char conf[8] = "high";
+            if (sscanf(line, "%d\t%63[^\t]\t%d\t%d\t%23s\t%7s", &kind, file, &w, &h, role, conf) >= 4 &&
+                kind >= 0 && kind < 256) {
+                char fpath[512];
+                size_t fsize = 0;
+                Uint8 *data;
+                snprintf(fpath, sizeof(fpath), "%s/assets/entities/%s", g_root, file);
+                data = (Uint8 *)SDL_LoadFile(fpath, &fsize);
+                if (data && fsize >= (size_t)w * h * 4) {
+                    SDL_Texture *tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888,
+                                                         SDL_TEXTUREACCESS_STATIC, w, h);
+                    if (tex) {
+                        SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+                        SDL_UpdateTexture(tex, NULL, data, w * 4);
+                        g_entity_sprites[kind].texture = tex;
+                        g_entity_sprites[kind].w = w;
+                        g_entity_sprites[kind].h = h;
+                        g_entity_sprites[kind].role = role_from_name(role);
+                        g_entity_sprites[kind].low_confidence = (strcmp(conf, "low") == 0);
+                        g_entity_sprite_count++;
+                    }
+                }
+                SDL_free(data);
+            }
+        }
+        line = eol ? eol + 1 : NULL;
+    }
+    SDL_free(text);
+    SDL_Log("entidades com sprite: %d", g_entity_sprite_count);
+}
+
+/* -------------------------------------------------------------------- ui */
+
+static EntitySprite g_ui_logo;
+static EntitySprite g_ui_cursor;
+static int g_menu;
+
+static void load_ui(SDL_Renderer *renderer)
+{
+    char path[512], *text, *line;
+    size_t size = 0;
+
+    snprintf(path, sizeof(path), "%s/assets/ui/ui.txt", g_root);
+    text = (char *)SDL_LoadFile(path, &size);
+    if (!text)
+        return;
+    line = text;
+    while (line && *line) {
+        char *eol = strchr(line, '\n');
+        if (eol)
+            *eol = '\0';
+        if (line[0] && line[0] != '#') {
+            char name[32], file[64];
+            int w, h;
+            if (sscanf(line, "%31[^\t]\t%63[^\t]\t%d\t%d", name, file, &w, &h) == 4) {
+                char fpath[512];
+                size_t fsize = 0;
+                Uint8 *data;
+                snprintf(fpath, sizeof(fpath), "%s/assets/ui/%s", g_root, file);
+                data = (Uint8 *)SDL_LoadFile(fpath, &fsize);
+                if (data && fsize >= (size_t)w * h * 4) {
+                    SDL_Texture *tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888,
+                                                         SDL_TEXTUREACCESS_STATIC, w, h);
+                    if (tex) {
+                        SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+                        SDL_UpdateTexture(tex, NULL, data, w * 4);
+                        if (strcmp(name, "logo") == 0) {
+                            g_ui_logo.texture = tex;
+                            g_ui_logo.w = w;
+                            g_ui_logo.h = h;
+                        } else if (strcmp(name, "cursor") == 0) {
+                            g_ui_cursor.texture = tex;
+                            g_ui_cursor.w = w;
+                            g_ui_cursor.h = h;
+                        }
+                    }
+                }
+                SDL_free(data);
+            }
+        }
+        line = eol ? eol + 1 : NULL;
+    }
+    SDL_free(text);
+    SDL_Log("ui: logo=%d cursor=%d", g_ui_logo.texture != NULL, g_ui_cursor.texture != NULL);
 }
 
 /* --------------------------------------------------------------- physics */
@@ -704,113 +891,47 @@ typedef struct {
     int vy;
     int on_ground;
     int strip; /* índice em g_chars, -1 = sem sprite */
+    int hp;
+    int jump_power;
+    int spawn_x, spawn_y;
+    Uint32 invuln; /* ms até poder tomar dano de novo */
 } VPlayer;
 
 static VPlayer g_vikings[VIKING_COUNT];
 static int g_active;
 
-/* height of the walkable surface inside a 16px tile, per x (from the reference
- * implementation, which mirrors the original game's slope table) */
-static const Uint8 HEIGHT_EMPTY[16] =
-    {32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32};
-static const Uint8 HEIGHT_FLAT[16] =
-    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-static const Uint8 HEIGHT_RAMP22_DOWN_A[16] =
-    {1, 1, 2, 2, 3, 3, 4, 5, 5, 5, 6, 6, 7, 7, 8, 8};
-static const Uint8 HEIGHT_RAMP22_DOWN_B[16] =
-    {9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15, 16, 16};
-static const Uint8 HEIGHT_RAMP45_DOWN[16] =
-    {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
-static const Uint8 HEIGHT_RAMP45_UP[16] =
-    {16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1};
-static const Uint8 HEIGHT_RAMP22_UP_A[16] =
-    {16, 16, 15, 15, 14, 14, 13, 13, 12, 12, 11, 11, 10, 10, 9, 9};
-static const Uint8 HEIGHT_RAMP22_UP_B[16] =
-    {8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1};
-
-static const Uint8 *heightmap_for(int attr)
-{
-    switch (attr) {
-    case 0x01: return HEIGHT_FLAT;
-    case 0x32: return HEIGHT_RAMP22_DOWN_A;
-    case 0x33: return HEIGHT_RAMP22_DOWN_B;
-    case 0x30: return HEIGHT_RAMP45_DOWN;
-    case 0x31: return HEIGHT_RAMP45_UP;
-    case 0x35: return HEIGHT_RAMP22_UP_A;
-    case 0x34: return HEIGHT_RAMP22_UP_B;
-    default:   return HEIGHT_EMPTY;
-    }
-}
-
-static int attr_at(LevelInfo *lv, int tx, int ty)
-{
-    if (!lv->attrs || tx < 0 || ty < 0 || tx >= lv->map_w || ty >= lv->map_h)
-        return 0;
-    return lv->attrs[ty * lv->map_w + tx];
-}
-
 /* highest (smallest y) walkable surface in a pixel column between y0 and y1 */
 static int highest_surface(LevelInfo *lv, int px, int y0, int y1)
 {
-    int tx, hx, ty, best = 0x7FFFFFFF;
-
-    if (lv->tile_px != 16 || y1 < y0)
-        return best;
-    tx = px >> 4;
-    hx = px & 15;
-    for (ty = y0 >> 4; ty <= (y1 >> 4); ty++) {
-        int a = attr_at(lv, tx, ty);
-        const Uint8 *hm;
-        int s;
-        if (!a)
-            continue;
-        hm = heightmap_for(a);
-        s = (ty << 4) + hm[hx];
-        if (s < best)
-            best = s;
-    }
-    return best;
+    return lv_physics_highest_surface(lv->attrs, lv->map_w, lv->map_h,
+                                      lv->tile_px, px, y0, y1);
 }
 
-static int strip_for_type(int f6)
+static int strip_by_name(const char *name)
 {
-    const char *name = NULL;
     int i;
 
-    if (f6 == 2087)
-        name = "erik";
-    else if (f6 == 2093)
-        name = "baelog";
-    else if (f6 == 2095)
-        name = "olaf";
-    if (!name)
-        return -1;
     for (i = 0; i < g_char_count; i++)
         if (strncmp(g_chars[i].name, name, strlen(name)) == 0)
             return i;
     return -1;
 }
 
+static int strip_for_type(int param1)
+{
+    if (param1 == 2087)
+        return strip_by_name("erik");
+    if (param1 == 2093)
+        return strip_by_name("baelog");
+    if (param1 == 2095)
+        return strip_by_name("olaf");
+    return -1;
+}
+
 static int floor_spawn_y(LevelInfo *lv, int cx)
 {
-    int ty, found = -1;
-
-    if (lv->tile_px != 16 || !lv->attrs)
-        return lv->height / 2;
-    /* primeiro piso a partir do meio do mapa (para baixo); senão, para cima */
-    for (ty = lv->map_h / 2; ty < lv->map_h; ty++) {
-        int a = attr_at(lv, cx >> 4, ty);
-        if (a && heightmap_for(a) != HEIGHT_EMPTY) { found = ty; break; }
-    }
-    if (found < 0) {
-        for (ty = lv->map_h / 2 - 1; ty >= 0; ty--) {
-            int a = attr_at(lv, cx >> 4, ty);
-            if (a && heightmap_for(a) != HEIGHT_EMPTY) { found = ty; break; }
-        }
-    }
-    if (found < 0)
-        return lv->height / 2;
-    return (found << 4) + heightmap_for(attr_at(lv, cx >> 4, found))[cx & 15] - PLAYER_H;
+    return lv_physics_floor_spawn_y(lv->attrs, lv->map_w, lv->map_h,
+                                    lv->tile_px, lv->height, cx, PLAYER_H);
 }
 
 static void viking_place(LevelInfo *lv, VPlayer *p, int x, int y)
@@ -828,14 +949,15 @@ static void viking_place(LevelInfo *lv, VPlayer *p, int x, int y)
 }
 
 /* Posiciona os três vikings: usa os objetos de spawn do jogo
- * (tipos 2087/2093/2095, slot = f5) e cai no piso central para os demais. */
+ * (param1 2087/2093/2095, slot = kind) e cai no piso central para os demais. */
 static void players_spawn(LevelInfo *lv)
 {
     int cx = lv->width / 2;
     int i;
 
     for (i = 0; i < VIKING_COUNT; i++) {
-        g_vikings[i].strip = i < g_char_count ? i : -1;
+        static const char *slot_names[VIKING_COUNT] = {"erik", "baelog", "olaf"};
+        g_vikings[i].strip = strip_by_name(slot_names[i]);
         g_vikings[i].x = cx - PLAYER_W / 2 + (i - 1) * 24;
         g_vikings[i].y = floor_spawn_y(lv, cx);
         g_vikings[i].vy = 0;
@@ -847,18 +969,24 @@ static void players_spawn(LevelInfo *lv)
 
         if (o->y < 0)
             continue;
-        strip = strip_for_type(o->f6);
+        strip = strip_for_type(o->param1);
         if (strip < 0)
             continue;
-        slot = (o->f5 < VIKING_COUNT) ? (int)o->f5 : 0;
+        slot = (o->kind < VIKING_COUNT) ? (int)o->kind : 0;
         viking_place(lv, &g_vikings[slot],
-                     o->x + o->w / 2 - PLAYER_W / 2, o->y + o->h - PLAYER_H);
+                     o->x - PLAYER_W / 2, o->y - PLAYER_H / 2);
         g_vikings[slot].strip = strip;
+    }
+    for (i = 0; i < VIKING_COUNT; i++) {
+        g_vikings[i].hp = 3;
+        g_vikings[i].jump_power = (i == 0) ? 12 : 9; /* Erik pula mais alto */
+        g_vikings[i].invuln = 0;
+        g_vikings[i].spawn_x = g_vikings[i].x;
+        g_vikings[i].spawn_y = g_vikings[i].y;
     }
 }
 
-static void player_update(LevelInfo *lv, VPlayer *p, int dx, int jump)
-{
+static void player_update(LevelInfo *lv, VPlayer *p, int dx, int jump){
     int feet = p->y + PLAYER_H;
 
     /* horizontal */
@@ -879,7 +1007,7 @@ static void player_update(LevelInfo *lv, VPlayer *p, int dx, int jump)
     if (p->vy > 8)
         p->vy = 8;
     if (jump && p->on_ground) {
-        p->vy = -9;
+        p->vy = -p->jump_power;
         p->on_ground = 0;
     }
     if (p->vy > 0) {
@@ -1032,6 +1160,10 @@ static int g_text_count;
 static int g_message = -1;  /* posição do texto aberto */
 static int g_near_box = -1; /* objeto InfoBox ao alcance */
 static int g_show_objects; /* overlay de depuração dos objetos */
+static int g_fly;         /* modo de depuracao: voo livre (botao R3) */
+static int g_bar_bottom;  /* barra de inventario na parte de baixo */
+static int g_inv_kinds[VIKING_COUNT][4];
+static int g_inv_count[VIKING_COUNT];
 
 static void load_texts(void)
 {
@@ -1089,18 +1221,128 @@ static int text_pos_by_index(int index)
     return -1;
 }
 
+/* Id do texto de um objeto, conforme a auditoria dos campos:
+ * kind 29/30 -> param2 integral; kind 31 -> byte baixo de param2;
+ * kind 21/24 e 36 -> nao interpretar como texto (desconhecido). */
+static int object_text_id(const LevelObject *o)
+{
+    if (o->param1 == 2087 || o->param1 == 2093 || o->param1 == 2095)
+        return -1; /* spawns de viking */
+    if (o->kind == 29 || o->kind == 30)
+        return o->param2;
+    if (o->kind == 31)
+        return o->param2 & 0xFF;
+    return -1;
+}
+
+/* Primeiro comportamento concreto confirmado pela matriz: kind 29 é a chave
+ * visual e param1 32 é a classe de item correspondente. Outros tipos ainda
+ * não entram neste caminho até terem evidência equivalente. */
+static int entity_is_key(const Entity *e)
+{
+    return e && e->active && e->def.kind == 29 && e->def.param1 == 32;
+}
+
 /* abre/fecha a mensagem do InfoBox ao alcance */
 static void operate(LevelInfo *lv)
 {
+    (void)lv;
     if (g_message >= 0) {
         g_message = -1;
         return;
     }
-    if (g_near_box >= 0 && g_near_box < lv->object_count) {
-        int pos = text_pos_by_index(lv->objects[g_near_box].f5);
-        if (pos >= 0)
-            g_message = pos;
+    if (g_near_box >= 0 && g_near_box < g_entity_count)
+    {
+        Entity *e = &g_entities[g_near_box];
+        if (entity_is_key(e)) {
+            e->active = 0;
+            g_key_count++;
+            if (g_sfx_count) {
+                int pickup = sfx_by_name("pickup");
+                if (pickup >= 0)
+                    play_sfx(pickup);
+            }
+            return;
+        }
+        if (e->text_pos >= 0)
+            g_message = e->text_pos;
     }
+}
+
+/* Atualiza uma entidade de runtime. O papel vem do asset associado ao kind
+ * (heuristica do exportador); param1 seleciona a classe. */
+enum { ENT_NONE, ENT_TAKEN, ENT_EXIT, ENT_HIT };
+
+static int entity_update(Entity *e, int role, int low_confidence, int px, int py)
+{
+    int hw, hh;
+
+    if (!e->active)
+        return ENT_NONE;
+    if (low_confidence)
+        return ENT_NONE; /* mapeamento visual fraco: desenha, mas nunca age */
+    if (e->def.param1 == 2087 || e->def.param1 == 2093 || e->def.param1 == 2095)
+        return ENT_NONE; /* spawns de viking */
+    hw = e->def.w > 0 ? e->def.w : 8;
+    hh = e->def.h > 0 ? e->def.h : 8;
+    if (abs(px - e->def.x) > hw + PLAYER_W / 2 ||
+        abs(py - e->def.y) > hh + PLAYER_H / 2)
+        return ENT_NONE;
+    if (role == ROLE_ITEM)
+        return ENT_TAKEN;
+    if (role == ROLE_DOOR)
+        return ENT_EXIT;
+    if (role == ROLE_ENEMY)
+        return ENT_HIT;
+    return ENT_NONE;
+}
+
+/* Espada do Baelog: so atinge inimigos com mapeamento confiavel. */
+static int sword_attack(int px, int py)
+{
+    int i;
+
+    for (i = 0; i < g_entity_count; i++) {
+        Entity *e = &g_entities[i];
+        int role, low;
+
+        if (!e->active)
+            continue;
+        role = (e->def.kind >= 0 && e->def.kind < 256)
+                   ? g_entity_sprites[e->def.kind].role : ROLE_OTHER;
+        low = (e->def.kind >= 0 && e->def.kind < 256)
+                  ? g_entity_sprites[e->def.kind].low_confidence : 0;
+        if (role != ROLE_ENEMY || low)
+            continue;
+        if (abs(e->def.x - px) < 28 && abs(e->def.y - py) < 28) {
+            e->active = 0;
+            if (g_sfx_sword >= 0)
+                play_sfx(g_sfx_sword);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Monta a lista de entidades de runtime a partir dos objetos do nivel. */
+static void entities_from_level(LevelInfo *lv)
+{
+    int i;
+
+    SDL_free(g_entities);
+    g_entities = SDL_calloc(lv->object_count ? lv->object_count : 1, sizeof(Entity));
+    g_entity_count = 0;
+    g_key_count = 0;
+    if (!g_entities)
+        return;
+    for (i = 0; i < lv->object_count; i++) {
+        int text = object_text_id(&lv->objects[i]);
+        Entity *e = &g_entities[g_entity_count++];
+        e->def = lv->objects[i];
+        e->active = 1;
+        e->text_pos = text >= 0 ? text_pos_by_index(text) : -1;
+    }
+    SDL_Log("entidades de runtime: %d", g_entity_count);
 }
 
 static void draw_message(SDL_Renderer *renderer)
@@ -1148,12 +1390,30 @@ static void draw_message(SDL_Renderer *renderer)
 
 /* ------------------------------------------------------------ title screen */
 
-#define STATE_TITLE 0
-#define STATE_GAME  1
+#define STATE_COPYRIGHT 0
+#define STATE_LOGO_A    1
+#define STATE_LOGO_B    2
+#define STATE_TITLE     3
+#define STATE_MENU      4
+#define STATE_GAME      5
 
-static int g_state = STATE_TITLE;
+static int g_state = STATE_COPYRIGHT;
+static Uint32 g_state_start;
+static int g_paused;      /* overlay de pausa durante o jogo */
+static int g_inventory;   /* tela de inventario */
+static int g_overlay_sel;
 static SDL_Texture *g_title_texture;
 static LevelInfo g_title_info;
+static SDL_Texture *g_logo_a_texture;
+static LevelInfo g_logo_a_info;
+static SDL_Texture *g_logo_b_texture;
+static LevelInfo g_logo_b_info;
+
+static void set_state(int state)
+{
+    g_state = state;
+    g_state_start = SDL_GetTicks();
+}
 
 static void draw_text_centered(SDL_Renderer *renderer, int y, int scale, const char *text)
 {
@@ -1162,23 +1422,168 @@ static void draw_text_centered(SDL_Renderer *renderer, int y, int scale, const c
     draw_text(renderer, (SCREEN_W - w) / 2, y, scale, text);
 }
 
+static Uint32 g_title_start;
+static Uint32 g_fade_start; /* inicio do fade dos vikings ao apertar Start */
+static Uint32 g_menu_start; /* inicio da subida do logo no menu */
+
+static void draw_viking(SDL_Renderer *renderer, const char *name,
+                        int x, int y, int scale, int frame_offset)
+{
+    int i;
+    SpriteStrip *s = NULL;
+
+    for (i = 0; i < g_char_count; i++)
+        if (strncmp(g_chars[i].name, name, strlen(name)) == 0)
+            s = &g_chars[i];
+    if (!s)
+        return;
+    {
+        int frame = ((int)(SDL_GetTicks() / 150) + frame_offset) % s->frame_count;
+        SDL_Rect src = {0, frame * s->frame_h, s->frame_w, s->frame_h};
+        SDL_Rect dst = {x, y, s->frame_w * scale, s->frame_h * scale};
+        SDL_RenderCopyEx(renderer, s->texture, &src, &dst, 0, NULL, SDL_FLIP_NONE);
+    }
+}
+
+static void draw_level_screen(SDL_Renderer *renderer, SDL_Texture *tex, LevelInfo *li, int viking_y)
+{
+    SDL_Rect dst;
+    int scale;
+
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    if (tex && li->width > 0 && li->height > 0) {
+        scale = SCREEN_W / li->width;
+        if (SCREEN_H / li->height < scale)
+            scale = SCREEN_H / li->height;
+        if (scale < 1)
+            scale = 1;
+        dst.w = li->width * scale;
+        dst.h = li->height * scale;
+        dst.x = (SCREEN_W - dst.w) / 2;
+        dst.y = (SCREEN_H - dst.h) / 2;
+        SDL_RenderCopy(renderer, tex, NULL, &dst);
+    }
+    if (viking_y >= 0) {
+        draw_viking(renderer, "erik", 320, viking_y, 2, 0);
+        draw_viking(renderer, "baelog", 520, viking_y, 2, 20);
+        draw_viking(renderer, "olaf", 720, viking_y, 2, 40);
+    }
+}
+
+/* tela 0: copyright */
+static void draw_copyright(SDL_Renderer *renderer)
+{
+    static const char *lines[] = {
+        "THE LOST VIKINGS II", "COPYRIGHT 1995", "INTERPLAY PRODUCTIONS",
+        "BLIZZARD ENTERTAINMENT", "", "DEVELOPED BY", "BLIZZARD ENTERTAINMENT",
+        "", "PRODUCED AND DISTRIBUTED BY", "INTERPLAY PRODUCTIONS", "",
+        "LICENSED BY NINTENDO",
+    };
+    int i;
+    int count = (int)(sizeof(lines) / sizeof(lines[0]));
+
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    for (i = 0; i < count; i++)
+        if (lines[i][0])
+            draw_text_centered(renderer, 120 + i * 36, 2, lines[i]);
+    draw_viking(renderer, "erik", 120, 460, 2, 0);
+    draw_viking(renderer, "fang", 620, 120, 2, 30);
+}
+
+static Uint32 title_clock(void)
+{
+    if (g_title_start == 0)
+        g_title_start = SDL_GetTicks();
+    return SDL_GetTicks() - g_title_start;
+}
+
+/* queda do logo (ease-in por gravidade) e tremor no impacto */
+static void logo_motion(Uint32 t, int rest_y, int *logo_y, int *sx, int *sy)
+{
+    *logo_y = rest_y;
+    *sx = *sy = 0;
+    if (t < 400) {
+        double p = t / 400.0;
+        *logo_y = -128 + (int)((128 + rest_y) * p * p);
+    } else if (t < 700) {
+        int k = (int)(700 - t) / 6;
+        *sx = ((t / 16) & 1) ? k : -k;
+        *sy = ((t / 24) & 1) ? -k : k;
+    }
+}
+
+static void draw_logo_tex(SDL_Renderer *renderer, int y, int sx, int sy)
+{
+    SDL_Rect r;
+
+    if (!g_ui_logo.texture)
+        return;
+    r.w = g_ui_logo.w * 2;
+    r.h = g_ui_logo.h * 2;
+    r.x = (SCREEN_W - r.w) / 2 + sx;
+    r.y = y + sy;
+    SDL_RenderCopy(renderer, g_ui_logo.texture, NULL, &r);
+}
+
+static void draw_logo(SDL_Renderer *renderer, Uint32 t, int sx, int sy, int rest_y)
+{
+    int logo_y;
+    int dx, dy;
+
+    logo_motion(t, rest_y, &logo_y, &dx, &dy);
+    draw_logo_tex(renderer, logo_y, sx + dx, sy + dy);
+}
+
+/* tela 1: vikings + logo + PRESS START */
 static void draw_title(SDL_Renderer *renderer)
 {
+    Uint32 t = title_clock();
     SDL_Rect dst;
 
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     if (g_title_texture) {
         int scale = 2;
+        int alpha = 255;
+        if (g_fade_start) {
+            Uint32 fade = SDL_GetTicks() - g_fade_start;
+            alpha = fade >= 500 ? 0 : 255 - (int)(fade * 255 / 500);
+        }
+        SDL_SetTextureAlphaMod(g_title_texture, (Uint8)alpha);
         dst.w = g_title_info.width * scale;
         dst.h = g_title_info.height * scale;
         dst.x = (SCREEN_W - dst.w) / 2;
-        dst.y = 90;
+        dst.y = 10;
         SDL_RenderCopy(renderer, g_title_texture, NULL, &dst);
     }
-    draw_text_centered(renderer, 24, 4, "THE LOST VIKINGS 2");
+    draw_logo(renderer, t, 0, 0, 500);
     if ((SDL_GetTicks() / 500) & 1)
-        draw_text_centered(renderer, SCREEN_H - 72, 2, "PRESS START");
+        draw_text_centered(renderer, 650, 2, "PRESS START");
+}
+
+/* tela 2: menu principal */
+static void draw_menu(SDL_Renderer *renderer)
+{
+    static const char *items[] = {"NEW GAME", "OPTIONS", "PASSWORD"};
+    Uint32 t = SDL_GetTicks() - g_menu_start;
+    int logo_y = 60;
+    int i;
+
+    if (t < 400) /* sobe do rodape (press start) para o topo */
+        logo_y = 500 + (60 - 500) * (int)t / 400;
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    draw_logo_tex(renderer, logo_y, 0, 0);
+    for (i = 0; i < 3; i++)
+        draw_text_centered(renderer, 400 + i * 40, 2, items[i]);
+    if (g_ui_cursor.texture) {
+        int w = (int)strlen(items[g_menu]) * 8 * 2;
+        SDL_Rect r = {(SCREEN_W - w) / 2 - 44, 400 + g_menu * 40 - 8,
+                      g_ui_cursor.w * 2, g_ui_cursor.h * 2};
+        SDL_RenderCopy(renderer, g_ui_cursor.texture, NULL, &r);
+    }
 }
 
 /* ------------------------------------------------------------------ movies */
@@ -1222,12 +1627,35 @@ static void movie_audio_stop(void)
 }
 
 /* toca um filme VBV1 (B/Start/Esc pulam) */
+/* Calcula o enquadramento do filme: preenche a tela e corta o excesso no centro. */
+static void movie_viewport(int w, int h, SDL_Rect *src, SDL_Rect *dst)
+{
+    int scale = SCREEN_W / w;
+
+    if (SCREEN_H / h > scale)
+        scale = SCREEN_H / h;
+    if (scale < 1)
+        scale = 1;
+    src->w = SCREEN_W / scale;
+    src->h = SCREEN_H / scale;
+    if (src->w > w)
+        src->w = w;
+    if (src->h > h)
+        src->h = h;
+    src->x = (w - src->w) / 2;
+    src->y = (h - src->h) / 2;
+    dst->w = src->w * scale;
+    dst->h = src->h * scale;
+    dst->x = (SCREEN_W - dst->w) / 2;
+    dst->y = (SCREEN_H - dst->h) / 2;
+}
+
 static void play_movie(SDL_Renderer *renderer, const char *path)
 {
     VbMovie movie;
     SDL_Texture *texture;
     Uint32 *argb;
-    SDL_Rect dst;
+    SDL_Rect dst, src_rect;
     Uint32 start, elapsed = 0;
     int scale, w, h, was_paused;
 
@@ -1248,25 +1676,26 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
         vb_close(&movie);
         return;
     }
-    scale = SCREEN_W / w;
-    if (SCREEN_H / h < scale)
-        scale = SCREEN_H / h;
-    if (scale < 1)
-        scale = 1;
-    dst.w = w * scale;
-    dst.h = h * scale;
-    dst.x = (SCREEN_W - dst.w) / 2;
-    dst.y = (SCREEN_H - dst.h) / 2;
+    /* preenche a tela: escala pelo maior fator e corta o excesso no centro */
+    movie_viewport(w, h, &src_rect, &dst);
 
     was_paused = g_music_paused;
     g_music_paused = 1;
+    if (g_audio) { /* corta SFX pendentes para nao vazar sobre o filme */
+        int v;
+        SDL_LockAudioDevice(g_audio);
+        for (v = 0; v < MAX_VOICES; v++)
+            g_voices[v].active = 0;
+        SDL_UnlockAudioDevice(g_audio);
+    }
     movie_audio_start(movie.audio, movie.audio_size, movie.rate);
 
     start = SDL_GetTicks();
+    elapsed = 0;
     for (;;) {
         SDL_Event ev;
-        Uint32 dur = vb_next_frame(&movie);
         int skip = 0;
+        Uint32 dur = vb_next_frame(&movie);
 
         if (dur == 0)
             break;
@@ -1274,7 +1703,7 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
         SDL_UpdateTexture(texture, NULL, argb, w * 4);
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
-        SDL_RenderCopy(renderer, texture, NULL, &dst);
+        SDL_RenderCopy(renderer, texture, &src_rect, &dst);
         SDL_RenderPresent(renderer);
         elapsed += dur;
         while ((SDL_GetTicks() - start) < elapsed) {
@@ -1301,6 +1730,482 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
     vb_close(&movie);
 }
 
+/* ------------------------------------------------------------------- overlay */
+
+enum { OVL_NONE, OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_BAR, OVL_QUIT };
+
+static int g_pause_on_menu = 1;
+
+static int overlay_key(int sym)
+{
+    static const int actions[] = {OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_BAR,
+                                  OVL_QUIT};
+
+    if (sym == SDLK_UP) {
+        g_overlay_sel = (g_overlay_sel + 6) % 7;
+        return OVL_NONE;
+    }
+    if (sym == SDLK_DOWN) {
+        g_overlay_sel = (g_overlay_sel + 1) % 7;
+        return OVL_NONE;
+    }
+    if (sym == SDLK_ESCAPE || sym == SDLK_b)
+        return OVL_RESUME;
+    if (sym == SDLK_RETURN || sym == SDLK_SPACE || sym == SDLK_a)
+        return actions[g_overlay_sel];
+    return OVL_NONE;
+}
+
+static int overlay_sym_for_button(int b)
+{
+    if (b == 13 || b == 8) return SDLK_UP;   /* d-pad cima / ZL: item anterior */
+    if (b == 15) return SDLK_DOWN;           /* d-pad baixo */
+    if (b == 9) return SDLK_a;               /* ZR: OK */
+    if (b == 0) return SDLK_a;
+    if (b == 1) return SDLK_b;
+    return 0;
+}
+
+static void overlay_apply(int act, int *done, int *reload, int *current)
+{
+    if (act == OVL_RESUME) {
+        g_paused = 0;
+    } else if (act == OVL_MUSIC) {
+        g_music_paused = !g_music_paused;
+    } else if (act == OVL_PREV && *current > 0) {
+        (*current)--;
+        *reload = 1;
+        g_paused = 0;
+    } else if (act == OVL_NEXT) {
+        *current = next_level_index(*current);
+        *reload = 1;
+        g_paused = 0;
+    } else if (act == OVL_PAUSEOPT) {
+        g_pause_on_menu = !g_pause_on_menu;
+    } else if (act == OVL_BAR) {
+        g_bar_bottom = !g_bar_bottom;
+    } else if (act == OVL_QUIT) {
+        *done = 1;
+    }
+}
+
+/* demo do SNES: telas de cutscene de intro, uma por vez (A avanca) */
+static void play_snes_intro(SDL_Renderer *renderer)
+{
+    SDL_Texture *screens[2];
+    LevelInfo infos[2];
+    int count = 0, i;
+
+    for (i = 0; i < g_level_count && count < 2; i++) {
+        if (strcmp(g_levels[i].short_name, "cutscene_intro_viking_ship") == 0 ||
+            strcmp(g_levels[i].short_name, "cutscene_intro_prison") == 0) {
+            screens[count] = load_level(renderer, i, &infos[count]);
+            count++;
+        }
+    }
+    for (i = 0; i < count; i++) {
+        Uint32 start = SDL_GetTicks();
+        int advance = 0;
+        while (!advance) {
+            SDL_Event ev;
+            draw_level_screen(renderer, screens[i], &infos[i], -1);
+            SDL_RenderPresent(renderer);
+            while (SDL_PollEvent(&ev)) {
+                if (ev.type == SDL_KEYDOWN || ev.type == SDL_JOYBUTTONDOWN)
+                    advance = 1;
+            }
+            if (SDL_GetTicks() - start > 5000)
+                advance = 1;
+            SDL_Delay(16);
+        }
+        if (screens[i])
+            SDL_DestroyTexture(screens[i]);
+        SDL_free(infos[i].attrs);
+        SDL_free(infos[i].objects);
+    }
+}
+
+static void draw_inventory(SDL_Renderer *renderer)
+{
+    static const char *names[] = {"ERIK", "BALEOG", "OLAF"};
+    SDL_Rect panel = {SCREEN_W / 2 - 300, 120, 600, 420};
+    int i, s;
+
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 210);
+    SDL_RenderFillRect(renderer, &panel);
+    SDL_SetRenderDrawColor(renderer, 220, 220, 220, 255);
+    SDL_RenderDrawRect(renderer, &panel);
+    draw_text_centered(renderer, panel.y + 16, 2, "INVENTARIO");
+    for (i = 0; i < 3; i++) {
+        int cx = panel.x + 70 + i * 170;
+        draw_text(renderer, cx, panel.y + 70, 2, names[i]);
+        for (s = 0; s < 4; s++) {
+            SDL_Rect slot = {cx, panel.y + 110 + s * 62, 44, 44};
+            SDL_SetRenderDrawColor(renderer, 90, 90, 90, 255);
+            SDL_RenderDrawRect(renderer, &slot);
+        }
+    }
+    draw_text_centered(renderer, panel.y + panel.h - 36, 2, "B FECHA");
+}
+
+#define BAR_H 64
+
+/* Guarda o item coletado no inventario do viking ativo (max. 4 slots). */
+static void inventory_add(int kind)
+{
+    int slot = g_inv_count[g_active];
+
+    if (slot < 4) {
+        g_inv_kinds[g_active][slot] = kind;
+        g_inv_count[g_active]++;
+    }
+    g_key_count++;
+}
+
+static void draw_inventory_bar(SDL_Renderer *renderer)
+{
+    static const char *names[] = {"ERIK", "BALEOG", "OLAF"};
+    int y = g_bar_bottom ? SCREEN_H - BAR_H : 0;
+    SDL_Rect bar = {0, y, SCREEN_W, BAR_H};
+    int i, j;
+    char line[32];
+
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 190);
+    SDL_RenderFillRect(renderer, &bar);
+    SDL_SetRenderDrawColor(renderer, 70, 70, 70, 255);
+    SDL_RenderDrawRect(renderer, &bar);
+    for (i = 0; i < 3; i++) {
+        int x0 = 24 + i * 250;
+        draw_text(renderer, x0, y + 4, 1, names[i]);
+        for (j = 0; j < 4; j++) { /* 2x2 */
+            int cx = x0 + 52 + (j % 2) * 30;
+            int cy = y + 8 + (j / 2) * 28;
+            SDL_Rect slot = {cx, cy, 26, 26};
+            SDL_SetRenderDrawColor(renderer, 90, 90, 90, 255);
+            SDL_RenderDrawRect(renderer, &slot);
+            if (j < g_inv_count[i]) {
+                EntitySprite *es = &g_entity_sprites[g_inv_kinds[i][j]];
+                if (es->texture)
+                    SDL_RenderCopy(renderer, es->texture, NULL, &slot);
+            }
+        }
+    }
+    snprintf(line, sizeof(line), "CHAVES %d", g_key_count);
+    draw_text(renderer, SCREEN_W - 190, y + 24, 2, line);
+}
+
+static void draw_overlay(SDL_Renderer *renderer)
+{
+    static const char *items[] = {"CONTINUAR", "MUSICA", "NIVEL ANTERIOR", "NIVEL PROXIMO", "PAUSA NO MENU", "BARRA EMBAIXO", "SAIR"};
+    SDL_Rect panel = {SCREEN_W / 2 - 240, 90, 480, 520};
+    int i;
+
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 210);
+    SDL_RenderFillRect(renderer, &panel);
+    SDL_SetRenderDrawColor(renderer, 220, 220, 220, 255);
+    SDL_RenderDrawRect(renderer, &panel);
+    draw_text_centered(renderer, panel.y + 16, 2, "PAUSA");
+    for (i = 0; i < 7; i++) {
+        const char *label = items[i];
+        int y = panel.y + 64 + i * 48;
+        int w;
+        SDL_Rect r;
+        if (i == 1)
+            label = g_music_paused ? "MUSICA OFF" : "MUSICA ON";
+        else if (i == 4)
+            label = g_pause_on_menu ? "PAUSA NO MENU ON" : "PAUSA NO MENU OFF";
+        else if (i == 5)
+            label = g_bar_bottom ? "BARRA EMBAIXO ON" : "BARRA EMBAIXO OFF";
+        draw_text_centered(renderer, y, 2, label);
+        if (i == g_overlay_sel) {
+            w = (int)strlen(label) * 8 * 2;
+            r.x = (SCREEN_W - w) / 2 - 36;
+            r.y = y - 4;
+            r.w = 20;
+            r.h = 20;
+            SDL_SetRenderDrawColor(renderer, 255, 220, 60, 255);
+            SDL_RenderFillRect(renderer, &r);
+        }
+    }
+}
+
+/* ------------------------------------------------------------ self-test */
+
+#define ST_CHECK(cond, label) do { \
+    checks++; \
+    if (cond) { \
+        if (out) fprintf(out, "PASS %s\n", label); \
+    } else { \
+        fails++; \
+        if (out) fprintf(out, "FAIL %s\n", label); \
+    } \
+} while (0)
+
+/* Roda com o arquivo-sinal no SD: valida decodificador VB, textos, colisao e
+ * montagem de entidades, grava selftest.log e encerra sem abrir janela. */
+static int run_self_test(void)
+{
+    FILE *out = fopen(ASSET_ROOT "/selftest.log", "w");
+    int checks = 0, fails = 0;
+
+    snprintf(g_root, sizeof(g_root), "%s", ASSET_ROOT);
+    load_texts();
+
+    /* VBV1: hashes de referencia (validados contra a implementacao Python) */
+    {
+        VbMovie m;
+        if (vb_open(&m, ASSET_ROOT "/assets/fmv/intro.vb")) {
+            static const Uint32 want[] = {
+                0x12eb0089u, 0xff33b288u, 0x575ae47bu, 0x44cd6676u,
+                0xf914d21du, 0x72dc92dau, 0x860e6e2cu, 0x24bf1c87u,
+                0x55f374a1u, 0xba22d6f5u, 0xaf5bd73fu, 0xad18d1fcu,
+                0xd8c30ff2u,
+            };
+            int frames = 0, total = 0, wi = 0;
+            for (;;) {
+                int dur = vb_next_frame(&m);
+                char label[64];
+                if (!dur)
+                    break;
+                if (frames % 100 == 0 && wi < (int)(sizeof(want) / sizeof(want[0]))) {
+                    Uint32 hash = 2166136261u;
+                    int i;
+                    for (i = 0; i < m.width * m.height; i++) {
+                        hash ^= m.frame[i];
+                        hash *= 16777619u;
+                    }
+                    snprintf(label, sizeof(label), "vb hash quadro %d", frames);
+                    ST_CHECK(hash == want[wi], label);
+                    wi++;
+                }
+                frames++;
+                total += dur;
+            }
+            ST_CHECK(frames == 1205, "vb total de quadros");
+            ST_CHECK(total == 100416, "vb duracao total");
+            ST_CHECK(fabs(m.audio_size / (double)m.rate - total / 1000.0) < 1.0,
+                     "vb audio acompanha o video");
+            vb_close(&m);
+        } else {
+            ST_CHECK(0, "vb abre intro.vb");
+        }
+    }
+
+    /* textos dos objetos */
+    {
+        LevelObject o;
+        memset(&o, 0, sizeof(o));
+        o.kind = 29;
+        o.param2 = 123;
+        ST_CHECK(object_text_id(&o) == 123, "texto kind 29 = param2");
+        o.kind = 31;
+        o.param2 = 0x0106;
+        ST_CHECK(object_text_id(&o) == 6, "texto kind 31 = byte baixo");
+        o.kind = 21;
+        ST_CHECK(object_text_id(&o) == -1, "kind 21 sem texto");
+        o.kind = 30;
+        o.param1 = 2087;
+        ST_CHECK(object_text_id(&o) == -1, "spawn sem texto");
+    }
+
+    /* colisao */
+    {
+        LevelInfo lv;
+        Uint16 attrs[16];
+        memset(&lv, 0, sizeof(lv));
+        memset(attrs, 0, sizeof(attrs));
+        lv.tile_px = 16;
+        lv.map_w = 4;
+        lv.map_h = 4;
+        lv.attrs = attrs;
+        attrs[1 * 4 + 1] = 0x01; /* chao plano no tile (1,1) */
+        ST_CHECK(highest_surface(&lv, 16, 0, 31) == 16, "colisao chao plano");
+        ST_CHECK(highest_surface(&lv, 16, 0, 15) == 0x7FFFFFFF, "colisao vazio");
+        attrs[2 * 4 + 2] = 0x30; /* rampa 45 graus */
+        ST_CHECK(highest_surface(&lv, 32, 32, 47) == 32 + 1,
+                 "colisao rampa x0");
+        ST_CHECK(highest_surface(&lv, 47, 32, 47) == 32 + 16,
+                 "colisao rampa x15");
+    }
+
+    /* montagem de entidades */
+    {
+        LevelInfo lv;
+        LevelObject objs[3];
+        memset(&lv, 0, sizeof(lv));
+        memset(objs, 0, sizeof(objs));
+        lv.objects = objs;
+        lv.object_count = 3;
+        objs[0].kind = 31;
+        objs[0].param2 = 6;
+        objs[1].kind = 29;
+        objs[1].param2 = 8;
+        objs[2].kind = 21;
+        entities_from_level(&lv);
+        ST_CHECK(g_entity_count == 3, "entidades montadas");
+        ST_CHECK(g_entities[0].text_pos == text_pos_by_index(6), "entidade 0 texto");
+        ST_CHECK(g_entities[2].text_pos == -1, "entidade 2 sem texto");
+        SDL_free(g_entities);
+        g_entities = NULL;
+        g_entity_count = 0;
+    }
+
+    /* navegacao do overlay */
+    {
+        int saved = g_overlay_sel;
+        g_overlay_sel = 0;
+        ST_CHECK(overlay_key(SDLK_UP) == OVL_NONE && g_overlay_sel == 6, "overlay sobe (wrap)");
+        ST_CHECK(overlay_key(SDLK_DOWN) == OVL_NONE && g_overlay_sel == 0, "overlay desce (wrap)");
+        ST_CHECK(overlay_key(SDLK_b) == OVL_RESUME, "overlay B fecha");
+        g_overlay_sel = 0;
+        ST_CHECK(overlay_key(SDLK_a) == OVL_RESUME, "overlay A no item 0 continua");
+        g_overlay_sel = saved;
+    }
+
+    /* enquadramento do filme */
+    {
+        SDL_Rect s, d;
+        movie_viewport(320, 240, &s, &d);
+        ST_CHECK(s.x == 0 && s.y == 30 && s.w == 320 && s.h == 180,
+                 "viewport 320x240 corta 30 linhas");
+        ST_CHECK(d.x == 0 && d.y == 0 && d.w == SCREEN_W && d.h == SCREEN_H,
+                 "viewport 320x240 preenche a tela");
+        movie_viewport(640, 480, &s, &d);
+        ST_CHECK(s.x == 0 && s.y == 60 && s.w == 640 && s.h == 360,
+                 "viewport 640x480 corta 60 linhas");
+        movie_viewport(SCREEN_W, SCREEN_H, &s, &d);
+        ST_CHECK(s.x == 0 && s.y == 0 && s.w == SCREEN_W && s.h == SCREEN_H,
+                 "viewport nativo sem corte");
+    }
+
+    /* progressao e acoes do overlay */
+    {
+        int saved_count = g_level_count;
+        LevelEntry saved[3];
+
+        memcpy(saved, g_levels, sizeof(saved));
+        g_level_count = 3;
+        memset(g_levels, 0, sizeof(saved));
+        g_levels[0].id = 10;
+        g_levels[0].next = 30;
+        g_levels[1].id = 20;
+        g_levels[1].next = -1;
+        g_levels[2].id = 30;
+        g_levels[2].next = 20;
+        ST_CHECK(next_level_index(0) == 2, "progressao segue next_level");
+        ST_CHECK(next_level_index(2) == 1, "progressao volta pelo next");
+        g_levels[1].next = 99;
+        ST_CHECK(next_level_index(1) == 2, "progressao cai no proximo do diretorio");
+        memcpy(g_levels, saved, sizeof(saved));
+        g_level_count = saved_count;
+    }
+    {
+        int done = 0, reload = 0, cur = 0;
+        int saved_pause = g_pause_on_menu, saved_paused = g_paused, saved_music = g_music_paused;
+        g_paused = 1;
+        overlay_apply(OVL_RESUME, &done, &reload, &cur);
+        ST_CHECK(g_paused == 0, "overlay CONTINUAR despausa");
+        overlay_apply(OVL_PAUSEOPT, &done, &reload, &cur);
+        ST_CHECK(g_pause_on_menu != saved_pause, "overlay alterna PAUSA NO MENU");
+        overlay_apply(OVL_MUSIC, &done, &reload, &cur);
+        ST_CHECK(g_music_paused != saved_music, "overlay alterna MUSICA");
+        ST_CHECK(done == 0, "overlay nao sai do jogo");
+        g_pause_on_menu = saved_pause;
+        g_paused = saved_paused;
+        g_music_paused = saved_music;
+    }
+
+    /* inventario */
+    {
+        int saved_active = g_active, saved_keys = g_key_count;
+        int saved_count[VIKING_COUNT];
+        int saved_kinds[VIKING_COUNT][4];
+        int i;
+
+        memcpy(saved_count, g_inv_count, sizeof(saved_count));
+        memcpy(saved_kinds, g_inv_kinds, sizeof(saved_kinds));
+        memset(g_inv_count, 0, sizeof(g_inv_count));
+        g_key_count = 0;
+        g_active = 1;
+        inventory_add(10);
+        inventory_add(11);
+        ST_CHECK(g_inv_count[1] == 2 && g_key_count == 2, "inventario guarda itens");
+        ST_CHECK(g_inv_kinds[1][0] == 10 && g_inv_kinds[1][1] == 11, "inventario preserva ordem");
+        inventory_add(12);
+        inventory_add(13);
+        inventory_add(14); /* excede 4 slots */
+        ST_CHECK(g_inv_count[1] == 4, "inventario limita a 4 slots");
+        ST_CHECK(g_key_count == 5, "contador de chaves nao e limitado");
+        memcpy(g_inv_count, saved_count, sizeof(saved_count));
+        memcpy(g_inv_kinds, saved_kinds, sizeof(saved_kinds));
+        g_key_count = saved_keys;
+        g_active = saved_active;
+    }
+
+    /* mapeamento de baixa confianca nunca age */
+    {
+        Entity e;
+        memset(&e, 0, sizeof(e));
+        e.active = 1;
+        e.def.x = 100;
+        e.def.y = 100;
+        e.def.w = 8;
+        e.def.h = 8;
+        ST_CHECK(entity_update(&e, ROLE_ITEM, 1, 100, 100) == ENT_NONE,
+                 "baixa confianca nao coleta");
+        ST_CHECK(entity_update(&e, ROLE_ITEM, 0, 100, 100) == ENT_TAKEN,
+                 "alta confianca coleta");
+        ST_CHECK(entity_update(&e, ROLE_ENEMY, 1, 100, 100) == ENT_NONE,
+                 "baixa confianca nao fere");
+        ST_CHECK(entity_update(&e, ROLE_ENEMY, 0, 100, 100) == ENT_HIT,
+                 "alta confianca fere");
+    }
+
+    /* espada so atinge mapeamento confiavel */
+    {
+        EntitySprite saved255 = g_entity_sprites[255], saved254 = g_entity_sprites[254];
+        Entity *saved = g_entities;
+        int saved_count = g_entity_count;
+        Entity list[2];
+
+        memset(list, 0, sizeof(list));
+        memset(&g_entity_sprites[255], 0, sizeof(EntitySprite));
+        memset(&g_entity_sprites[254], 0, sizeof(EntitySprite));
+        g_entity_sprites[255].role = ROLE_ENEMY;
+        g_entity_sprites[255].low_confidence = 1;
+        g_entity_sprites[254].role = ROLE_ENEMY;
+        g_entity_sprites[254].low_confidence = 0;
+        list[0].active = 1;
+        list[0].def.kind = 255;
+        list[0].def.x = 50;
+        list[0].def.y = 50;
+        list[1].active = 1;
+        list[1].def.kind = 254;
+        list[1].def.x = 50;
+        list[1].def.y = 50;
+        g_entities = list;
+        g_entity_count = 2;
+        ST_CHECK(sword_attack(50, 50) == 1 && list[0].active == 1 && list[1].active == 0,
+                 "espada ignora baixa confianca");
+        g_entities = saved;
+        g_entity_count = saved_count;
+        g_entity_sprites[255] = saved255;
+        g_entity_sprites[254] = saved254;
+    }
+
+    if (out) {
+        fprintf(out, "RESUMO: %d checks, %d falhas\n", checks, fails);
+        fclose(out);
+    }
+    SDL_Log("selftest: %d checks, %d falhas", checks, fails);
+    return fails;
+}
+
+#undef ST_CHECK
+
 int main(int argc, char *argv[])
 {
     SDL_Window *window;
@@ -1318,6 +2223,17 @@ int main(int argc, char *argv[])
     (void)argv;
 
     open_log();
+    {
+        FILE *flag = fopen(ASSET_ROOT "/selftest.flag", "r");
+        if (flag) {
+            int fails;
+            fclose(flag);
+            fails = run_self_test();
+            if (g_log)
+                fclose(g_log);
+            return fails ? 1 : 0;
+        }
+    }
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK) < 0) {
         SDL_Log("SDL_Init: %s", SDL_GetError());
@@ -1347,33 +2263,37 @@ int main(int argc, char *argv[])
     else {
         int i;
         for (i = 0; i < g_level_count; i++) {
-            if (strcmp(g_levels[i].short_name, "menu") == 0) {
+            if (strcmp(g_levels[i].short_name, "menu") == 0)
                 g_title_texture = load_level(renderer, i, &g_title_info);
-                break;
-            }
+            else if (strcmp(g_levels[i].short_name, "logo_interplay_initial") == 0)
+                g_logo_a_texture = load_level(renderer, i, &g_logo_a_info);
+            else if (strcmp(g_levels[i].short_name, "logo_blizzard") == 0)
+                g_logo_b_texture = load_level(renderer, i, &g_logo_b_info);
         }
     }
     if (texture)
         players_spawn(&info);
     if (list_sprites())
         load_sprites(renderer);
+    load_entity_sprites(renderer);
     load_font(renderer);
+    load_ui(renderer);
     load_texts();
     if (list_sfx()) {
         g_sfx_land = sfx_by_name("blkland");
         g_sfx_hit = sfx_by_name("vikhit");
+        g_sfx_pickup = sfx_by_name("pickup");
+        g_sfx_sword = sfx_by_name("swrdsw2");
         SDL_Log("%d SFX disponiveis", g_sfx_count);
     }
     if (list_music())
         play_music(0);
-    if (g_sfx_count && g_audio) { /* teste rápido do mixer de SFX */
-        g_sfx_index = 0;
-        play_sfx(0);
-    }
 
     while (!done) {
         int reload = 0;
         int want_movie = 0;
+        int want_snes_intro = 0;
+        int movie_then_game = 0;
 
         while (SDL_PollEvent(&event)) {
             switch (event.type) {
@@ -1381,16 +2301,53 @@ int main(int argc, char *argv[])
                 done = 1;
                 break;
             case SDL_KEYDOWN:
+                if (g_state == STATE_COPYRIGHT || g_state == STATE_LOGO_A || g_state == STATE_LOGO_B) {
+                    if (event.key.keysym.sym == SDLK_ESCAPE)
+                        done = 1;
+                    else if (g_state == STATE_COPYRIGHT)
+                        set_state(STATE_LOGO_A);
+                    else if (g_state == STATE_LOGO_A)
+                        set_state(STATE_LOGO_B);
+                    else {
+                        g_title_start = 0;
+                        set_state(STATE_TITLE);
+                        want_movie = 1;
+                    }
+                    break;
+                }
                 if (g_state == STATE_TITLE) {
                     int sym = event.key.keysym.sym;
                     if (sym == SDLK_RETURN || sym == SDLK_SPACE || sym == SDLK_a) {
-                        g_state = STATE_GAME;
-                        reload = 1;
+                        if (!g_fade_start)
+                            g_fade_start = SDL_GetTicks();
                     } else if (sym == SDLK_v) {
                         want_movie = 1;
+                    } else if (sym == SDLK_s) {
+                        want_snes_intro = 1;
                     } else if (sym == SDLK_ESCAPE) {
                         done = 1;
                     }
+                    break;
+                }
+                if (g_state == STATE_MENU) {
+                    int sym = event.key.keysym.sym;
+                    if (sym == SDLK_UP) {
+                        g_menu = (g_menu + 2) % 3;
+                    } else if (sym == SDLK_DOWN) {
+                        g_menu = (g_menu + 1) % 3;
+                    } else if (sym == SDLK_RETURN || sym == SDLK_SPACE || sym == SDLK_a) {
+                        if (g_menu == 0) {
+                            set_state(STATE_GAME);
+                            reload = 1;
+                        }
+                    } else if (sym == SDLK_ESCAPE || sym == SDLK_b) {
+                        g_state = STATE_TITLE;
+                        g_title_start = 0;
+                    }
+                    break;
+                }
+                if (g_paused) {
+                    overlay_apply(overlay_key(event.key.keysym.sym), &done, &reload, &current);
                     break;
                 }
                 switch (event.key.keysym.sym) {
@@ -1438,40 +2395,80 @@ int main(int argc, char *argv[])
             case SDL_JOYBUTTONDOWN:
                 if (event.jbutton.which == 0) {
                     int b = event.jbutton.button;
-                    if (g_state == STATE_TITLE) {
+                    if (g_state == STATE_COPYRIGHT || g_state == STATE_LOGO_A || g_state == STATE_LOGO_B) {
                         if (b == 0 || b == 10) {
-                            g_state = STATE_GAME;
-                            reload = 1;
-                        } else if (b == 3) {
-                            want_movie = 1;
+                            if (g_state == STATE_COPYRIGHT)
+                                set_state(STATE_LOGO_A);
+                            else if (g_state == STATE_LOGO_A)
+                                set_state(STATE_LOGO_B);
+                            else {
+                                g_title_start = 0;
+                                set_state(STATE_TITLE);
+                                want_movie = 1;
+                            }
                         }
                         break;
                     }
-                    if (b == 10) { /* (+) */
-                        done = 1;
-                    } else if (b == 11) { /* (-) */
-                        g_music_paused = !g_music_paused;
-                    } else if (b == 0) { /* (A): opera */
-                        operate(&info);
-                    } else if (b == 2) { /* (X) */
-                        if (g_sfx_count) {
-                            g_sfx_index = (g_sfx_index + 1) % g_sfx_count;
-                            play_sfx(g_sfx_index);
+                    if (g_state == STATE_TITLE) {
+                        if (b == 0 || b == 10) {
+                            if (!g_fade_start)
+                                g_fade_start = SDL_GetTicks();
+                        } else if (b == 3) { /* dev: intro DOS */
+                            want_movie = 1;
+                        } else if (b == 2) { /* dev: intro SNES */
+                            want_snes_intro = 1;
                         }
-                    } else if (b == 8) { /* (ZL) */
-                        play_music((g_music_index - 1 + g_track_count) % g_track_count);
-                    } else if (b == 9) { /* (ZR) */
-                        play_music((g_music_index + 1) % g_track_count);
-                    } else if (b == 6 && current > 0) { /* (L) */
+                        break;
+                    }
+                    if (g_state == STATE_MENU) {
+                        if (b == 13 || b == 8) { /* cima / ZL */
+                            g_menu = (g_menu + 2) % 3;
+                        } else if (b == 15) { /* baixo */
+                            g_menu = (g_menu + 1) % 3;
+                        } else if (b == 0 || b == 10 || b == 9) { /* A / Start / ZR (OK) */
+                            if (g_menu == 0) {
+                                set_state(STATE_GAME);
+                                reload = 1;
+                            }
+                        } else if (b == 1) { /* (B): volta */
+                            g_state = STATE_TITLE;
+                            g_title_start = 0;
+                        }
+                        break;
+                    }
+                    if (b == 10 || b == 11) { /* (+)/(-): abrem e fecham o menu */
+                        g_paused = !g_paused;
+                        g_overlay_sel = 0;
+                        g_inventory = 0;
+                        if (g_paused)
+                            g_message = -1;
+                    } else if (b == 3) { /* (Y): inventario */
+                        g_inventory = !g_inventory;
+                        g_paused = 0;
+                        if (g_inventory)
+                            g_message = -1;
+                    } else if (g_paused) {
+                        int sym = overlay_sym_for_button(b);
+                        if (sym)
+                            overlay_apply(overlay_key(sym), &done, &reload, &current);
+                    } else if (g_inventory) {
+                        if (b == 1)
+                            g_inventory = 0;
+                    } else if (g_message >= 0) { /* mensagem aberta: A/B fecha */
+                        if (b == 0 || b == 1)
+                            g_message = -1;
+                    } else if (b == 0 || b == 2) { /* (A)/(X): opera / fala */
+                        operate(&info);
+                    } else if (b == 8 && current > 0) { /* (ZL): nivel anterior */
                         current--;
                         reload = 1;
-                    } else if (b == 7) { /* (R): segue next_level do jogo */
+                    } else if (b == 9) { /* (ZR): proximo nivel do jogo */
                         current = next_level_index(current);
                         reload = 1;
-                    } else if (b == 2) {
-                        zoom = zoom % 3 + 1;
-                    } else if (b == 3) {
+                    } else if (b == 6 || b == 7) { /* (L)/(R): troca de viking */
                         g_active = (g_active + 1) % VIKING_COUNT;
+                    } else if (b == 5) { /* R3: modo voo (debug) */
+                        g_fly = !g_fly;
                     }
                 }
                 break;
@@ -1480,10 +2477,33 @@ int main(int argc, char *argv[])
             }
         }
 
+        if ((g_state == STATE_COPYRIGHT || g_state == STATE_LOGO_A || g_state == STATE_LOGO_B) &&
+            SDL_GetTicks() - g_state_start > 6000) {
+            if (g_state == STATE_COPYRIGHT)
+                set_state(STATE_LOGO_A);
+            else if (g_state == STATE_LOGO_A)
+                set_state(STATE_LOGO_B);
+            else {
+                g_title_start = 0;
+                set_state(STATE_TITLE);
+                want_movie = 1;
+            }
+        }
+        if (g_fade_start && SDL_GetTicks() - g_fade_start >= 500) {
+            g_fade_start = 0;
+            set_state(STATE_MENU);
+            g_menu_start = SDL_GetTicks();
+        }
+        if (want_snes_intro)
+            play_snes_intro(renderer);
         if (want_movie) {
             char path[512];
             snprintf(path, sizeof(path), "%s/assets/fmv/intro.vb", g_root);
             play_movie(renderer, path);
+            if (movie_then_game) {
+                g_state = STATE_GAME;
+                reload = 1;
+            }
         }
         if (reload) {
             if (texture)
@@ -1496,10 +2516,19 @@ int main(int argc, char *argv[])
             cam_x = cam_y = 0;
             g_message = -1;
             players_spawn(&info);
+            entities_from_level(&info);
         }
 
-        if (g_state == STATE_TITLE) {
+        if (g_state == STATE_COPYRIGHT) {
+            draw_copyright(renderer);
+        } else if (g_state == STATE_LOGO_A) {
+            draw_level_screen(renderer, g_logo_a_texture, &g_logo_a_info, 560);
+        } else if (g_state == STATE_LOGO_B) {
+            draw_level_screen(renderer, g_logo_b_texture, &g_logo_b_info, 40);
+        } else if (g_state == STATE_TITLE) {
             draw_title(renderer);
+        } else if (g_state == STATE_MENU) {
+            draw_menu(renderer);
         } else if (texture && info.width > 0 && info.height > 0) {
             const Uint8 *keys = SDL_GetKeyboardState(NULL);
             int ax = joy ? SDL_JoystickGetAxis(joy, 0) : 0;
@@ -1527,11 +2556,34 @@ int main(int argc, char *argv[])
                 g_facing = SDL_FLIP_HORIZONTAL;
             else if (pdx > 0)
                 g_facing = SDL_FLIP_NONE;
-            g_moving = (pdx != 0 || pdy != 0);
             {
+                int frozen = (g_paused && g_pause_on_menu) || g_inventory || g_message >= 0;
                 int jump = keys[SDL_SCANCODE_Z] || keys[SDL_SCANCODE_SPACE] ||
                            (joy && SDL_JoystickGetButton(joy, 1));
-                player_update(&info, &g_vikings[g_active], pdx, jump);
+                int attack = 0;
+                g_moving = !frozen && (pdx != 0 || pdy != 0);
+                if (jump && g_active == 1) { /* Baelog: espada em inimigo proximo */
+                    int px = g_vikings[1].x + PLAYER_W / 2;
+                    int py = g_vikings[1].y + PLAYER_H / 2;
+                    attack = sword_attack(px, py);
+                }
+                if (!frozen) {
+                    if (g_fly) { /* modo de depuracao: voa livre pelo mapa */
+                        g_vikings[g_active].x += pdx * 2;
+                        g_vikings[g_active].y += pdy * 2;
+                        if (g_vikings[g_active].x < 0)
+                            g_vikings[g_active].x = 0;
+                        if (g_vikings[g_active].y < 0)
+                            g_vikings[g_active].y = 0;
+                        if (g_vikings[g_active].x > info.width - PLAYER_W)
+                            g_vikings[g_active].x = info.width - PLAYER_W;
+                        if (g_vikings[g_active].y > info.height - PLAYER_H)
+                            g_vikings[g_active].y = info.height - PLAYER_H;
+                        g_vikings[g_active].vy = 0;
+                    } else {
+                        player_update(&info, &g_vikings[g_active], pdx, jump && !attack);
+                    }
+                }
             }
             {
                 int i;
@@ -1539,16 +2591,13 @@ int main(int argc, char *argv[])
                 int py = g_vikings[g_active].y + PLAYER_H / 2;
                 int best = 40 * 40;
                 g_near_box = -1;
-                for (i = 0; i < info.object_count; i++) {
-                    LevelObject *o = &info.objects[i];
+                for (i = 0; i < g_entity_count; i++) {
+                    Entity *e = &g_entities[i];
                     int ddx, ddy, dist;
-                    /* tipos de spawn não são conversáveis */
-                    if (o->f6 == 2087 || o->f6 == 2093 || o->f6 == 2095)
+                    if (!e->active || (e->text_pos < 0 && !entity_is_key(e)))
                         continue;
-                    if (text_pos_by_index(o->f5) < 0)
-                        continue;
-                    ddx = o->x + o->w / 2 - px;
-                    ddy = o->y + o->h / 2 - py;
+                    ddx = e->def.x - px; /* x,y são o centro do objeto */
+                    ddy = e->def.y - py;
                     dist = ddx * ddx + ddy * ddy;
                     if (dist < best) {
                         best = dist;
@@ -1568,6 +2617,7 @@ int main(int argc, char *argv[])
                 info.objects = NULL;
                 texture = load_level(renderer, current, &info);
                 players_spawn(&info);
+                entities_from_level(&info);
                 cam_x = cam_y = 0;
                 continue;
             }
@@ -1597,6 +2647,101 @@ int main(int argc, char *argv[])
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
             SDL_RenderCopy(renderer, texture, &src, &dst);
+            {
+                int i;
+                int px = g_vikings[g_active].x + PLAYER_W / 2;
+                int py = g_vikings[g_active].y + PLAYER_H / 2;
+                int exit_level = 0;
+                static int drawn_x[128], drawn_y[128];
+                int drawn = 0;
+                int pass;
+                for (pass = 0; pass < 2; pass++) {
+                for (i = 0; i < g_entity_count; i++) {
+                    Entity *e = &g_entities[i];
+                    EntitySprite *es;
+                    SDL_Rect r;
+                    int role = (e->def.kind >= 0 && e->def.kind < 256)
+                                   ? g_entity_sprites[e->def.kind].role : ROLE_OTHER;
+                    int low = (e->def.kind >= 0 && e->def.kind < 256)
+                                  ? g_entity_sprites[e->def.kind].low_confidence : 0;
+                    int act = entity_update(e, role, low, px, py);
+                    int dup = 0, j;
+                    if (pass == 0 && low)
+                        continue; /* primeira passada: so alta confianca */
+                    if (pass == 1 && !low)
+                        continue;
+                    if (act == ENT_TAKEN) {
+                        inventory_add(e->def.kind);
+                        e->active = 0;
+                        if (g_sfx_pickup >= 0)
+                            play_sfx(g_sfx_pickup);
+                    } else if (act == ENT_EXIT) {
+                        exit_level = 1;
+                    } else if (act == ENT_HIT) {
+                        VPlayer *v = &g_vikings[g_active];
+                        int shielding = g_active == 2 && joy && SDL_JoystickGetButton(joy, 3);
+                        if (!shielding && SDL_GetTicks() >= v->invuln) {
+                            v->hp--;
+                            v->invuln = SDL_GetTicks() + 1000;
+                            if (g_sfx_hit >= 0)
+                                play_sfx(g_sfx_hit);
+                            if (v->hp <= 0) {
+                                v->hp = 3;
+                                v->x = v->spawn_x;
+                                v->y = v->spawn_y;
+                                v->vy = 0;
+                            } else {
+                                v->x += (v->x < e->def.x) ? -8 : 8;
+                                v->vy = -4;
+                            }
+                        }
+                    }
+                    if (!e->active)
+                        continue;
+                    if (role == ROLE_CHARACTER)
+                        continue; /* frames de personagem sao marcadores, nao props */
+                    if (e->def.kind < 0 || e->def.kind >= 256)
+                        continue;
+                    es = &g_entity_sprites[e->def.kind];
+                    if (!es->texture)
+                        continue;
+                    for (j = 0; j < drawn; j++) { /* evita empilhar no mesmo ponto */
+                        int dx = drawn_x[j] - e->def.x;
+                        int dy = drawn_y[j] - e->def.y;
+                        if (dx * dx + dy * dy < 16) {
+                            dup = 1;
+                            break;
+                        }
+                    }
+                    if (dup)
+                        continue;
+                    if (drawn < 128) {
+                        drawn_x[drawn] = e->def.x;
+                        drawn_y[drawn] = e->def.y;
+                        drawn++;
+                    }
+                    r.x = dst.x + (e->def.x - es->w / 2 - cam_x) * zoom;
+                    r.y = dst.y + (e->def.y - es->h / 2 - cam_y) * zoom;
+                    r.w = es->w * zoom;
+                    r.h = es->h * zoom;
+                    SDL_RenderCopy(renderer, es->texture, NULL, &r);
+                }
+                }
+                if (exit_level) { /* porta/saida: vai para o proximo nivel */
+                    current = next_level_index(current);
+                    if (texture)
+                        SDL_DestroyTexture(texture);
+                    SDL_free(info.attrs);
+                    info.attrs = NULL;
+                    SDL_free(info.objects);
+                    info.objects = NULL;
+                    texture = load_level(renderer, current, &info);
+                    players_spawn(&info);
+                    entities_from_level(&info);
+                    cam_x = cam_y = 0;
+                    continue;
+                }
+            }
             if (g_char_count > 0) {
                 int vi;
                 for (vi = 0; vi < VIKING_COUNT; vi++) {
@@ -1637,14 +2782,15 @@ int main(int argc, char *argv[])
                 int i;
                 for (i = 0; i < info.object_count; i++) {
                     LevelObject *o = &info.objects[i];
-                    const Uint8 *col = obj_colors[(o->f6 * 7 + 3) % 8];
+                    const Uint8 *col = obj_colors[(o->param1 * 7 + 3) % 8];
                     SDL_Rect r = {dst.x + (o->x - cam_x) * zoom,
                                   dst.y + (o->y - cam_y) * zoom,
                                   o->w * zoom, o->h * zoom};
                     char num[12];
                     SDL_SetRenderDrawColor(renderer, col[0], col[1], col[2], 255);
                     SDL_RenderDrawRect(renderer, &r);
-                    snprintf(num, sizeof(num), "%d", o->f6);
+                    snprintf(num, sizeof(num), "%d/%d/%d", o->kind,
+                             o->param1, o->param2);
                     draw_text(renderer, r.x, r.y, 1, num);
                 }
             }
@@ -1664,13 +2810,23 @@ int main(int argc, char *argv[])
             if (g_font) {
                 char caption[64];
                 char line[96];
+                int top = g_bar_bottom ? 0 : BAR_H;
+                draw_inventory_bar(renderer);
                 level_caption(current, caption, sizeof(caption));
                 snprintf(line, sizeof(line), "%d/%d %s", current + 1, g_level_count, caption);
-                draw_text(renderer, 12, 12, 2, line);
+                draw_text(renderer, 12, 12 + top, 2, line);
+                snprintf(line, sizeof(line), "HP %d", g_vikings[g_active].hp);
+                draw_text(renderer, 12, 36 + top, 2, line);
+                if (g_fly)
+                    draw_text(renderer, 12, 60 + top, 2, "FLY");
                 if (g_sfx_label[0])
-                    draw_text(renderer, 12, 36, 2, g_sfx_label);
+                    draw_text(renderer, 12, 84 + top, 2, g_sfx_label);
             }
         }
+        if (g_paused)
+            draw_overlay(renderer);
+        else if (g_inventory)
+            draw_inventory(renderer);
         draw_message(renderer);
         SDL_RenderPresent(renderer);
     }
@@ -1679,6 +2835,7 @@ int main(int argc, char *argv[])
         SDL_DestroyTexture(texture);
     SDL_free(info.attrs);
     SDL_free(info.objects);
+    SDL_free(g_entities);
     {
         int i;
         for (i = 0; i < g_text_count; i++)
@@ -1693,6 +2850,12 @@ int main(int argc, char *argv[])
         int i;
         for (i = 0; i < g_char_count; i++)
             SDL_DestroyTexture(g_chars[i].texture);
+    }
+    {
+        int i;
+        for (i = 0; i < 256; i++)
+            if (g_entity_sprites[i].texture)
+                SDL_DestroyTexture(g_entity_sprites[i].texture);
     }
     if (g_audio)
         SDL_CloseAudioDevice(g_audio);

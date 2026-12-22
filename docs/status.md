@@ -33,7 +33,8 @@ Atualizado em 2026-12.
 ### Motor (Switch)
 
 - Esqueleto do motor em `engine/` (C, SDL2 + libnx): tela inicial (arte do
-  menu + título + intro em FMV), e no jogo lê os 47 níveis SNES exportados
+  menu + título; a abertura DOS em VBV1 toca automaticamente ao sair da
+  última tela de logo), e no jogo lê os 47 níveis SNES exportados
   (`LVM2`: tiles indexados + tilemaps) do SD card, compõe a imagem, cria os
   três vikings nos pontos de spawn do jogo (`LSP2`, troca com C/Y) com
   física de plataforma (gravidade, pulo, colisão com chão e rampas),
@@ -43,16 +44,44 @@ Atualizado em 2026-12.
   Compila para `lost-vikings-2-nx.nro` com devkitA64.
 - Decodificador VBV1 em C (`engine/source/vb.c`), validado hash a hash
   contra a implementação em Python (1205 quadros do INTRO).
+- Self-test no NRO acionado por `selftest.flag`: 31 checks para hashes/quadro,
+  contagem e duração de vídeo, duração do áudio, texto dos objetos, colisão,
+  montagem de entidades e navegação do overlay; última execução reportada no
+  Eden: 31 checks, 0 falhas. O CI também executa testes host-side da física.
+- A reprodução automática da abertura DOS foi compilada para NRO; falta
+  confirmar no Eden o enquadramento e sincronismo da sequência na tela.
 
 ## Pendente
+
+### Qualidade e reprodutibilidade
+
+- Validador padrão para os contratos `LVM2`, `LSP2`, `LFT2` e `TXT2` em
+  `tools/validate_engine_assets.py`, com testes negativos e execução sem ROM
+  em `tests/test_engine_formats.py`.
+- Dependência Pillow declarada em `requirements.txt` e verificações
+  automatizadas em `.github/workflows/ci.yml`.
+- Validador de manifesto cruza os `kind` das 47 fases com
+  `assets/entities/entities.txt`; na extração local atual encontrou 164 kinds
+  distintos, sendo 72 ainda sem sprite/papel exportado. O modo `--strict` fica
+  reservado ao gate de conteúdo depois que a matriz de RE fechar essas lacunas.
+- `tools/content_smoke.py` valida o `levels.txt`, referências de arquivos,
+  dimensões declaradas, encadeamento `next` e todos os contratos binários em
+  uma única execução host-side.
+- `tools/check_reproducible_assets.py` executa duas conversões isoladas e
+  compara o conjunto completo de saídas e dumps brutos por tamanho/SHA-256;
+  requer a ROM local e não altera `build/`.
 
 ### Motor (Switch)
 
 - Tela cheia/modo dock, configurações e menu de opções.
 - Colisão de teto e dos demais atributos do tilemap (água/perigo/escada).
-- Desenhar os objetos do nível (os 3 últimos campos da lista ainda não
-  estão mapeados - parecem referenciar VRAM em runtime).
-- Inimigos, itens e HUD.
+- Runtime inicial de entidades: lista separada de `LevelObject`, papel derivado
+  do asset, coletável confirmado (`kind=29/param1=32`), contador de chaves e
+  transição mínima por porta/saída.
+- Completar o dispatcher dos objetos do nível: inimigos com dano/morte, itens
+  além da chave, portas condicionais, gatilhos e semântica dos parâmetros ainda
+  precisam de evidência e implementação.
+- HUD completo, inventário real, habilidades dos vikings e save/senhas.
 - Reproduzir SFX e voz (WAV/ADPCM).
 
 ### Vídeo

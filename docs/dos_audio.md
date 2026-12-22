@@ -39,6 +39,12 @@ Container **SIFF**:
 WAV PCM 8-bit mono 22050 Hz. 707 arquivos têm `fmt ` + `data` + `LIST`
 (metadados), 18 têm só `fmt ` + `data`. Total: ~45:57 de fala.
 
+Os nomes seguem `<id do texto><personagens>.WAV` (ex. `100B`, `262BESO`): o
+número casa com a tabela de textos do SNES (ids 1..477) e as letras são quem
+fala a linha (`B`, `E`, `F`, `O`, `S` = os cinco jogáveis; `N` = narrador,
+`T` = Tomator, `G` = Gypsy, ...). 445 dos 478 textos têm voz gravada - é o
+complemento de voz do DOS para os diálogos do SNES.
+
 ## `SOUND/*.SLV` - bancos de efeitos
 
 Banco de amostras `.smp` nomeadas. Layout observado:

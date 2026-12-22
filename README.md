@@ -15,12 +15,17 @@ tools/
   lv2_assets.py     acesso à ROM SNES: TOC, nomes, descompressão RLE/LZ
   snes_convert.py   extrator/conversor SNES (níveis, gráficos, sprites, textos)
   dos_audio.py      validação/extração da mídia DOS (música, voz, SFX, FMV, MVE)
+  validate_engine_assets.py validação dos contratos binários do motor
+  validate_entity_manifest.py cruza kinds das fases com sprites exportados
+  content_smoke.py smoke test host-side do pacote de conteúdo
+  check_reproducible_assets.py compara duas conversões completas da mesma ROM
 engine/
   Makefile          build com devkitA64/libnx
   source/main.c     esqueleto SDL2 + libnx
 docs/
   snes_formats.md   formatos da versão SNES
   dos_audio.md      formatos de áudio/vídeo da versão DOS
+  related_projects.md referências de engenharia e decisões do roadmap
   status.md         o que já está feito e o que falta
 ```
 
@@ -29,6 +34,12 @@ docs/
 - Python 3.10+ (testado com 3.13).
 - `snes_convert.py` usa **Pillow** para gerar as prévias PNG.
 - `dos_audio.py` usa só a biblioteca padrão.
+
+Instale as dependências das ferramentas com:
+
+```powershell
+python -m pip install -r requirements.txt
+```
 
 ## Uso
 
@@ -63,12 +74,13 @@ desenha os três vikings (`LSP2`) nos pontos de spawn do jogo com física de
 plataforma, escreve o nome do nível com a fonte do jogo (`LFT2`) e toca em
 loop as músicas DOS (`assets/music/*.wav`).
 
-Controles: **setas/analógico/D-pad** movem o viking, **B** (ou Z/Espaço)
-pula, **A** opera objetos e lê as mensagens (InfoBox), **X** toca o próximo
-SFX, **C** ou **Y** trocam de viking, **Q/E** ou **L/R** trocam de nível,
-**`[`/`]`** ou **ZL/ZR** trocam a música, **`-`** ou **P** pausam a música,
-**TAB** alterna o zoom e **(+)** sai. Na tela inicial, **A/Start** começa o
-jogo e **Y** (ou V) toca o intro em FMV.
+Controles (mesmo layout do port do LV1): **setas/analógico/D-pad** movem o
+viking, **A** = ação principal, **B** = ação secundária (pular/atacar),
+**X** = usar/conversar (opera objetos e lê mensagens), **Y** = usar o item
+carregado (a implementar), **LB/RB** trocam de viking, **Back** = inventário
+(a implementar), **Start** (ou **R3**) = menu de pausa, **ZL/ZR** trocam de
+nível (ferramenta de dev), **TAB** alterna o zoom e **`-`** pausa a música.
+Na tela inicial, **A/Start** avança as telas de boot e o menu principal.
 
 Os assets ficam no SD em `sdmc:/switch/lost-vikings-2-nx/assets/` e são
 gerados por `python tools/snes_convert.py levels` (saída em
@@ -85,6 +97,21 @@ make
 ```
 
 O resultado é `engine/lost-vikings-2-nx.nro`, um homebrew para o Switch.
+
+Para validar os formatos binários exportados sem ROM ou toolchain do Switch:
+
+```powershell
+python tools/validate_engine_assets.py --self-test
+python tools/validate_engine_assets.py build/engine_assets
+python tools/validate_entity_manifest.py build/engine_assets
+python tools/content_smoke.py build/engine_assets
+# gate de conteúdo: falha se algum kind da fase não tiver entrada no manifesto
+python tools/validate_entity_manifest.py build/engine_assets --strict
+# reexecuta a extração em temporários e compara os SHA-256 (requer ROM local)
+python tools/check_reproducible_assets.py --rom "E:\Games\Blizzard Arcade Collection\assets\roms\SNES\LostVikings2.bin"
+```
+
+Os mesmos contratos e testes rodam automaticamente em `.github/workflows/ci.yml`.
 
 Para copiar o NRO + assets para o SD do Eden (e poder abrir pelo menu em
 `sdmc:/switch/lost-vikings-2-nx/lost-vikings-2-nx.nro`):

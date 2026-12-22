@@ -1,0 +1,59 @@
+name: Tools and format checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  physics-host:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Compile and run host physics tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -Iengine/source engine/source/physics.c tests/test_physics.c \
+            -o /tmp/lv2-physics-test
+          /tmp/lv2-physics-test
+
+  python-tools:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.10", "3.13"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install tool dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Validate format contracts
+        run: python tools/validate_engine_assets.py --self-test
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+
+      - name: Compile Python tools
+        run: python -m compileall -q tools tests
+
+      - name: Validate generated engine assets when present
+        shell: bash
+        run: |
+          if [ -d build/engine_assets ]; then
+            python tools/validate_engine_assets.py build/engine_assets
+            python tools/validate_entity_manifest.py build/engine_assets
+            python tools/content_smoke.py build/engine_assets
+          else
+            echo "No generated engine assets in checkout; contract self-test already ran."
+          fi

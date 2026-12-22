@@ -18,6 +18,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $dest = Join-Path $SdRoot "switch\lost-vikings-2-nx"
+$script:failures = 0
 New-Item -ItemType Directory -Force $dest | Out-Null
 New-Item -ItemType Directory -Force (Join-Path $dest "assets") | Out-Null
 
@@ -29,7 +30,8 @@ function Copy-File($src, $dst) {
     try {
         Copy-Item $src $dst -Force
     } catch {
-        Write-Output "  (falhou, arquivo em uso?) $src"
+        $script:failures++
+        Write-Output "  (FALHOU) $src -> $dst : $($_.Exception.Message)"
     }
 }
 
@@ -38,7 +40,7 @@ if (Test-Path $Assets) {
     Get-ChildItem $Assets -File | ForEach-Object { Copy-File $_.FullName (Join-Path $dest "assets\$($_.Name)") }
 }
 
-foreach ($sub in @("levels", "sprites")) {
+foreach ($sub in @("levels", "sprites", "entities", "ui")) {
     $src = Join-Path $Assets $sub
     if (Test-Path $src) {
         $dst = Join-Path $dest "assets\$sub"
@@ -54,11 +56,18 @@ if (-not $SkipMedia) {
         New-Item -ItemType Directory -Force $dst | Out-Null
         Get-ChildItem $music -Filter "*.wav" | ForEach-Object { Copy-File $_.FullName (Join-Path $dst $_.Name) }
     }
-    $sfx = Join-Path $DosAudio "sfx\sound"
-    if (Test-Path $sfx) {
-        $dst = Join-Path $dest "assets\sfx\sound"
-        New-Item -ItemType Directory -Force $dst | Out-Null
-        Get-ChildItem $sfx -Filter "*.wav" | ForEach-Object { Copy-File $_.FullName (Join-Path $dst $_.Name) }
+    $sfxRoot = Join-Path $DosAudio "sfx"
+    if (Test-Path $sfxRoot) {
+        $dstRoot = Join-Path $dest "assets\sfx"
+        New-Item -ItemType Directory -Force $dstRoot | Out-Null
+        Get-ChildItem $sfxRoot -Directory | ForEach-Object {
+            $bank = $_.Name
+            $dst = Join-Path $dstRoot $bank
+            New-Item -ItemType Directory -Force $dst | Out-Null
+            Get-ChildItem $_.FullName -Filter "*.wav" -File | ForEach-Object {
+                Copy-File $_.FullName (Join-Path $dst $_.Name)
+            }
+        }
     }
     $fmv = Join-Path $DosRoot "FMV"
     if (Test-Path $fmv) {
@@ -75,3 +84,8 @@ if (-not $SkipMedia) {
 Write-Output ""
 Write-Output "SD pronto: $dest"
 Get-ChildItem $dest | Select-Object Name, Length
+if ($script:failures -gt 0) {
+    Write-Output "$($script:failures) copia(s) falharam"
+    exit 1
+}
+exit 0
