@@ -153,23 +153,16 @@ Exemplos documentados:
 
 O motor adota uma regra conservadora: apenas `param1=36` com `kind=29/30/31` pode abrir texto; em 29/30 usa o valor integral e em 31 usa o byte baixo. Outros kinds ficam sem interpretação textual. Os números e agrupamentos vêm da auditoria local do usuário; o relatório e os metadados privados não foram enviados ao GitHub.
 
-**Hipótese atual para `param2`:** a auditoria encontrou 565 candidatos
-InfoBox; em 136, o valor completo de 16 bits não coincide com um índice
-`TXT2`. Cinco amostras indicam que o campo pode ser empacotado como
-`(byte_superior << 8) | id_da_mensagem`: `0x0106 -> 6`,
-`0x4A18 -> 24`, `0x5A0A -> 10`, `0x0C24 -> 36` e
-`0x384E -> 78`. Os cinco IDs apontam a mensagens correspondentes na tabela
-`s_pMessages` do AmiVikings2. A cadeia `0x106` da referência, por exemplo,
-é `Box1` e usa a mensagem 6.
-A ressalva é que `s_Dialogues` na referência tem tamanho `0x120`: só o caso `0x106` está diretamente demonstrado como cadeia que leva à mensagem 6. Os outros quatro valores excedem essa tabela; neles, a coincidência do byte baixo com `s_pMessages` é evidência favorável, mas não prova de como o código SNES os interpreta.
-
-Os dados locais demonstram que a codificação depende de `kind`, não de uma
-máscara global. O motor interpreta texto somente em `param1=36` com
-`kind=29/30/31`: usa o valor integral em 29/30 e o byte baixo em 31. O
-`kind=21/24` parece usar bitmasks e `kind=36` permanece sem decodificação.
-`param2=262` não deve ser lido como `TXT2[262]` ("DOES NOT!"); no Help
-STRT (`kind=31`) o byte baixo 6 corresponde ao texto esperado. O crosswalk
-anterior `0x106 -> TXT2[31]` foi descartado.
+**Limite da evidência:** o caso STRT `0x0106` é uma cadeia de diálogo
+confirmada pela implementação AmiVikings2 e leva à mensagem 6. Os outros
+quatro exemplos são apenas correspondências de conteúdo; não demonstram o
+dispatcher do jogo. A auditoria local mostra que `param2` varia por
+`kind`: o motor só tenta texto em `param1=36` com `kind=29/30/31`,
+usando o valor integral em 29/30 e o byte baixo em 31. `kind=21/24`
+continua como possível bitmask e `kind=36` não foi decodificado. Não há
+fundamento para uma máscara global nem para interpretar `param2` como
+`TXT2` diretamente em todos os objetos. O antigo crosswalk
+`0x0106 -> TXT2[31]` foi descartado.
 
 A enumeração interna do AmiVikings2 (`Erik=1`, `Baelog=2`, `Olaf=3`,
 `InfoBox=8`) não é o campo bruto `kind`: em STRT os valores são `0/1/2`
