@@ -201,3 +201,12 @@ A busca anterior que encontrou zero opcodes 7C/FC/6C/DC cobria somente o subgraf
 **Próxima hipótese a testar:** dispatcher de handlers por entidade com chave indireta, separado da tabela espacial $1AD0. Se os destinos forem rotinas de classe e o seletor vier do registro carregado, isso pode fechar o elo entre objeto e comportamento. Alternativa concorrente: $E06C despacha uma etapa genérica do ciclo de vida/estado e não uma classe de entidade. O conteúdo dos destinos e a origem do índice distinguem as duas hipóteses.
 
 Nenhuma alteração no engine foi feita; não implementar handlers até confirmar o domínio do índice e ao menos alguns destinos com fluxo válido.
+## Atualização prioritária: dispatcher de bytecode em 0x4966 (2026-12-22)
+
+OpenCode reportou a sequência `LDY #$0000; LDA [$64],Y; INY; AND #$00FF; ASL A; TAX; JSR ($E06C,X)`. O opcode do script (byte 0..255) é mascarado, multiplicado por dois e usado como offset de uma tabela u16. Isso resolve o ponto do índice: X é 16-bit no despacho, pois `LDY #$0000` tem imediato de 16 bits; M também é 16-bit em `AND #$00FF`.
+
+Tabela reportada: `$80:E06C..$80:E26B`, 256 palavras; 232 destinos distintos válidos e 24 slots ainda não classificados. Handlers 0 e 31 compartilham o padrão de ler operandos de `[$64],Y` e operar em estruturas indexadas por `$3E`. A melhor hipótese agora é interpretador de bytecode por entidade, não dispatch direto por `kind`.
+
+**Correção de bank:** `JSR (abs,X)` lê a tabela no Program Bank, não Bank 0. WDC W65C816S datasheet, caveat 7.9, p. 51: https://www.westerndesigncenter.com/wdc/documentation/w65c816s.pdf. A tabela é `$80:E06C` e os alvos permanecem no PBR `$80`.
+
+Pendências: classificar os 24 slots, validar os limites dos handlers, rastrear `$64..$66` e `$0DB7/$0E07`, identificar quem fornece o byte de opcode e fechar o elo entre scripts e registros de objetos. `STX $3E` em 0x492A ainda requer estado X e D locais; não presumir que grava só um byte nem que DP=0.
