@@ -200,6 +200,21 @@ São assinaturas de fluxo estático (evidência forte), não nomes semânticos.
 “Entrada no meio” descreve uma cauda/limite de instrução compartilhado conforme
 a análise do trace; não prova por si só uma função pretendida pelo jogo.
 
+Comparação específica das três entradas que alcançam `$F041`:
+
+| opcode | relação de efeitos | leitura do script | chamadas/efeitos distintivos | `INY` máx. |
+|---:|---|---|---|---:|
+| 168 | assinatura-base de registro | sim, `[$64],Y` | escreve campos do bloco por entidade, `$036A` e chama `$F041` | 20 |
+| 169 | idêntico a 168 no trace | sim, `[$64],Y` | mesma assinatura observada | 20 |
+| 32 | superconjunto de 168/169, assinatura distinta | não no trace | escritas extras `$0CD/$0DC/$485/$487/$489/$48B/$5C0/$7C0/$7C1/$7BD4/$AEE4`; chamadas extras `$607A/$F274/$F489` | 21 |
+
+O opcode 32 tem entrada limpa e inclui `$F041`; 168/169 leem operandos pelo
+ponteiro de script e não têm as escritas/chamadas extras. Hipótese atual:
+32 pode inicializar/atualizar estado que dispara o registro, enquanto 168/169
+são comandos de registro parametrizados. A distinção é forte no trace; esses
+nomes funcionais continuam hipóteses até a cadeia de chamadas e os valores
+escritos serem rastreados.
+
 ## Colisão (tilemap SNES)
 
 `attr = v >> 10` no tilemap de frente:
