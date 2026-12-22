@@ -87,9 +87,9 @@ Consequências:
   presumidas. O diagnóstico lista IDs sem crosswalk em vez de abrir textos
   possivelmente errados.
 
-O log por fase inclui totais para os candidatos `param1=36`, quantos têm
-correspondência exata em `TXT2`, quantos ficam sem correspondência e quantos
-outros objetos possuem `param2` que coincide com texto. O filtro
+O log por fase inclui totais para os candidatos `param1=36`, quantos IDs de
+cadeia possuem crosswalk conhecido e quantos ficam sem resolução. Também
+registra objetos de outros `param1` que usam um crosswalk conhecido. O filtro
 `param1=36` é uma heurística observada no Help/STRT, ainda não uma tabela
 global de despacho de entidades.
 
