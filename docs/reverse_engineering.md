@@ -94,8 +94,9 @@ O modelo de trabalho passa a separar duas dimensões:
 - `param1`: provável classe/identificador do objeto ou comportamento. O
   valor 36 acompanha o Help/InfoBox de STRT; 2087/2093/2095 acompanham os
   marcadores de spawn dos vikings. O mapa global ainda não existe;
-- `param2`: parâmetro da classe. Para InfoBox, a referência confirma que é
-  um ID de cadeia de diálogo, não um índice direto de `TXT2`.
+- `param2`: parâmetro da classe. Para candidatos InfoBox, a hipótese atual
+  é byte baixo = ID de mensagem e byte alto = flags/qualificadores ainda
+  desconhecidos; essa separação tem cinco amostras positivas.
 
 **Ponto ainda inconsistente no motor:** `strip_for_param1()` atualmente usa
 2087/2093/2095 para escolher as tiras de Erik/Baelog/Olaf, enquanto a hipótese
