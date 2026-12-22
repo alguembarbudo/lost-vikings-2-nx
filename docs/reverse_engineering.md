@@ -163,8 +163,9 @@ enganosa.
   slot por `kind` no código atual; essa regra é provisória e está em conflito
   com a nova hipótese visual `kind -> asset`.
 - A interação ainda usa `param1=36` como filtro provisório observado no
-  STRT. O ID de cadeia `param2` só é convertido para texto por crosswalk
-  explícito; atualmente apenas `0x106 -> TXT2[31]` está documentado.
+  STRT. Para candidatos InfoBox, tenta abrir `TXT2[param2 & 0xFF]` quando o
+  byte baixo é diferente de zero; o byte alto é mantido no log como campo
+  ainda não decifrado.
 - O overlay de depuração mostra `kind/param1/param2` e usa os deslocamentos
   centrais para desenhar a caixa aproximada.
 
