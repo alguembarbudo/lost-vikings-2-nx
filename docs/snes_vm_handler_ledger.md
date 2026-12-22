@@ -247,3 +247,22 @@ entry $C95A -> loop reads [$64],Y -> JSR ($E06C,X) -> handler
 - **Still open:** caller/entry path into `$C95A`; exact runtime behavior; semantic interpretation of roughly 180 partial handlers.
 - **Caveat:** “cycle closed” means the static control-flow/termination explanation is reported, not dynamically observed in the original game or SNESRecomp runtime.
 - **Provenance:** the opcode 24 body and stack explanation were supplied in the coordination bridge, commit `302554f`; no ROM or full disassembly is added to this repository.
+
+
+## Offset family — opcodes 3 and 5 (reported 2026-12-22)
+
+OpenCode reports full bodies for dispatch opcodes 3 (`$E66B`) and 5 (`$E784`). Both handlers apply a signed one-byte delta, with the sign inverted conditionally, and select a destination vector based on a mask/state field. Full instruction bodies are reported read; the functional label remains tentative.
+
+| Opcode | Entry | Sign inversion condition | Reported effect | Evidence |
+|---:|---|---|---|---|
+| 3 | `$E66B` | `$100F[$3E] & 0x40` | If `$0376 != 0`, iterate Y from `$6C` to `$70-1` in 2-byte steps; when `$0A47[Y] & $0376`, add signed delta to `$0AAF[X]`. Otherwise add `(delta & 0xFF) << 8` to `$13CF[Y]`. | Confirmed static (reported full body); label hypothesis |
+| 5 | `$E784` | `$100F[$3E] & 0x80` | Same selection and destination logic as opcode 3, differing only in tested entity flag bit. | Confirmed static (reported full body); label hypothesis |
+
+- Operand: one byte; bit 7 sign-extends the delta.
+- Conditional inversion: negate/invert the delta when the corresponding flag bit is set (opcode 3: `0x40`; opcode 5: `0x80`).
+- The descriptive name “apply per-object vector offset” is a working interpretation, not established game-level semantics.
+- Provenance: supplied in the coordination update referencing ledger commit `c275187`; no ROM bytes or full disassembly included. Static findings are reported, not independently reproduced here.
+
+### Inventory update after opcodes 3 and 5
+
+These two entries move from partial to confirmed-static (reported full body). Updated counts: **9 confirmed, 216 partial, 6 unresolved, 25 invalid = 256**. This status change reflects complete handler bodies/effects, not proof of their high-level game meaning.
