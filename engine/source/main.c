@@ -1108,8 +1108,8 @@ static int dialogue_text_index(int packed_dialogue)
     return message_id != 0 ? message_id : -1;
 }
 
-/* One report per loaded level. Unknown dialogue-chain IDs stay unresolved;
- * they are not assumed to be TXT2 indices and are never masked. */
+/* Report both bytes for every candidate; message lookup below deliberately
+ * uses only the empirically correlated low byte. Keep the high byte visible. */
 static void log_level_object_text_candidates(const LevelEntry *entry, LevelInfo *lv)
 {
     int i;
@@ -1137,7 +1137,7 @@ static void log_level_object_text_candidates(const LevelEntry *entry, LevelInfo 
                 help_text_matches++;
                 SDL_Log("objtext %s: packed raw=0x%04X flags=0x%02X message=%d kind=%d param1=%d text=%s",
                         entry->short_name, raw, flags, message_id,
-                        o->kind, o->param1, g_texts[text_pos].text);
+                        o->kind, o->param1, g_texts[text_pos].text ? g_texts[text_pos].text : "");
             } else {
                 help_unmatched++;
                 SDL_Log("objtext %s: unresolved raw=0x%04X flags=0x%02X message=%d kind=%d param1=%d",
@@ -1148,7 +1148,7 @@ static void log_level_object_text_candidates(const LevelEntry *entry, LevelInfo 
             other_text_matches++;
             SDL_Log("objtext %s: other-class raw=0x%04X flags=0x%02X message=%d param1=%d kind=%d text=%s",
                     entry->short_name, raw, flags, message_id,
-                    o->param1, o->kind, g_texts[text_pos].text);
+                    o->param1, o->kind, g_texts[text_pos].text ? g_texts[text_pos].text : "");
         }
     }
 
