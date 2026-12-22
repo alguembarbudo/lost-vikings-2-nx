@@ -159,39 +159,21 @@ Neste port, a correlação observada para o Help de STRT é
 outros IDs ficam não resolvidos até reconstruirmos a tabela de cadeias SNES.
 Não há máscara nem regra geral de identidade confirmada.
 
-A enumeração interna do AmiVikings2
+A enumeração interna do AmiVikings2 (`Erik=1`, `Baelog=2`, `Olaf=3`,
+`InfoBox=8`) não é o campo bruto `kind`: em STRT os valores são `0/1/2`
+para os vikings e `31` para Help. O projeto de referência instancia
+entidades manualmente e não implementa o despacho genérico da lista.
 
-**Nova correlação visual (análise dos assets pré-carregados):** determinados
-valores de `kind` coocorrem consistentemente com famílias gráficas. É uma
-evidência de que `kind` seleciona ou participa da seleção da aparência/
-animação; ainda não prova que seja um índice direto de sprite.
+Modelo de trabalho: `kind` = provável chave visual/animação; `param1` =
+provável classe/identificador do objeto ou comportamento; `param2` =
+parâmetro dessa classe (para InfoBox, ID de cadeia de diálogo). A tabela
+completa `param1 -> comportamento` ainda precisa ser decifrada.
 
-| `kind` | Família gráfica associada |
-|---:|---|
-| 175 | `npc_witch` |
-| 176 | `npc_mage` |
-| 177, 194 | `npc_time_machine` |
-| 178 | `npc_gypsy` |
-| 179 | `npc_shaman` |
-| 180 | `npc_connor` |
-| 182 | `npc_kid` |
-| 107 | `enemy_vine` |
-| 115 | `enemy_fish` |
-| 52 / 53 | `enemy_skeleton` / `enemy_vamp` |
-| 69 | `enemy_wizard` |
-| 86 / 87 | `enemy_pirate` |
-| 117 / 120 | `enemy_robot` / `enemy_xeno` |
-| 3 | `frames_fang` |
-
-Modelo de trabalho: `kind` = provável chave visual/animação;
-`param1` = provável classe/identificador de comportamento (por exemplo,
-36 no Help/STRT e 2087/2093/2095 nos marcadores de spawn); `param2` =
-parâmetro dessa classe. A tabela completa `param1 -> comportamento` ainda
-precisa ser decifrada. O nome `uwEntityKind` usado pela referência AmiVikings2
-e sua enumeração interna não devem ser confundidos com uma prova de índice
-direto de sprite no formato bruto deste port.
-
- (`Erik=1`, `Baelog=2`, `Olaf=3`, `InfoBox=8`) não é o campo bruto `kind`: em STRT os valores são `0/1/2` para os vikings e `31` para Help. O projeto de referência instancia esses objetos manualmente e ainda não possui um despacho genérico da lista. Portanto, `kind -> comportamento` continua desconhecido.
+**Ressalva no código atual:** `strip_for_param1()` ainda usa 2087/2093/2095
+para escolher as tiras de Erik/Baelog/Olaf. Isso é uma heurística herdada
+dos registros STRT e não está reconciliada com a hipótese de que `kind` é
+o seletor visual. Não trocar essa lógica antes de cruzar os marcadores de
+spawn com os assets e validar no Eden.
 
 Os valores `2091` (associado a Scorch), `2153` (Fang), `2088` (marcador
 `enemy_poof`), `2096` (tela de senha), `2080/2081/2083` (continue/game over)
