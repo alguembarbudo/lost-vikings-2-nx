@@ -18,14 +18,14 @@ Para dump com cabeçalho copier de 512 bytes, acrescente \`--header-bytes 512\`.
 - Mapeia endereços LoROM CPU \`$BB:AAAA\` para offsets.
 - Decodifica os 256 opcodes 65C816.
 - Ajusta imediatos M/X e acompanha \`REP\`/\`SEP\`.
-- Segue branches condicionais/incondicionais e chamadas diretas; chamadas também mantêm o caminho de retorno.
+- Segue branches condicionais/incondicionais e chamadas diretas; chamadas exploram o destino, mas interrompem o fallthrough do chamador porque a preservação de M/X pelo callee não é provada.
 - Registra saltos e chamadas indiretas sem inventar destinos.
 - \`--xref\` lista referências absolutas alcançáveis aos endereços solicitados.
 - Registra conflitos quando um endereço é alcançado com estados M/X diferentes.
 
 ## Limitações
 
-Não é emulador e não prova que todo byte alcançado seja código. O estado inicial M/X precisa estar correto. \`XCE\`, tabelas de salto, bancos dinâmicos, ponteiros indiretos e acessos via registrador não são resolvidos. O mapeamento é LoROM padrão. Portanto, o relatório orienta a análise manual; não classifica automaticamente código versus dados.
+Não é emulador e não prova que todo byte alcançado seja código. O estado inicial M/X/E precisa estar correto. Use `--e 0` para modo nativo ou `--e 1` para emulação; em emulação, M=X=8 é forçado e `REP` não pode limpá-los. O padrão é `--e 0` (modo nativo). \`XCE\`, tabelas de salto, bancos dinâmicos, ponteiros indiretos e acessos via registrador não são resolvidos. Bancos WRAM `$7E/$7F` são rejeitados para evitar alias acidental como ROM. O mapeamento é LoROM padrão. Portanto, o relatório orienta a análise manual; não classifica automaticamente código versus dados.
 
 ## Testes
 
