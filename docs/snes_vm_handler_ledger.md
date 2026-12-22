@@ -23,6 +23,20 @@ Keep the existing overview in [snes_script_vm.md](snes_script_vm.md) as the stru
 
 These are reported findings, not independent verification or a claim that all opcodes are understood.
 
+## Reported slot-level status (updated 2026-12-22)
+
+A private local report supplied by the user/OpenCode classifies all 256 slots associated with the `$E06C` table as follows. The full CSV, `build/analysis/handler_status.csv`, remains private and is not included in the repository.
+
+| Reported status | Count | Meaning / examples |
+|---|---:|---|
+| **Confirmed** | 6 | Body read and effect demonstrated; opcodes 32, 47, 164, 168, 169, 244 |
+| **Partial** | 219 | Effect observed, full semantics still open; examples include 0–17 |
+| **Unresolved** | 6 | No effect observed in trace; opcodes 18, 28, 102, 103, 110, 111 |
+| **Invalid — not code in bank `$80`** | 24 | Examples include 158, 219, 221, 223 |
+| **Invalid — points to text** | 1 | Opcode 242 |
+
+These categories sum to 256. They describe the supplied report's classification, not an independently reproduced trace. “No effect in trace” does not prove a handler is inert or unreachable; “partial” does not mean its entire behavior is known. Preserve the report's definitions when comparing future results.
+
 ## Evidence labels
 
 Use one label per claim, not one label for an entire handler:
@@ -50,6 +64,7 @@ Copy this template into a focused note or a ledger row when starting analysis. D
 - **Operand bytes consumed:** exact / minimum / uncertain; distinguish opcode byte from operands
 - **Cursor Y behavior:** increments, writes, branches, or unknown
 - **Registers on entry:** A/X/Y widths and values only when proven; flags and E/M/X state assumptions
+- **Entry-state assumptions:** M/X widths, Y, script pointer/bank state `$64..$66`, and entity/context field `$3E`; distinguish observed state from assumed contract
 - **RAM reads:** address, width, indexing, and what is actually established
 - **RAM writes:** address, width, and whether value/meaning is proven
 - **Calls / branches:** target and condition; identify shared tails and mid-instruction entries
@@ -70,6 +85,18 @@ Copy this template into a focused note or a ledger row when starting analysis. D
 6. Treat stack manipulation as a control-flow dependency. A PLA/PLY/PLX/PLB/PLD sequence followed by RTS is not proof that a return address is discarded.
 7. Do not infer script termination from a BRK byte encountered in a linear sweep; verify whether the byte is an instruction boundary in the relevant execution path.
 
+## Shared tails to track explicitly
+
+The user/OpenCode report identifies shared-tail candidates at `$C97B/$C97C` and `$E990/$E992`. Treat these as reported overlap points, not independently confirmed routine boundaries.
+
+For each affected handler, record:
+- its dispatch entry and the exact path to the shared tail;
+- state at entry to the tail (M/X, Y, `$64..$66`, `$3E`, flags/stack when known);
+- which bytes/instructions are common and which paths diverge;
+- whether the tail returns to each caller and what that caller expects afterward.
+
+Do not count a shared tail as a second complete handler analysis unless its entry contract or behavior differs and that difference is documented.
+
 ## Prioritization
 
 Work in small slices, preferably one shared helper or a few handlers that converge on it:
@@ -85,9 +112,9 @@ Work in small slices, preferably one shared helper or a few handlers that conver
 
 | Area | Current reported state | Remaining proof |
 |---|---|---|
-| Dispatcher `$C966` / table `$E06C` | Structure identified; 232 destinations reported | Classify 24 slots; prove dynamic dispatch context |
+| Dispatcher `$C966` / table `$E06C` | Structure identified; supplied report classifies all 256 slots: 6 confirmed, 219 partial, 6 unresolved, 24 invalid bank-`$80` code targets, 1 text target | Independently reproduce trace classifications; clarify reachability and handler semantics |
 | Operand sizes | All opcode sizes reportedly exact | Verify per-handler cursor behavior and semantic effects |
-| Handler bodies | About 180 complex/partially unresolved | Individual paths, shared tails, RAM effects, caller contracts |
+| Handler bodies | 6 confirmed, 219 partial, 6 unresolved per supplied private status report; shared/overlapping code noted | Individual paths, shared-tail contracts, RAM effects, caller assumptions |
 | Loader `$E660` | 21-byte bank-`$82` records and arrays reported | Find caller and index selector |
 | Loop `$C95A` | No direct `JSR` located | Find indirect entry/caller |
 | Script termination | Not statically demonstrated | Model stack/control flow or observe runtime |
