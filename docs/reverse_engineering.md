@@ -209,6 +209,44 @@ nulo para a distribuição dos valores. A conclusão operacional segura é
 empírica: todos os 68 casos observados têm byte baixo par e, portanto, a
 hipótese de ID simples de texto deve permanecer desabilitada.
 
+### Investigação pendente: `param1 -> classe/comportamento`
+
+A próxima etapa de classificação deve tratar `param1` como candidato a
+identificador de classe/comportamento, não como enumeração já decodificada.
+O teste precisa usar o conjunto completo dos 47 níveis e manter cada registro
+com `level`, índice do objeto, coordenadas, `kind`, `param1` e `param2` brutos.
+
+Procedimento de auditoria:
+
+1. Inventariar cada `param1`: quantidade de objetos, níveis em que aparece,
+   quantidade de valores distintos de `kind` e distribuição de `param2` por
+   par `(param1, kind)`.
+2. Para grupos com `kind=29/30`, cruzar `param2` com os textos conhecidos;
+   resumir conteúdo, falantes e variantes de voz. Não tratar IDs adjacentes
+   como uma conversa sem coerência textual e alternância de falantes.
+3. Comparar os mesmos `param1` entre níveis e `kind`s. Registrar contraexemplos
+   e casos em que um texto aparece associado a mais de um `param1`.
+4. Procurar padrões compatíveis com NPC, inimigo, spawn, porta, item ou gatilho,
+   mas não atribuir classe apenas por proximidade espacial ou coocorrência de
+   assets. A correlação visual `kind -> asset` é evidência auxiliar, não prova
+   isolada do comportamento.
+
+Saídas privadas esperadas da auditoria local: `param1_classes.csv`,
+`param1_evidence.csv` e `param1_report.md`. Esses artefatos podem conter
+metadados derivados de ROM/instalação privada e devem permanecer fora do Git.
+
+Níveis de confiança obrigatórios:
+
+- **Confirmado:** dispatcher/código de referência ou comportamento reproduzido
+  e validado no jogo.
+- **Evidência forte:** padrão repetido em vários níveis, com contraexemplos
+  examinados e correlação independente (texto/voz/visual).
+- **Hipótese:** padrão plausível ainda sem confirmação de runtime.
+- **Desconhecido:** dados insuficientes ou contraditórios; não implementar.
+
+Até essa auditoria terminar, não criar handlers genéricos a partir de `param1`
+nem reinterpretar `kind` como índice direto de sprite.
+
 ## Colisão (tilemap SNES)
 
 `attr = v >> 10` no tilemap de frente:
