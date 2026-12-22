@@ -34,7 +34,10 @@ Port 1:1 de **The Lost Vikings 2** (Interplay/Beam Software) para o
 ## Motor (estado atual)
 
 - Tela inicial (arte do menu, título na fonte do jogo, PRESS START).
-- Intro em FMV (decodificador VBV1 em C, validado hash a hash contra o Python).
+- Abertura DOS em VBV1 (pré-renderizada em 3D) reproduzida automaticamente
+  após as telas de logo, com skip; decodificador C validado hash a hash contra
+  Python. O NRO tem self-test de 31 checks, incluindo duração do áudio; falta
+  validação visual no Eden do enquadramento e sincronismo da abertura.
 - 47 níveis SNES desenhados a partir de tiles + tilemaps (`LVM2`).
 - Três vikings controláveis (`LSP2`) com gravidade, pulo e colisão (chão e
   rampas pelos atributos do tilemap), troca de viking ativo, câmera e zoom.

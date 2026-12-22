@@ -179,7 +179,7 @@ Aplicação no port:
 
 | Prioridade | Entrega | Critério de aceite |
 | --- | --- | --- |
-| P0 | CI de ferramentas e contratos binários | testes Python e self-test passam sem ROM/toolchain |
+| P0 | CI de ferramentas e contratos binários | testes Python e física host-side passam sem ROM/toolchain proprietário |
 | P1 | Manifesto de conteúdo por fase | cada objeto exportado tem sprite/papel ou motivo explícito de ausência |
 | P1 | Estado de entidade formal | item, porta, inimigo e gatilho têm estados e transições, sem efeitos no render |
 | P2 | Replay/captura determinística | mesma entrada produz o mesmo estado final em duas execuções |

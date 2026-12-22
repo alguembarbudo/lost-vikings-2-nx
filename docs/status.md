@@ -33,7 +33,8 @@ Atualizado em 2026-12.
 ### Motor (Switch)
 
 - Esqueleto do motor em `engine/` (C, SDL2 + libnx): tela inicial (arte do
-  menu + título + intro em FMV), e no jogo lê os 47 níveis SNES exportados
+  menu + título; a abertura DOS em VBV1 toca automaticamente ao sair da
+  última tela de logo), e no jogo lê os 47 níveis SNES exportados
   (`LVM2`: tiles indexados + tilemaps) do SD card, compõe a imagem, cria os
   três vikings nos pontos de spawn do jogo (`LSP2`, troca com C/Y) com
   física de plataforma (gravidade, pulo, colisão com chão e rampas),
@@ -43,6 +44,12 @@ Atualizado em 2026-12.
   Compila para `lost-vikings-2-nx.nro` com devkitA64.
 - Decodificador VBV1 em C (`engine/source/vb.c`), validado hash a hash
   contra a implementação em Python (1205 quadros do INTRO).
+- Self-test no NRO acionado por `selftest.flag`: 31 checks para hashes/quadro,
+  contagem e duração de vídeo, duração do áudio, texto dos objetos, colisão,
+  montagem de entidades e navegação do overlay; última execução reportada no
+  Eden: 31 checks, 0 falhas. O CI também executa testes host-side da física.
+- A reprodução automática da abertura DOS foi compilada para NRO; falta
+  confirmar no Eden o enquadramento e sincronismo da sequência na tela.
 
 ## Pendente
 
