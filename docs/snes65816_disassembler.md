@@ -17,7 +17,7 @@ Para dump com cabeçalho copier de 512 bytes, acrescente \`--header-bytes 512\`.
 
 - Mapeia endereços LoROM CPU \`$BB:AAAA\` para offsets.
 - Decodifica os 256 opcodes 65C816.
-- Ajusta imediatos M/X e acompanha \`REP\`/\`SEP\`.
+- Ajusta imediatos M/X e acompanha \`REP\`/\`SEP\`; em modo nativo, cada instrução só altera os bits M/X selecionados no operando, preservando os demais. Em modo emulação, M=X=8 permanece obrigatório.
 - Segue branches condicionais/incondicionais e chamadas diretas; chamadas exploram o destino, mas interrompem o fallthrough do chamador porque a preservação de M/X pelo callee não é provada.
 - Registra saltos e chamadas indiretas sem inventar destinos.
 - \`--xref\` lista referências absolutas alcançáveis aos endereços solicitados.
