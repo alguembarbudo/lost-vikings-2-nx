@@ -1,0 +1,49 @@
+#include "physics.h"
+
+#include <assert.h>
+#include <limits.h>
+#include <stdio.h>
+
+static void test_tile_bounds(void)
+{
+    const uint16_t attrs[] = {0x01, 0x30, 0x00, 0x31};
+    assert(lv_physics_attr_at(attrs, 2, 2, 0, 0) == 0x01);
+    assert(lv_physics_attr_at(attrs, 2, 2, 1, 0) == 0x30);
+    assert(lv_physics_attr_at(attrs, 2, 2, -1, 0) == 0);
+    assert(lv_physics_attr_at(attrs, 2, 2, 2, 1) == 0);
+    assert(lv_physics_attr_at(NULL, 2, 2, 0, 0) == 0);
+}
+
+static void test_flat_and_ramp_surfaces(void)
+{
+    const uint16_t attrs[] = {0x01, 0x30, 0x00, 0x31};
+    assert(lv_physics_highest_surface(attrs, 2, 2, 16, 2, 0, 15) == 0);
+    assert(lv_physics_highest_surface(attrs, 2, 2, 16, 2, 0, 16) == 0);
+    assert(lv_physics_highest_surface(attrs, 2, 2, 16, 20, 0, 16) == 5);
+    assert(lv_physics_highest_surface(attrs, 2, 2, 16, 20, 16, 31) == 28);
+    assert(lv_physics_highest_surface(attrs, 2, 2, 8, 2, 0, 16) == INT_MAX);
+}
+
+static void test_spawn_floor_and_fallback(void)
+{
+    const uint16_t attrs[] = {
+        0, 0,
+        0x01, 0,
+        0, 0x31,
+        0, 0
+    };
+    assert(lv_physics_floor_spawn_y(attrs, 2, 4, 16, 64, 4, 20) == 12);
+    /* No floor below the midpoint: search upward and use the ramp height. */
+    assert(lv_physics_floor_spawn_y(attrs, 2, 4, 16, 64, 20, 20) == 24);
+    assert(lv_physics_floor_spawn_y(attrs, 2, 4, 8, 64, 4, 20) == 32);
+    assert(lv_physics_floor_spawn_y(NULL, 2, 4, 16, 64, 4, 20) == 32);
+}
+
+int main(void)
+{
+    test_tile_bounds();
+    test_flat_and_ramp_surfaces();
+    test_spawn_floor_and_fallback();
+    puts("physics host tests: OK");
+    return 0;
+}

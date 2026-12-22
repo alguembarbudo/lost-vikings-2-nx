@@ -5,6 +5,19 @@ on:
   pull_request:
 
 jobs:
+  physics-host:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Compile and run host physics tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -Iengine/source engine/source/physics.c tests/test_physics.c \
+            -o /tmp/lv2-physics-test
+          /tmp/lv2-physics-test
+
   python-tools:
     runs-on: ${{ matrix.os }}
     strategy:

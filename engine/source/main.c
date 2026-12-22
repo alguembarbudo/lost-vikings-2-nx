@@ -24,6 +24,7 @@
 #include <SDL.h>
 
 #include "vb.h"
+#include "physics.h"
 
 #define SCREEN_W 1280
 #define SCREEN_H 720
@@ -894,67 +895,11 @@ typedef struct {
 static VPlayer g_vikings[VIKING_COUNT];
 static int g_active;
 
-/* height of the walkable surface inside a 16px tile, per x (from the reference
- * implementation, which mirrors the original game's slope table) */
-static const Uint8 HEIGHT_EMPTY[16] =
-    {32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32};
-static const Uint8 HEIGHT_FLAT[16] =
-    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-static const Uint8 HEIGHT_RAMP22_DOWN_A[16] =
-    {1, 1, 2, 2, 3, 3, 4, 5, 5, 5, 6, 6, 7, 7, 8, 8};
-static const Uint8 HEIGHT_RAMP22_DOWN_B[16] =
-    {9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15, 16, 16};
-static const Uint8 HEIGHT_RAMP45_DOWN[16] =
-    {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
-static const Uint8 HEIGHT_RAMP45_UP[16] =
-    {16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1};
-static const Uint8 HEIGHT_RAMP22_UP_A[16] =
-    {16, 16, 15, 15, 14, 14, 13, 13, 12, 12, 11, 11, 10, 10, 9, 9};
-static const Uint8 HEIGHT_RAMP22_UP_B[16] =
-    {8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1};
-
-static const Uint8 *heightmap_for(int attr)
-{
-    switch (attr) {
-    case 0x01: return HEIGHT_FLAT;
-    case 0x32: return HEIGHT_RAMP22_DOWN_A;
-    case 0x33: return HEIGHT_RAMP22_DOWN_B;
-    case 0x30: return HEIGHT_RAMP45_DOWN;
-    case 0x31: return HEIGHT_RAMP45_UP;
-    case 0x35: return HEIGHT_RAMP22_UP_A;
-    case 0x34: return HEIGHT_RAMP22_UP_B;
-    default:   return HEIGHT_EMPTY;
-    }
-}
-
-static int attr_at(LevelInfo *lv, int tx, int ty)
-{
-    if (!lv->attrs || tx < 0 || ty < 0 || tx >= lv->map_w || ty >= lv->map_h)
-        return 0;
-    return lv->attrs[ty * lv->map_w + tx];
-}
-
 /* highest (smallest y) walkable surface in a pixel column between y0 and y1 */
 static int highest_surface(LevelInfo *lv, int px, int y0, int y1)
 {
-    int tx, hx, ty, best = 0x7FFFFFFF;
-
-    if (lv->tile_px != 16 || y1 < y0)
-        return best;
-    tx = px >> 4;
-    hx = px & 15;
-    for (ty = y0 >> 4; ty <= (y1 >> 4); ty++) {
-        int a = attr_at(lv, tx, ty);
-        const Uint8 *hm;
-        int s;
-        if (!a)
-            continue;
-        hm = heightmap_for(a);
-        s = (ty << 4) + hm[hx];
-        if (s < best)
-            best = s;
-    }
-    return best;
+    return lv_physics_highest_surface(lv->attrs, lv->map_w, lv->map_h,
+                                      lv->tile_px, px, y0, y1);
 }
 
 static int strip_for_type(int param1)
@@ -978,24 +923,8 @@ static int strip_for_type(int param1)
 
 static int floor_spawn_y(LevelInfo *lv, int cx)
 {
-    int ty, found = -1;
-
-    if (lv->tile_px != 16 || !lv->attrs)
-        return lv->height / 2;
-    /* primeiro piso a partir do meio do mapa (para baixo); senão, para cima */
-    for (ty = lv->map_h / 2; ty < lv->map_h; ty++) {
-        int a = attr_at(lv, cx >> 4, ty);
-        if (a && heightmap_for(a) != HEIGHT_EMPTY) { found = ty; break; }
-    }
-    if (found < 0) {
-        for (ty = lv->map_h / 2 - 1; ty >= 0; ty--) {
-            int a = attr_at(lv, cx >> 4, ty);
-            if (a && heightmap_for(a) != HEIGHT_EMPTY) { found = ty; break; }
-        }
-    }
-    if (found < 0)
-        return lv->height / 2;
-    return (found << 4) + heightmap_for(attr_at(lv, cx >> 4, found))[cx & 15] - PLAYER_H;
+    return lv_physics_floor_spawn_y(lv->attrs, lv->map_w, lv->map_h,
+                                    lv->tile_px, lv->height, cx, PLAYER_H);
 }
 
 static void viking_place(LevelInfo *lv, VPlayer *p, int x, int y)
