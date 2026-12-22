@@ -2065,6 +2065,7 @@ int main(int argc, char *argv[])
                     else {
                         g_title_start = 0;
                         set_state(STATE_TITLE);
+                        want_movie = 1;
                     }
                     break;
                 }
@@ -2157,6 +2158,7 @@ int main(int argc, char *argv[])
                             else {
                                 g_title_start = 0;
                                 set_state(STATE_TITLE);
+                                want_movie = 1;
                             }
                         }
                         break;
@@ -2239,6 +2241,7 @@ int main(int argc, char *argv[])
             else {
                 g_title_start = 0;
                 set_state(STATE_TITLE);
+                want_movie = 1;
             }
         }
         if (g_fade_start && SDL_GetTicks() - g_fade_start >= 500) {
