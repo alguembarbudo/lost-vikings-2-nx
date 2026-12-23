@@ -133,11 +133,11 @@ static void rt_log_ppu_state(unsigned frame, const char *phase)
         return;
 
     rt_log("ppu[%u/%s]: mode=%u mosaic=%02X setini=%02X obsel=%02X "
-           "BG12NBA=%04X main=%02X sub=%02X "
-           "BG1SC=%02X map=%04X %ux%u scroll=%u,%u "
-           "BG2SC=%02X map=%04X %ux%u scroll=%u,%u "
-           "BG3SC=%02X map=%04X %ux%u scroll=%u,%u "
-           "BG4SC=%02X map=%04X %ux%u scroll=%u,%u "
+           "BG12/34NBA=%04X main=%02X sub=%02X "
+           "BG1SC=%02X map=%04X %ux%u char=%04X scroll=%u,%u "
+           "BG2SC=%02X map=%04X %ux%u char=%04X scroll=%u,%u "
+           "BG3SC=%02X map=%04X %ux%u char=%04X scroll=%u,%u "
+           "BG4SC=%02X map=%04X %ux%u char=%04X scroll=%u,%u "
            "ws(repeat=%02X mirror=%02X extra=%u/%u)",
            frame, phase, g_ppu->bgmode, g_ppu->mosaic, g_ppu->setini,
            g_ppu->obsel, g_ppu->bgTileAdr,
@@ -145,18 +145,22 @@ static void rt_log_ppu_state(unsigned frame, const char *phase)
            g_ppu->bgXsc[0], (unsigned)(g_ppu->bgXsc[0] & 0xFC) << 8,
            32u << (g_ppu->bgXsc[0] & 1),
            32u << ((g_ppu->bgXsc[0] >> 1) & 1),
+           (unsigned)(((g_ppu->bgTileAdr >> (0 * 4)) & 0x0F) << 12),
            g_ppu->hScroll[0], g_ppu->vScroll[0],
            g_ppu->bgXsc[1], (unsigned)(g_ppu->bgXsc[1] & 0xFC) << 8,
            32u << (g_ppu->bgXsc[1] & 1),
            32u << ((g_ppu->bgXsc[1] >> 1) & 1),
+           (unsigned)(((g_ppu->bgTileAdr >> (1 * 4)) & 0x0F) << 12),
            g_ppu->hScroll[1], g_ppu->vScroll[1],
            g_ppu->bgXsc[2], (unsigned)(g_ppu->bgXsc[2] & 0xFC) << 8,
            32u << (g_ppu->bgXsc[2] & 1),
            32u << ((g_ppu->bgXsc[2] >> 1) & 1),
+           (unsigned)(((g_ppu->bgTileAdr >> (2 * 4)) & 0x0F) << 12),
            g_ppu->hScroll[2], g_ppu->vScroll[2],
            g_ppu->bgXsc[3], (unsigned)(g_ppu->bgXsc[3] & 0xFC) << 8,
            32u << (g_ppu->bgXsc[3] & 1),
            32u << ((g_ppu->bgXsc[3] >> 1) & 1),
+           (unsigned)(((g_ppu->bgTileAdr >> (3 * 4)) & 0x0F) << 12),
            g_ppu->hScroll[3], g_ppu->vScroll[3],
            g_ppu->wsLayerRepeat, g_ppu->wsLayerMirror,
            g_ppu->extraLeftCur, g_ppu->extraRightCur);
