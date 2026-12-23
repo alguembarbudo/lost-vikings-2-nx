@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.dos_visual_catalog import category, dos_catalog, parse_vb
+from tools.dos_visual_catalog import category, dos_catalog, parse_vb, write_markdown
 
 
 class DosVisualCatalogTests(unittest.TestCase):
@@ -72,6 +72,22 @@ class DosVisualCatalogTests(unittest.TestCase):
             self.assertEqual(vb["dims"], [320, 240])
             self.assertEqual(vb["frames"], 100)
             self.assertEqual(vb["audio_rate"], 22050)
+
+    def test_malformed_lvl_error_is_reported_without_breaking_markdown(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "dos"
+            dos_dir = root / "DOS"
+            dos_dir.mkdir(parents=True)
+            (dos_dir / "BROKEN.LVL").write_bytes(b"not a DATA level")
+
+            catalog = dos_catalog(str(root), None)
+            self.assertEqual(catalog["levels"]["count"], 1)
+            self.assertTrue(catalog["levels"]["error"])
+            self.assertEqual(catalog["levels"]["chunk_presence"], {})
+
+            report = Path(temp) / "catalog.md"
+            write_markdown(catalog, str(report))
+            self.assertIn("Erro ao ler .LVL:", report.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
