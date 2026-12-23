@@ -3142,11 +3142,12 @@ int main(int argc, char *argv[])
                 continue;
             }
 
-            view_h = SCREEN_H / zoom;
-            if (g_presentation.aspect == LV_ASPECT_WIDESCREEN)
+            if (!lv_presentation_camera_view(SCREEN_W, SCREEN_H, zoom,
+                                              g_presentation.aspect,
+                                              &view_w, &view_h)) {
                 view_w = SCREEN_W / zoom;
-            else
-                view_w = (view_h * 8 + 3) / 7;
+                view_h = SCREEN_H / zoom;
+            }
             if (view_w > info.width)
                 view_w = info.width;
             if (view_h > info.height)
