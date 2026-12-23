@@ -40,7 +40,7 @@ if (Test-Path $Assets) {
     Get-ChildItem $Assets -File | ForEach-Object { Copy-File $_.FullName (Join-Path $dest "assets\$($_.Name)") }
 }
 
-foreach ($sub in @("levels", "sprites", "entities", "ui")) {
+foreach ($sub in @("levels", "sprites", "entities", "ui", "hud")) {
     $src = Join-Path $Assets $sub
     if (Test-Path $src) {
         $dst = Join-Path $dest "assets\$sub"

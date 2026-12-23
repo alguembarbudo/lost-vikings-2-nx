@@ -879,6 +879,122 @@ static void load_ui(SDL_Renderer *renderer)
     SDL_Log("ui: logo=%d cursor=%d", g_ui_logo.texture != NULL, g_ui_cursor.texture != NULL);
 }
 
+/* -------------------------------------------------------------------- HUD */
+
+/* Layout nativo do HUD SNES: 256x48. Segue o hud.cpp do AmiVikings2
+ * (MPL-2.0) e foi conferido contra um frame dump do jogo:
+ * retratos 32x24 em x = 16 + 72*i, y = 16; itens 16x16 em 2x2 a direita;
+ * lixeira em x = 224. PROTOTIPO: o codigo 65816 original ainda nao foi
+ * desassemblado para confirmar cada coordenada. */
+#define HUD_NATIVE_W 256
+#define HUD_NATIVE_H 48
+#define HUD_SCALE 4
+#define HUD_PORTRAIT_W 32
+#define HUD_PORTRAIT_H 24
+#define HUD_ITEM_SIZE 16
+#define HUD_BOX_STRIDE 72
+#define HUD_PORTRAIT_X 16
+#define HUD_PORTRAIT_Y 16
+#define HUD_TRASH_X 224
+
+typedef struct {
+    SDL_Texture *texture;
+    int w, h;
+    int frames, frame_h;
+    char name[16];
+} HudPart;
+
+static HudPart g_hud_parts[8];
+static int g_hud_part_count;
+static int g_bar_bottom;  /* barra do HUD na parte de baixo */
+
+static HudPart *hud_part(const char *name)
+{
+    int i;
+
+    for (i = 0; i < g_hud_part_count; i++)
+        if (strcmp(g_hud_parts[i].name, name) == 0)
+            return &g_hud_parts[i];
+    return NULL;
+}
+
+static void load_hud(SDL_Renderer *renderer)
+{
+    char path[512];
+    char *text, *line;
+    size_t size = 0;
+
+    snprintf(path, sizeof(path), "%s/assets/hud/hud.txt", g_root);
+    text = (char *)SDL_LoadFile(path, &size);
+    if (!text)
+        return;
+    line = text;
+    while (line && *line) {
+        char *eol = strchr(line, '\n');
+        char name[16], file[32];
+        int w, h, frames = 0, frame_h = 0;
+        if (eol)
+            *eol = '\0';
+        if (line[0] && line[0] != '#' &&
+            sscanf(line, "%15s %d %d %31s %d %d", name, &w, &h, file, &frames, &frame_h) >= 4 &&
+            g_hud_part_count < (int)(sizeof(g_hud_parts) / sizeof(g_hud_parts[0]))) {
+            char fpath[512];
+            size_t fsize = 0;
+            Uint8 *data;
+            snprintf(fpath, sizeof(fpath), "%s/assets/hud/%s", g_root, file);
+            data = (Uint8 *)SDL_LoadFile(fpath, &fsize);
+            if (data && fsize >= (size_t)w * h * 4) {
+                HudPart *p = &g_hud_parts[g_hud_part_count];
+                p->texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888,
+                                              SDL_TEXTUREACCESS_STATIC, w, h);
+                if (p->texture) {
+                    SDL_SetTextureBlendMode(p->texture, SDL_BLENDMODE_BLEND);
+                    SDL_UpdateTexture(p->texture, NULL, data, w * 4);
+                    p->w = w;
+                    p->h = h;
+                    p->frames = frames;
+                    p->frame_h = frame_h;
+                    snprintf(p->name, sizeof(p->name), "%s", name);
+                    g_hud_part_count++;
+                }
+            }
+            SDL_free(data);
+        }
+        line = eol ? eol + 1 : NULL;
+    }
+    SDL_free(text);
+    SDL_Log("hud: %d partes", g_hud_part_count);
+}
+
+/* y da barra do HUD em pixels de tela (topo ou embaixo). */
+static int hud_bar_y(void)
+{
+    return g_bar_bottom ? SCREEN_H - HUD_NATIVE_H * HUD_SCALE : 0;
+}
+
+/* Retrato do atlas: 0..4 ativos, 5..9 inativos, 10..14 mortos (ordem do
+ * asset: erik, baelog, olaf, fang, scorch). */
+static int hud_portrait_frame(int viking, int state)
+{
+    return state * 5 + viking;
+}
+
+/* Canto superior esquerdo do slot no espaco nativo do HUD. */
+static void hud_slot_pos(int viking, int slot, int *x, int *y)
+{
+    *x = HUD_PORTRAIT_X + HUD_PORTRAIT_W + HUD_BOX_STRIDE * viking + (slot & 1) * HUD_ITEM_SIZE;
+    *y = HUD_PORTRAIT_Y + (slot >> 1) * HUD_ITEM_SIZE;
+}
+
+/* Fonte do icone na folha 96x96 (6 icones por linha). */
+static void hud_icon_src(int icon, SDL_Rect *r)
+{
+    r->x = (icon % 6) * HUD_ITEM_SIZE;
+    r->y = (icon / 6) * HUD_ITEM_SIZE;
+    r->w = HUD_ITEM_SIZE;
+    r->h = HUD_ITEM_SIZE;
+}
+
 /* --------------------------------------------------------------- physics */
 
 #define PLAYER_W 12
@@ -1161,9 +1277,9 @@ static int g_message = -1;  /* posição do texto aberto */
 static int g_near_box = -1; /* objeto InfoBox ao alcance */
 static int g_show_objects; /* overlay de depuração dos objetos */
 static int g_fly;         /* modo de depuracao: voo livre (botao R3) */
-static int g_bar_bottom;  /* barra de inventario na parte de baixo */
 static int g_inv_kinds[VIKING_COUNT][4];
 static int g_inv_count[VIKING_COUNT];
+static int g_inv_sel[VIKING_COUNT];
 
 static void load_texts(void)
 {
@@ -1849,7 +1965,7 @@ static void draw_inventory(SDL_Renderer *renderer)
     draw_text_centered(renderer, panel.y + panel.h - 36, 2, "B FECHA");
 }
 
-#define BAR_H 64
+#define BAR_H (HUD_NATIVE_H * HUD_SCALE)
 
 /* Guarda o item coletado no inventario do viking ativo (max. 4 slots). */
 static void inventory_add(int kind)
@@ -1863,37 +1979,82 @@ static void inventory_add(int kind)
     g_key_count++;
 }
 
-static void draw_inventory_bar(SDL_Renderer *renderer)
+/* Desenha o HUD com a arte original (borda, retratos e folha de itens),
+ * no topo ou embaixo conforme g_bar_bottom. */
+static void draw_hud(SDL_Renderer *renderer)
 {
-    static const char *names[] = {"ERIK", "BALEOG", "OLAF"};
-    int y = g_bar_bottom ? SCREEN_H - BAR_H : 0;
-    SDL_Rect bar = {0, y, SCREEN_W, BAR_H};
+    HudPart *border = hud_part("hud_border");
+    HudPart *ports = hud_part("hud_portraits");
+    HudPart *items = hud_part("hud_items");
+    HudPart *cursor = hud_part("hud_cursor");
+    int y0 = hud_bar_y();
     int i, j;
-    char line[32];
 
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 190);
-    SDL_RenderFillRect(renderer, &bar);
-    SDL_SetRenderDrawColor(renderer, 70, 70, 70, 255);
-    SDL_RenderDrawRect(renderer, &bar);
-    for (i = 0; i < 3; i++) {
-        int x0 = 24 + i * 250;
-        draw_text(renderer, x0, y + 4, 1, names[i]);
-        for (j = 0; j < 4; j++) { /* 2x2 */
-            int cx = x0 + 52 + (j % 2) * 30;
-            int cy = y + 8 + (j / 2) * 28;
-            SDL_Rect slot = {cx, cy, 26, 26};
-            SDL_SetRenderDrawColor(renderer, 90, 90, 90, 255);
-            SDL_RenderDrawRect(renderer, &slot);
+    if (border) {
+        SDL_Rect dst = {0, y0, HUD_NATIVE_W * HUD_SCALE, HUD_NATIVE_H * HUD_SCALE};
+        SDL_RenderCopy(renderer, border->texture, NULL, &dst);
+    }
+    if (ports && ports->frame_h > 0) {
+        for (i = 0; i < VIKING_COUNT; i++) {
+            int state = g_vikings[i].hp <= 0 ? 2 : (i == g_active ? 0 : 1);
+            int frame = hud_portrait_frame(i, state);
+            SDL_Rect src = {0, frame * ports->frame_h, HUD_PORTRAIT_W, HUD_PORTRAIT_H};
+            SDL_Rect dst = {(HUD_PORTRAIT_X + HUD_BOX_STRIDE * i) * HUD_SCALE,
+                            y0 + HUD_PORTRAIT_Y * HUD_SCALE,
+                            HUD_PORTRAIT_W * HUD_SCALE, HUD_PORTRAIT_H * HUD_SCALE};
+            if ((frame + 1) * ports->frame_h <= ports->h)
+                SDL_RenderCopy(renderer, ports->texture, &src, &dst);
+        }
+    }
+    for (i = 0; i < VIKING_COUNT; i++) {
+        for (j = 0; j < 4; j++) {
+            int nx, ny;
+            SDL_Rect dst, src;
+            hud_slot_pos(i, j, &nx, &ny);
+            dst.x = nx * HUD_SCALE;
+            dst.y = y0 + ny * HUD_SCALE;
+            dst.w = dst.h = HUD_ITEM_SIZE * HUD_SCALE;
+            if (items) {
+                hud_icon_src(1, &src); /* 0 = lixeira, 1 = slot vazio */
+                SDL_RenderCopy(renderer, items->texture, &src, &dst);
+            }
             if (j < g_inv_count[i]) {
-                EntitySprite *es = &g_entity_sprites[g_inv_kinds[i][j]];
-                if (es->texture)
-                    SDL_RenderCopy(renderer, es->texture, NULL, &slot);
+                int kind = g_inv_kinds[i][j];
+                EntitySprite *es = (kind >= 0 && kind < 256) ? &g_entity_sprites[kind] : NULL;
+                if (es && es->texture) {
+                    int s = HUD_SCALE;
+                    SDL_Rect fit;
+                    while (s > 1 && (es->w * s > dst.w || es->h * s > dst.h))
+                        s--;
+                    fit.w = es->w * s;
+                    fit.h = es->h * s;
+                    fit.x = dst.x + (dst.w - fit.w) / 2;
+                    fit.y = dst.y + (dst.h - fit.h) / 2;
+                    SDL_RenderCopy(renderer, es->texture, NULL, &fit);
+                }
+            }
+            if (cursor && i == g_active && j == g_inv_sel[i]) {
+                SDL_Rect cdst = {dst.x, dst.y, dst.w, dst.h / 2};
+                SDL_RenderCopy(renderer, cursor->texture, NULL, &cdst);
             }
         }
     }
-    snprintf(line, sizeof(line), "CHAVES %d", g_key_count);
-    draw_text(renderer, SCREEN_W - 190, y + 24, 2, line);
+    if (items) {
+        SDL_Rect src, dst = {HUD_TRASH_X * HUD_SCALE, y0 + HUD_PORTRAIT_Y * HUD_SCALE,
+                             HUD_ITEM_SIZE * HUD_SCALE, HUD_ITEM_SIZE * HUD_SCALE};
+        hud_icon_src(0, &src);
+        SDL_RenderCopy(renderer, items->texture, &src, &dst);
+    }
+    /* HP: tres pontos vermelhos sob cada retrato, na posicao medida no frame
+     * SNES. PROTOTIPO: o asset hud_hpbar ainda nao foi decodificado. */
+    SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
+    for (i = 0; i < VIKING_COUNT; i++) {
+        for (j = 0; j < g_vikings[i].hp && j < 3; j++) {
+            SDL_Rect dot = {(HUD_PORTRAIT_X + 1 + j * 8 + HUD_BOX_STRIDE * i) * HUD_SCALE,
+                            y0 + 42 * HUD_SCALE, 4 * HUD_SCALE, 5 * HUD_SCALE};
+            SDL_RenderFillRect(renderer, &dot);
+        }
+    }
 }
 
 static void draw_overlay(SDL_Renderer *renderer)
@@ -2145,6 +2306,25 @@ static int run_self_test(void)
         g_active = saved_active;
     }
 
+    /* layout do HUD (arte original) */
+    {
+        int x, y, saved = g_bar_bottom;
+
+        ST_CHECK(hud_portrait_frame(0, 0) == 0 && hud_portrait_frame(2, 0) == 2,
+                 "hud retrato ativo por viking");
+        ST_CHECK(hud_portrait_frame(1, 1) == 6 && hud_portrait_frame(2, 2) == 12,
+                 "hud retrato inativo/morto");
+        hud_slot_pos(0, 0, &x, &y);
+        ST_CHECK(x == 48 && y == 16, "hud slot 0 do Erik");
+        hud_slot_pos(2, 3, &x, &y);
+        ST_CHECK(x == 208 && y == 32, "hud slot 3 do Olaf");
+        g_bar_bottom = 0;
+        ST_CHECK(hud_bar_y() == 0, "hud no topo");
+        g_bar_bottom = 1;
+        ST_CHECK(hud_bar_y() == SCREEN_H - HUD_NATIVE_H * HUD_SCALE, "hud embaixo");
+        g_bar_bottom = saved;
+    }
+
     /* mapeamento de baixa confianca nunca age */
     {
         Entity e;
@@ -2278,6 +2458,7 @@ int main(int argc, char *argv[])
     load_entity_sprites(renderer);
     load_font(renderer);
     load_ui(renderer);
+    load_hud(renderer);
     load_texts();
     if (list_sfx()) {
         g_sfx_land = sfx_by_name("blkland");
@@ -2811,11 +2992,11 @@ int main(int argc, char *argv[])
                 char caption[64];
                 char line[96];
                 int top = g_bar_bottom ? 0 : BAR_H;
-                draw_inventory_bar(renderer);
+                draw_hud(renderer);
                 level_caption(current, caption, sizeof(caption));
                 snprintf(line, sizeof(line), "%d/%d %s", current + 1, g_level_count, caption);
                 draw_text(renderer, 12, 12 + top, 2, line);
-                snprintf(line, sizeof(line), "HP %d", g_vikings[g_active].hp);
+                snprintf(line, sizeof(line), "HP %d  CHAVES %d", g_vikings[g_active].hp, g_key_count);
                 draw_text(renderer, 12, 36 + top, 2, line);
                 if (g_fly)
                     draw_text(renderer, 12, 60 + top, 2, "FLY");
