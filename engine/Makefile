@@ -59,7 +59,7 @@ ARCH	:=	-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 
 # Rust overlay is opt-in until the matching Switch staticlib is built.
 RUST_OVERLAY ?= 0
-RUST_OVERLAY_LIB ?= $(CURDIR)/rust-overlay/target/aarch64-nintendo-switch-freestanding/release/liblv2_overlay.a
+RUST_OVERLAY_LIB ?= $(TOPDIR)/rust-overlay/target/aarch64-nintendo-switch-freestanding/release/liblv2_overlay.a
 ifeq ($(RUST_OVERLAY),1)
 DEFINES += -DLV2_WITH_RUST_OVERLAY
 LIBS += $(RUST_OVERLAY_LIB)
