@@ -137,3 +137,19 @@ Parte da tabela de nomes dos assets e a lógica de leitura da ROM foram
 derivadas do projeto [AmiVikings2](https://github.com/Last-Minute-Creations/AmiVikings2)
 (MPL-2.0). O arquivo `tools/lv2_assets.py` é distribuído sob a MPL-2.0 por isso;
 os demais arquivos seguem o que o autor do port definir.
+
+
+## Direção visual: SNES 1:1 com aprimoramentos opcionais
+
+O padrão do projeto é **SNES Original**: arte, paletas, composição, HUD,
+animações e comportamento da versão SNES. O Switch atualiza a execução
+(renderização acelerada, resolução de saída, frame pacing, áudio e controles),
+não a identidade do jogo.
+
+Há três perfis planejados: **SNES Original** (padrão e referência fiel),
+**SNES Enhanced** (mesma arte SNES com apresentação moderna) e **Hybrid 3D**
+(base SNES com elementos 3D/DOS mapeados e opcionais). Física, colisões,
+hitboxes e lógica permanecem independentes do perfil. Widescreen não pode
+esticar a imagem; extras ficam desligados por padrão. Consulte
+[`docs/visual_profiles.md`](docs/visual_profiles.md) para os contratos,
+arquitetura, critérios de aceite e sequência de implementação.
