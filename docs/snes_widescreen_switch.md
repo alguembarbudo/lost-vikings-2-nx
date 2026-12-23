@@ -57,3 +57,37 @@ commit therefore supplies the actual reusable Switch adapter, but the final
 call-site replacement and Eden verification remain blocked until that local
 runtime source is brought into the repository. No existing 256×224 path in
 the public engine is changed.
+
+
+## Background margin policy (follow-up)
+
+The raw 342×224 expansion alone can expose circular VRAM tilemap reads in the
+extra columns. SNESRecomp already provides a safer per-layer composition path:
+`PpuSetWidescreenLayerRepeat(Ppu*, uint8_t)`. For a selected BG, the PPU first
+renders that layer's authentic 256-pixel scanline in isolation, then fills
+the side margins from the opposite edge of that same scanline. It does not
+read the out-of-range tilemap columns to make the margin.
+
+The Switch adapter now exposes:
+
+```c
+Lv2SnesVideoBeginFrame(ppu, framebuffer, render_flags);
+Lv2SnesVideoSetRepeatLayers(ppu, 0x03); /* initial BG1 + BG2 experiment */
+```
+
+The mask uses bit 0=BG1, bit 1=BG2, bit 2=BG3, bit 3=BG4. Start with
+BG1+BG2 only. Do not blindly use `0x0F`: a game may put HUD/status elements
+on one of the other BGs, and repeating that layer can duplicate interface
+art into the gutters. The correct mask must be confirmed against LV2's
+actual layer composition in the ship and cave/dialogue scenes.
+
+**Ordering is mandatory:** `PpuSetExtraSpace()` calls the upstream
+`PpuResetLayerPolicies()`, which clears repeat/clamp/mirror bands. Therefore
+call `Lv2SnesVideoSetRepeatLayers()` after `Lv2SnesVideoBeginFrame()`,
+and reapply it every rendered frame. In native 256 mode the adapter forces
+the repeat mask back to zero.
+
+This is a safer first experiment than `WsShadowExtendEdges()`: it requires
+no shadow capture or VRAM write hooks. It is still a composition policy, not
+a universal LV2 solution; BG ownership and HUD placement must be inspected
+before widening additional layers.
