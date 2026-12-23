@@ -1859,7 +1859,7 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
 
 /* ------------------------------------------------------------------- overlay */
 
-enum { OVL_NONE, OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_BAR, OVL_PROFILE, OVL_SCALE, OVL_DEFAULTS, OVL_QUIT };
+enum { OVL_NONE, OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_BAR, OVL_PROFILE, OVL_SCALE, OVL_ASPECT, OVL_DEFAULTS, OVL_QUIT };
 
 static int g_pause_on_menu = 1;
 
@@ -1924,6 +1924,13 @@ static void presentation_toggle_scale(void)
     presentation_save();
 }
 
+static void presentation_toggle_aspect(void)
+{
+    g_presentation.aspect = g_presentation.aspect == LV_ASPECT_ORIGINAL
+                                ? LV_ASPECT_WIDESCREEN : LV_ASPECT_ORIGINAL;
+    presentation_save();
+}
+
 static void presentation_reset(void)
 {
     lv_presentation_config_defaults(&g_presentation);
@@ -1933,14 +1940,15 @@ static void presentation_reset(void)
 static int overlay_key(int sym)
 {
     static const int actions[] = {OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT,
-                                  OVL_BAR, OVL_PROFILE, OVL_SCALE, OVL_DEFAULTS, OVL_QUIT};
+                                  OVL_BAR, OVL_PROFILE, OVL_SCALE, OVL_ASPECT, OVL_DEFAULTS,
+                                  OVL_QUIT};
 
     if (sym == SDLK_UP) {
-        g_overlay_sel = (g_overlay_sel + 9) % 10;
+        g_overlay_sel = (g_overlay_sel + 10) % 11;
         return OVL_NONE;
     }
     if (sym == SDLK_DOWN) {
-        g_overlay_sel = (g_overlay_sel + 1) % 10;
+        g_overlay_sel = (g_overlay_sel + 1) % 11;
         return OVL_NONE;
     }
     if (sym == SDLK_ESCAPE || sym == SDLK_b)
@@ -1982,6 +1990,8 @@ static void overlay_apply(int act, int *done, int *reload, int *current)
         presentation_cycle_profile();
     } else if (act == OVL_SCALE) {
         presentation_toggle_scale();
+    } else if (act == OVL_ASPECT) {
+        presentation_toggle_aspect();
     } else if (act == OVL_DEFAULTS) {
         presentation_reset();
     } else if (act == OVL_QUIT) {
@@ -2206,7 +2216,8 @@ static void draw_overlay(SDL_Renderer *renderer)
 {
     static const char *items[] = {"CONTINUAR", "MUSICA", "NIVEL ANTERIOR", "NIVEL PROXIMO",
                                   "PAUSA NO MENU", "BARRA EMBAIXO", "PERFIL DE VIDEO",
-                                  "ESCALA DE VIDEO", "RESTAURAR VIDEO", "SAIR"};
+                                  "ESCALA DE VIDEO", "PROPORCAO DE TELA", "RESTAURAR VIDEO",
+                                  "SAIR"};
     SDL_Rect panel = {SCREEN_W / 2 - 300, 54, 600, 612};
     int i;
 
@@ -2216,7 +2227,7 @@ static void draw_overlay(SDL_Renderer *renderer)
     SDL_SetRenderDrawColor(renderer, 220, 220, 220, 255);
     SDL_RenderDrawRect(renderer, &panel);
     draw_text_centered(renderer, panel.y + 16, 2, "PAUSA");
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < 11; i++) {
         const char *label = items[i];
         int y = panel.y + 54 + i * 48;
         int w;
@@ -2232,6 +2243,9 @@ static void draw_overlay(SDL_Renderer *renderer)
         else if (i == 7)
             label = g_presentation.scale == LV_SCALE_INTEGER ? "ESCALA INTEIRA" : "AJUSTAR A TELA";
         else if (i == 8)
+            label = g_presentation.aspect == LV_ASPECT_ORIGINAL
+                        ? "PROPORCAO ORIGINAL 8:7" : "WIDESCREEN 16:9";
+        else if (i == 9)
             label = "RESTAURAR VIDEO";
         draw_text_centered(renderer, y, 2, label);
         if (i == g_overlay_sel) {
@@ -3128,8 +3142,11 @@ int main(int argc, char *argv[])
                 continue;
             }
 
-            view_w = SCREEN_W / zoom;
             view_h = SCREEN_H / zoom;
+            if (g_presentation.aspect == LV_ASPECT_WIDESCREEN)
+                view_w = SCREEN_W / zoom;
+            else
+                view_w = (view_h * 8 + 3) / 7;
             if (view_w > info.width)
                 view_w = info.width;
             if (view_h > info.height)
@@ -3146,10 +3163,11 @@ int main(int argc, char *argv[])
             src.w = view_w;
             src.h = view_h;
             {
-                int output_w = SCREEN_W, output_h = SCREEN_H;
                 LvViewport viewport;
-                if (SDL_GetRendererOutputSize(renderer, &output_w, &output_h) == 0 &&
-                    lv_presentation_viewport(view_w, view_h, output_w, output_h,
+                /* SDL_RenderCopy usa coordenadas da janela (1280x720), nao
+                 * pixels fisicos do dock. O modo Original mostra 8:7; o
+                 * Widescreen aumenta view_w e revela mais mundo horizontal. */
+                if (lv_presentation_viewport(view_w, view_h, SCREEN_W, SCREEN_H,
                                              g_presentation.scale, &viewport)) {
                     dst.x = viewport.x;
                     dst.y = viewport.y;
