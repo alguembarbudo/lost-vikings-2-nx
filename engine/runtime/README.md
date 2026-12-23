@@ -119,3 +119,24 @@ barramento.
 O trace grava no SD e pode afetar desempenho; não usar esse build para
 benchmark. A injeção temporária de START e a leitura serial de diagnóstico
 foram removidas do loop normal.
+
+
+### Limites de mundo na cena com BG1/BG2 64x32
+
+A captura/trace da cena de cemitério identificou BG1 em `$1800` e BG2 em
+`$1000`, ambos 64x32 entradas, tiles 8x8 (`bgmode=$09`), portanto 512x256 px.
+O runtime aplica `PpuSetWidescreenLayerWorldClipBand()` separadamente às duas
+camadas, com limites horizontais `[0,512)` e cada camada usando o próprio
+scroll PPU como referência.
+
+A política só é ativada quando o layout observado coincide: Mode 1, BG1/BG2
+com tiles 8x8, mapas 64x32 e as bases acima. BG3/HUD não é expandido. O clipping
+só remove pixels sintéticos nas margens fora do mundo; não recorta as colunas
+nativas 0..255 nem arte legítima do mundo que já apareça na margem.
+
+O ajuste está publicado, mas ainda precisa de rebuild do NRO e validação no
+Eden. A hipótese de mapa 512 px está comprovada para esta configuração PPU,
+não para todos os níveis/telas. `WorldClipBand` contém margens; não é edge
+extension constante. Se o resultado visual exigir preenchimento em vez de
+transparência/backdrop, a alternativa a avaliar é `WorldMirrorBand` ou uma
+política explícita de extensão de borda.
