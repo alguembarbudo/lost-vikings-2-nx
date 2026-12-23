@@ -3307,7 +3307,6 @@ int main(int argc, char *argv[])
                                      vi == g_active ? g_facing : SDL_FLIP_NONE);
                 }
             }
-            SDL_RenderSetClipRect(renderer, NULL);
             if (g_near_box >= 0 && g_message < 0) {
                 LevelObject *o = &info.objects[g_near_box];
                 SDL_Rect r = {dst.x + (o->x - cam_x) * zoom,
@@ -3336,6 +3335,9 @@ int main(int argc, char *argv[])
                     draw_text(renderer, r.x, r.y, 1, num);
                 }
             }
+            /* HUD e barra de progresso ficam fora do clip; todos os elementos
+             * do mundo (incluindo debug e destaque de objetos) ficam dentro. */
+            SDL_RenderSetClipRect(renderer, NULL);
         } else {
             SDL_Rect full = {0, 0, SCREEN_W, SCREEN_H};
             SDL_SetRenderDrawColor(renderer, 120, 20, 20, 255);
