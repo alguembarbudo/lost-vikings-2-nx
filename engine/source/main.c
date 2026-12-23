@@ -2527,6 +2527,16 @@ static int run_self_test(void)
         movie = snes = 0;
         request_opening(&movie, &snes);
         ST_CHECK(movie == 1 && snes == 0, "abertura DOS no perfil enhanced");
+        g_presentation.profile = LV_PRESENTATION_HYBRID_3D;
+        movie = snes = 0;
+        request_opening(&movie, &snes);
+        ST_CHECK(movie == 1 && snes == 0, "abertura DOS no perfil hybrid");
+        snes = 1;
+        request_opening(NULL, &snes);
+        ST_CHECK(snes == 0, "abertura aceita saida movie nula");
+        movie = 0;
+        request_opening(&movie, NULL);
+        ST_CHECK(movie == 1, "abertura aceita saida SNES nula");
         g_presentation.profile = saved;
     }
 
