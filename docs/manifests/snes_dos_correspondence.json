@@ -1,0 +1,54 @@
+{
+ "version": 1,
+ "note": "Correspondencia em nivel de categoria entre os catalogos SNES e DOS. Nao existe mapeamento 1:1 verificado; os IDs SNES remetem ao catalogo do PR #22 (docs/manifests/snes_visual_manifest.json) e os DOS ao catalogo gerado por tools/dos_visual_catalog.py.",
+ "pairs": [
+  {
+   "id": "pair.levels",
+   "category": "levels",
+   "snes": ["snes.level.*"],
+   "dos": ["dos.level.DOS.*.LVL", "dos.level.WIN95.*.LVL"],
+   "confidence": "low",
+   "evidence": "47 niveis SNES contra 35 DOS + 35 WIN95; os .LVL DOS e WIN95 tem os mesmos nomes e nenhum arquivo identico. O mapeamento fase a fase nao foi estabelecido."
+  },
+  {
+   "id": "pair.characters",
+   "category": "characters",
+   "snes": ["snes.sprite.erik", "snes.sprite.baelog", "snes.sprite.olaf", "snes.sprite.fang", "snes.sprite.scorch", "snes.sprite.special"],
+   "dos": ["dos.level.*.LVL (bloco MOBD)", "dos.video-fmv.FMV.*.VB"],
+   "confidence": "low",
+   "evidence": "Os sprites SNES sao pixel art 2D; no DOS os personagens aparecem em FMV pre-renderizado e no MOBD, cujo layout interno nao foi decodificado."
+  },
+  {
+   "id": "pair.hud",
+   "category": "hud",
+   "snes": ["engine.hud.hud_border", "engine.hud.hud_portraits", "engine.hud.hud_items", "engine.hud.hud_cursor"],
+   "dos": [],
+   "confidence": "none",
+   "evidence": "O HUD DOS nao foi decodificado; DATA.DAT do demo cita COLOR.PAL/FONT0.FON, mas o layout completo nao esta mapeado."
+  },
+  {
+   "id": "pair.cutscenes",
+   "category": "cutscenes",
+   "snes": ["snes.level.314", "snes.level.319", "snes.level.321", "snes.level.323", "snes.level.332", "snes.level.327", "snes.level.328", "snes.level.329", "snes.level.330", "snes.level.331"],
+   "dos": ["dos.video-fmv.FMV.INTRO.VB", "dos.video-fmv.FMV.INTRO_A.VB", "dos.video-fmv.FMV.INTRO_B.VB", "dos.video-fmv.FMV.END.VB", "dos.video-fmv.FMV.IPLOGO.VB", "dos.video-fmv.SFADEMO.TRAILER.SFA"],
+   "confidence": "low",
+   "evidence": "Mesma familia de conteudo (intro/fim/logos), mas a correspondencia cena a cena nao foi verificada."
+  },
+  {
+   "id": "pair.menus",
+   "category": "menus",
+   "snes": ["snes.level.245", "snes.level.246"],
+   "dos": ["dos.data.SFADEMO.DATA.DAT"],
+   "confidence": "low",
+   "evidence": "Telas de menu SNES sao niveis convertidos; no DOS a UI vem dos executaveis e de DATA.DAT, sem extracao equivalente."
+  },
+  {
+   "id": "pair.audio",
+   "category": "audio",
+   "snes": [],
+   "dos": ["dos.extract.music.wav", "dos.extract.sfx.wav", "dos.extract.speech.wav", "dos.extract.fmv.wav"],
+   "confidence": "high",
+   "evidence": "O motor ja toca musica/SFX DOS. O audio SPC da SNES nao foi extraido neste projeto. Nao e um par visual."
+  }
+ ]
+}
