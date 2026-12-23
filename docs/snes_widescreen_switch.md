@@ -161,3 +161,40 @@ cyclic edge fill. It also identifies the remaining game-specific work:
 obtain the live camera/world bounds, then configure per-layer world clipping
 for the actual BGs so VRAM ring-buffer columns outside the level are never
 sampled. HUD layers remain centered and are configured separately.
+
+
+## Important correction: real-world expansion is not global Repeat/Mirror
+
+The global Repeat/Mirror helpers above are diagnostic fill policies. They are
+not the final expanded-world renderer. They fold a rendered 256-pixel scanline
+at the viewport edge and therefore duplicate authored geometry.
+
+The upstream PPU provides per-layer, per-scanline authored-world policies:
+
+- `PpuSetWidescreenLayerWorldMirrorBand()`: render genuine tilemap columns
+  between the camera and the authored level boundary; reflect only when the
+  sampled map coordinate exits the authored interval.
+- `PpuSetWidescreenLayerWorldClipBand()`: suppress pixels outside a reference
+  layer's authored room interval. On layer 4 it also clips guest OAM, except
+  configured HUD slots.
+
+The LV2 adapter now exposes opt-in wrappers for both. They deliberately
+require the caller to supply the correct BG index, vertical band, world bounds,
+and reference layer. Those cannot safely be guessed: parallax BGs can have
+different scroll values and map widths, and the game may stage UI in offscreen
+tilemap columns.
+
+### Per-frame order
+
+1. `Lv2SnesVideoBeginFrame()` (calls `PpuBeginDrawing` and
+   `PpuSetExtraSpace`).
+2. Publish dynamic left/right margins using `Lv2SnesVideoSetWorldMargins()`.
+3. Configure each identified BG with `Lv2SnesVideoSetWorldMirrorBand()` or
+   `Lv2SnesVideoSetWorldClipBand()`.
+4. Run the guest frame and draw the PPU.
+
+The wrappers do not change guest camera coordinates, player physics, or input.
+The extra columns are sampled using the PPU's actual per-line scroll. This
+reveals already-authored map content; it does not create new map data or make
+the guest camera travel farther. The exact BG ownership, map bounds, and
+scanline bands still need to be recovered from the current LV2 guest state.
