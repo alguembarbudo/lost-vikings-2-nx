@@ -36,7 +36,7 @@ Atualizado em 2026-12.
   menu + título; a abertura DOS em VBV1 toca automaticamente ao sair da
   última tela de logo), e no jogo lê os 47 níveis SNES exportados
   (`LVM2`: tiles indexados + tilemaps) do SD card, compõe a imagem, cria os
-  três vikings nos pontos de spawn do jogo (`LSP2`, troca com C/Y) com
+  três vikings nos pontos de spawn do jogo (`LSP2`, troca com L/R ou C) com
   física de plataforma (gravidade, pulo, colisão com chão e rampas),
   escreve o nome do nível com a fonte do jogo (`LFT2`), mostra as mensagens
   do jogo nos pontos de InfoBox (`A` lê o texto) e toca as músicas
@@ -44,10 +44,22 @@ Atualizado em 2026-12.
   Compila para `lost-vikings-2-nx.nro` com devkitA64.
 - Decodificador VBV1 em C (`engine/source/vb.c`), validado hash a hash
   contra a implementação em Python (1205 quadros do INTRO).
-- Self-test no NRO acionado por `selftest.flag`: 31 checks para hashes/quadro,
-  contagem e duração de vídeo, duração do áudio, texto dos objetos, colisão,
-  montagem de entidades e navegação do overlay; última execução reportada no
-  Eden: 31 checks, 0 falhas. O CI também executa testes host-side da física.
+- HUD com a arte original do jogo (`hud_border`, `hud_items`,
+  `hud_portrait_*`), no topo ou embaixo: três retratos 32x24, grade 2x2 de
+  itens por viking, lixeira e pontos de HP. O layout nativo 256x48 segue o
+  `hud.cpp` do AmiVikings2 (MPL-2.0) e foi conferido contra um frame dump da
+  versão SNES; a tilemap da borda foi reconstruída casando os tiles do asset.
+- Habilidades por viking conforme os textos do jogo (ver `docs/abilities.md`):
+  Erik pula (B) e usa turbo boots no ar/turbo correndo (Y); Baelog golpeia com
+  a espada (B) e usa o braço biônico de longo alcance (Y); Olaf bloqueia com o
+  escudo (B), planeia na queda, encolhe (baixo) e usa impulso de gás (Y).
+- Inventário 2x2 por viking com seleção, navegação e uso do item (X);
+  efeitos dos itens ainda são PROTOTIPO.
+- Self-test no NRO acionado por `selftest.flag`: 82 checks cobrindo
+  hashes/quadro e duração do vídeo, áudio, texto dos objetos, colisão,
+  montagem de entidades, overlay, progressão, inventário, layout do HUD,
+  habilidades e mapeamentos de baixa confiança; última execução no Eden:
+  82 checks, 0 falhas. O CI também executa testes host-side da física.
 - A reprodução automática da abertura DOS foi compilada para NRO; falta
   confirmar no Eden o enquadramento e sincronismo da sequência na tela.
 
@@ -81,7 +93,8 @@ Atualizado em 2026-12.
 - Completar o dispatcher dos objetos do nível: inimigos com dano/morte, itens
   além da chave, portas condicionais, gatilhos e semântica dos parâmetros ainda
   precisam de evidência e implementação.
-- HUD completo, inventário real, habilidades dos vikings e save/senhas.
+- Efeitos reais dos itens (hoje o uso consome o item como PROTOTIPO), barra de
+  HP original (`hud_hpbar`), save/senhas e o restante do HUD.
 - Reproduzir SFX e voz (WAV/ADPCM).
 
 ### Vídeo
