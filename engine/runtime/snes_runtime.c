@@ -313,12 +313,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
             if (SDL_JoystickGetButton(joy, 15)) mask |= 0x0020; /* baixo */
         }
         joypad_set_pad(0, mask);
-        if (frames >= 200 && frames < 216) {
-            joypad_set_pad(0, 0x0008); /* diagnostico: START injetado */
-            mask = 0x0008;
-        }
         g_snes->input1_currentState = mask; /* campo autoritativo do latch */
-        rt_log_ppu_state(frames, "before");
         PpuBeginDrawing(g_ppu, (uint8_t *)s_pixels, (size_t)RT_FRAME_PITCH, 1);
         PpuSetExtraSpace(g_ppu, RT_EXTRA_SPACE);
         /* Politicas de margem SEMPRE depois de ExtraSpace (ele as reinicializa),
@@ -329,18 +324,6 @@ int snes_runtime_run(SDL_Renderer *renderer)
         }
         kGameInfo.run_frame();
         rt_log_ppu_state(frames, "after");
-        if (frames == 212) {
-            unsigned b, word = 0;
-            unsigned antes = joypad_get_pad(0);
-            joypad_write_strobe(g_snes, 1);
-            joypad_write_strobe(g_snes, 0);
-            for (b = 0; b < 16; b++)
-                word |= (unsigned)joypad_read_port(g_snes, 0) << b;
-            rt_log("diag: antes=%04X serial=%04X depois=%04X 4218=%02X 4219=%02X",
-                   antes, word, joypad_get_pad(0),
-                   (unsigned)joypad_auto_read_reg_addr(g_snes, 0x4218),
-                   (unsigned)joypad_auto_read_reg_addr(g_snes, 0x4219));
-        }
         kGameInfo.draw_ppu_frame();
         SDL_UpdateTexture(s_texture, NULL, s_pixels, RT_FRAME_PITCH);
         SDL_RenderClear(renderer);
