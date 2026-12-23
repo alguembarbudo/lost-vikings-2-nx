@@ -338,6 +338,36 @@ int snes_runtime_run(SDL_Renderer *renderer)
         if (RT_EXTRA_SPACE > 0)
             PpuSetWidescreenLayerMask(g_ppu, RT_WIDESCREEN_LAYER_MASK);
         kGameInfo.run_frame();
+
+        /*
+         * The captured cemetery scene uses two 8x8 Mode-1 world planes:
+         * BG1 map $1800 and BG2 map $1000, each 64x32 tiles (512x256 px).
+         * Keep synthetic widescreen margins inside those authored horizontal
+         * bounds. Use each plane's own PPU scroll phase; native x=[0,256)
+         * and genuine in-room edge art remain untouched by WorldClipBand.
+         *
+         * Gate this policy on the observed map layout instead of applying a
+         * guessed 512px world to unrelated rooms, title screens or HUD maps.
+         * Re-apply after run_frame because the world policy is frame-local.
+         */
+        if (RT_EXTRA_SPACE > 0 &&
+            PPU_mode(g_ppu) == 1 &&
+            !PPU_bigTiles(g_ppu, 0) &&
+            !PPU_bigTiles(g_ppu, 1) &&
+            PPU_bgTilemapAdr(g_ppu, 0) == 0x1800 &&
+            PPU_bgTilemapAdr(g_ppu, 1) == 0x1000 &&
+            PPU_bgTilemapWider(g_ppu, 0) &&
+            PPU_bgTilemapWider(g_ppu, 1) &&
+            !PPU_bgTilemapHigher(g_ppu, 0) &&
+            !PPU_bgTilemapHigher(g_ppu, 1)) {
+            if (RT_WIDESCREEN_LAYER_MASK & 0x01)
+                PpuSetWidescreenLayerWorldClipBand(
+                    g_ppu, 0, 0, RT_FRAME_H, 0, 0, 512);
+            if (RT_WIDESCREEN_LAYER_MASK & 0x02)
+                PpuSetWidescreenLayerWorldClipBand(
+                    g_ppu, 1, 0, RT_FRAME_H, 1, 0, 512);
+        }
+
         rt_log_ppu_state(frames, "after");
         kGameInfo.draw_ppu_frame();
         SDL_UpdateTexture(s_texture, NULL, s_pixels, RT_FRAME_PITCH);
