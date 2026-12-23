@@ -137,4 +137,55 @@ static inline void Lv2SnesVideoSetWorldMargins(Ppu *ppu,
 #endif
 }
 
+
+/*
+ * Apply the authored-world boundary to one BG. Unlike Repeat/Mirror, this
+ * leaves genuine tilemap columns between the camera and the level edge
+ * untouched; it only reflects pixels after the tilemap's real world bounds.
+ *
+ * layer is the PPU BG index (0..3), y0/y1 are scanlines [y0,y1), and
+ * world_left_px/world_right_px are the level's horizontal bounds in the
+ * coordinate space used by that BG's PPU scroll. These values MUST be
+ * measured from the game's actual map/scroll state. Do not assume all BGs
+ * share the same scroll or map width.
+ *
+ * Call after Lv2SnesVideoBeginFrame() every frame. Requires the new PPU
+ * renderer flag. This does not move the guest camera or change game logic.
+ */
+static inline void Lv2SnesVideoSetWorldMirrorBand(
+    Ppu *ppu, uint8_t layer, uint8_t y0, uint8_t y1,
+    uint16_t world_left_px, uint16_t world_right_px)
+{
+#ifdef LV2_SNES_NATIVE_256
+    (void)layer; (void)y0; (void)y1;
+    (void)world_left_px; (void)world_right_px;
+#else
+    PpuSetWidescreenLayerWorldMirrorBand(
+        ppu, layer, y0, y1, world_left_px, world_right_px);
+#endif
+}
+
+/*
+ * Clip a scrolling layer (or guest OBJ layer 4) to another BG's authored
+ * room bounds. reference_layer is 0..3 and supplies the actual per-line PPU
+ * scroll. For layer 4 this also clips guest OAM, except explicitly selected
+ * HUD slots in the upstream implementation.
+ *
+ * Use this for object canvases/sprites that must not leak into VRAM ring-buffer
+ * columns. It is not a substitute for identifying the correct reference BG.
+ */
+static inline void Lv2SnesVideoSetWorldClipBand(
+    Ppu *ppu, uint8_t layer, uint8_t y0, uint8_t y1,
+    uint8_t reference_layer, uint16_t world_left_px, uint16_t world_right_px)
+{
+#ifdef LV2_SNES_NATIVE_256
+    (void)layer; (void)y0; (void)y1; (void)reference_layer;
+    (void)world_left_px; (void)world_right_px;
+#else
+    PpuSetWidescreenLayerWorldClipBand(
+        ppu, layer, y0, y1, reference_layer,
+        world_left_px, world_right_px);
+#endif
+}
+
 #endif /* LV2_SNES_WIDESCREEN_H */
