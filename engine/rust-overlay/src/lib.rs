@@ -20,7 +20,7 @@ pub const ACTION_TOGGLE_MUSIC: u8 = 4;
 pub const ACTION_TOGGLE_WIDESCREEN: u8 = 5;
 pub const ACTION_RESTART_CHECKPOINT: u8 = 6;
 pub const ACTION_RETURN_TO_TITLE: u8 = 7;
-pub const MENU_ITEMS: u8 = 7;
+pub const MENU_ITEMS: u8 = 3;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -42,12 +42,8 @@ impl OverlayState {
     fn activate(&mut self) {
         self.last_action = match self.selected {
             0 => { self.open = 0; ACTION_RESUME }
-            1 => { self.open = 0; ACTION_INVENTORY }
-            2 => ACTION_NEXT_VIKING,
-            3 => { self.music_enabled ^= 1; ACTION_TOGGLE_MUSIC }
-            4 => { self.widescreen_enabled ^= 1; ACTION_TOGGLE_WIDESCREEN }
-            5 => { self.open = 0; ACTION_RESTART_CHECKPOINT }
-            6 => { self.open = 0; ACTION_RETURN_TO_TITLE }
+            1 => { self.music_enabled ^= 1; ACTION_TOGGLE_MUSIC }
+            2 => { self.widescreen_enabled ^= 1; ACTION_TOGGLE_WIDESCREEN }
             _ => ACTION_NONE,
         };
     }
