@@ -67,6 +67,11 @@ bool lv_presentation_viewport(int source_width, int source_height,
                               int output_width, int output_height,
                               LvScaleMode scale_mode, LvViewport *viewport);
 
+/* Computes the world-space camera span for Original (8:7) or Widescreen. */
+bool lv_presentation_camera_view(int output_width, int output_height,
+                                 int zoom, LvAspectMode aspect_mode,
+                                 int *view_width, int *view_height);
+
 #ifdef __cplusplus
 }
 #endif

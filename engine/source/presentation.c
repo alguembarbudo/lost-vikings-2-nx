@@ -108,3 +108,31 @@ bool lv_presentation_viewport(int source_width, int source_height,
     return aspect_fit(source_width, source_height,
                       output_width, output_height, viewport);
 }
+
+bool lv_presentation_camera_view(int output_width, int output_height,
+                                 int zoom, LvAspectMode aspect_mode,
+                                 int *view_width, int *view_height)
+{
+    int height, width;
+
+    if (!view_width || !view_height || output_width <= 0 || output_height <= 0 ||
+        zoom <= 0 || (aspect_mode != LV_ASPECT_ORIGINAL &&
+                      aspect_mode != LV_ASPECT_WIDESCREEN))
+        return false;
+
+    height = output_height / zoom;
+    if (height < 1)
+        return false;
+
+    if (aspect_mode == LV_ASPECT_ORIGINAL)
+        width = (int)(((long long)height * 8 + 3) / 7);
+    else
+        width = output_width / zoom;
+
+    if (width < 1)
+        return false;
+
+    *view_width = width;
+    *view_height = height;
+    return true;
+}

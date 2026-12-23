@@ -93,6 +93,34 @@ static void test_aspect_fit_and_small_output(void)
     assert(viewport.y == 70);
 }
 
+static void test_camera_view_modes(void)
+{
+    int width = 0, height = 0;
+
+    assert(lv_presentation_camera_view(1280, 720, 2, LV_ASPECT_ORIGINAL,
+                                       &width, &height));
+    assert(width == 411 && height == 360);
+
+    assert(lv_presentation_camera_view(1280, 720, 2, LV_ASPECT_WIDESCREEN,
+                                       &width, &height));
+    assert(width == 640 && height == 360);
+
+    assert(lv_presentation_camera_view(1280, 720, 3, LV_ASPECT_ORIGINAL,
+                                       &width, &height));
+    assert(width == 274 && height == 240);
+
+    assert(lv_presentation_camera_view(1280, 720, 3, LV_ASPECT_WIDESCREEN,
+                                       &width, &height));
+    assert(width == 426 && height == 240);
+
+    assert(!lv_presentation_camera_view(1280, 720, 0, LV_ASPECT_ORIGINAL,
+                                        &width, &height));
+    assert(!lv_presentation_camera_view(1280, 720, 2, (LvAspectMode)99,
+                                        &width, &height));
+    assert(!lv_presentation_camera_view(1280, 720, 2, LV_ASPECT_ORIGINAL,
+                                        NULL, &height));
+}
+
 static void test_invalid_dimensions(void)
 {
     LvViewport viewport;
@@ -113,6 +141,7 @@ int main(void)
     test_profile_gates();
     test_integer_viewport();
     test_aspect_fit_and_small_output();
+    test_camera_view_modes();
     test_invalid_dimensions();
     puts("presentation host tests: OK");
     return 0;
