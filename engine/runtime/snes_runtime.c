@@ -1,0 +1,259 @@
+/*
+ * Hospedagem experimental do runtime SNESRecomp dentro do motor LV2.
+ *
+ * Reaproveita a janela/renderer SDL2 do motor e roda o jogo original
+ * recompilado (mesma sequencia validada no artefato de investigacao):
+ *   ROM do SD -> validacao de identidade -> RtlRegisterGame -> SnesInit
+ *   -> frames reais -> apresentacao.
+ *
+ * Ativado apenas quando existe o arquivo-sinal no SD, para nao alterar o
+ * comportamento normal do NRO.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <SDL.h>
+#include <switch.h>
+
+#include "common_cpu_infra.h"
+#include "cpu.h"
+#include "cpu_state.h"
+#include "interp_bridge.h"
+#include "joypad.h"
+#include "ppu.h"
+#include "rom_identity.h"
+#include "snes.h"
+
+#define RT_ROM_PATH "sdmc:/switch/lost-vikings-2-nx/roms/LostVikings2.sfc"
+#define RT_LOG_PATH "sdmc:/switch/lost-vikings-2-nx/snes_runtime.log"
+/*
+ * Widescreen SNES output follows SNESRecomp's native wide-frame geometry:
+ * 256 * 4/3, rounded to an even width = 342 pixels (43 extra per side).
+ * Build with -DRT_SNES_NATIVE_256=1 to retain the original 256x224 mode.
+ */
+#ifdef RT_SNES_NATIVE_256
+#define RT_FRAME_W 256
+#define RT_EXTRA_SPACE 0
+#else
+#define RT_FRAME_W 342
+#define RT_EXTRA_SPACE 43
+#endif
+#define RT_FRAME_H 224
+#define RT_FRAME_PITCH (RT_FRAME_W * (int)sizeof(uint32_t))
+#define RT_FRAME_BYTES (RT_FRAME_W * RT_FRAME_H * (int)sizeof(uint32_t))
+
+extern const RtlGameInfo kGameInfo;
+extern Ppu *g_ppu;
+
+/* The allocation, SDL texture width, PPU pitch and upload pitch must agree. */
+static uint32_t s_pixels[RT_FRAME_W * RT_FRAME_H];
+static SDL_Texture *s_texture;
+static volatile unsigned g_audio_calls;
+static volatile unsigned g_audio_nonzero;
+static volatile unsigned g_audio_frames;
+
+/* contrato de áudio do runtime */
+void RtlRenderAudio(int16_t *audio_buffer, int samples, int channels);
+void RtlSetAudioOutputRate(int freq);
+
+static void sdl_audio_cb(void *userdata, Uint8 *stream, int len)
+{
+    int i;
+    int16_t *s = (int16_t *)stream;
+    int n = len / 2;
+
+    (void)userdata;
+    RtlRenderAudio((int16_t *)stream, len / 4, 2); /* 4 bytes por amostra estereo */
+    g_audio_calls++;
+    g_audio_frames += (unsigned)(len / 4);
+    for (i = 0; i < n; i++) {
+        if (s[i]) {
+            g_audio_nonzero++;
+            break;
+        }
+    }
+}
+
+static void rt_log(const char *fmt, ...)
+{
+    FILE *f = fopen(RT_LOG_PATH, "a");
+    va_list ap;
+
+    if (!f)
+        return;
+    va_start(ap, fmt);
+    vfprintf(f, fmt, ap);
+    va_end(ap);
+    fputc('\n', f);
+    fclose(f);
+}
+
+int snes_runtime_requested(void)
+{
+    FILE *f = fopen("sdmc:/switch/lost-vikings-2-nx/snes_runtime.flag", "r");
+
+    if (!f)
+        return 0;
+    fclose(f);
+    return 1;
+}
+
+/* Roda o runtime ate a janela fechar. Retorna 0 em sucesso. */
+int snes_runtime_run(SDL_Renderer *renderer)
+{
+    FILE *f;
+    long size;
+    unsigned char *buf;
+    SnesRomFacts facts;
+    char explain[256];
+    int verdict;
+    Snes *snes;
+    unsigned frames = 0;
+
+    rt_log("entrou: runtime solicitado");
+    remove(RT_LOG_PATH);
+    rt_log("entrou: runtime solicitado");
+    rt_log("video: modo %s, framebuffer=%dx%d pitch=%d bytes buffer=%d bytes extra=%d/side",
+#ifdef RT_SNES_NATIVE_256
+           "nativo",
+#else
+           "widescreen",
+#endif
+           RT_FRAME_W, RT_FRAME_H, RT_FRAME_PITCH, RT_FRAME_BYTES,
+           RT_EXTRA_SPACE);
+    s_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
+                                 SDL_TEXTUREACCESS_STREAMING, RT_FRAME_W, RT_FRAME_H);
+    if (!s_texture) {
+        rt_log("video: falha ao criar textura: %s", SDL_GetError());
+        return 1;
+    }
+
+    f = fopen(RT_ROM_PATH, "rb");
+    if (!f) {
+        rt_log("ROM encontrada: NAO (%s)", RT_ROM_PATH);
+        return 1;
+    }
+    if (fseek(f, 0, SEEK_END) != 0 || (size = ftell(f)) <= 0 ||
+        size > 8L * 1024 * 1024 || fseek(f, 0, SEEK_SET) != 0) {
+        rt_log("ROM encontrada: tamanho invalido");
+        fclose(f);
+        return 1;
+    }
+    buf = (unsigned char *)malloc((size_t)size);
+    if (!buf || fread(buf, 1, (size_t)size, f) != (size_t)size) {
+        rt_log("ROM encontrada: falha de leitura");
+        free(buf);
+        fclose(f);
+        return 1;
+    }
+    fclose(f);
+    rt_log("ROM encontrada: %ld bytes", size);
+
+    memset(&facts, 0, sizeof(facts));
+    explain[0] = '\0';
+    verdict = snes_rom_identity_check_image(buf, (size_t)size, NULL, 0, NULL,
+                                           "Lost Vikings 2", NULL, &facts,
+                                           explain, sizeof(explain));
+    if (verdict != kSnesRom_Ok) {
+        rt_log("identidade validada: NAO (verdict %d) %s", verdict, explain);
+        free(buf);
+        return 1;
+    }
+    rt_log("identidade validada: crc32=%s", facts.crc32_hex);
+
+    RtlRegisterGame(&kGameInfo);
+    rt_log("RtlRegisterGame: ok");
+
+    snes = SnesInit(buf, (int)size);
+    if (!snes) {
+        rt_log("SnesInit: falhou");
+        free(buf);
+        return 1;
+    }
+    rt_log("SnesInit: ok");
+    /* O buffer da ROM fica vivo: o runtime aponta para ele (g_rom). */
+
+    joypad_set_connected(0, 1);
+    joypad_set_connected(1, 1);
+
+    {
+        SDL_AudioSpec want, have;
+        SDL_zero(want);
+        want.freq = 44100;
+        want.format = AUDIO_S16SYS;
+        want.channels = 2;
+        want.samples = 1024;
+        want.callback = sdl_audio_cb;
+        SDL_AudioDeviceID dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+        if (dev) {
+            RtlSetAudioOutputRate(have.freq);
+            SDL_PauseAudioDevice(dev, 0);
+            rt_log("audio: %d Hz %d canais", have.freq, have.channels);
+        } else {
+            rt_log("audio: falha (%s)", SDL_GetError());
+        }
+    }
+
+    SDL_Joystick *joy = SDL_JoystickOpen(0);
+    rt_log("joystick: %s", joy ? SDL_JoystickName(joy) : "nenhum");
+
+    for (;;) {
+        SDL_Event ev;
+        int quit = 0;
+        uint16_t mask = 0;
+
+        while (SDL_PollEvent(&ev)) {
+            if (ev.type == SDL_QUIT)
+                quit = 1;
+        }
+        if (quit)
+            break;
+        if (joy) {
+            if (SDL_JoystickGetButton(joy, 0)) mask |= 0x0100;  /* A */
+            if (SDL_JoystickGetButton(joy, 1)) mask |= 0x0001;  /* B */
+            if (SDL_JoystickGetButton(joy, 2)) mask |= 0x0200;  /* X */
+            if (SDL_JoystickGetButton(joy, 3)) mask |= 0x0002;  /* Y */
+            if (SDL_JoystickGetButton(joy, 10)) mask |= 0x0008; /* Start */
+            if (SDL_JoystickGetButton(joy, 11)) mask |= 0x0004; /* Select */
+            if (SDL_JoystickGetButton(joy, 6)) mask |= 0x0400;  /* L */
+            if (SDL_JoystickGetButton(joy, 7)) mask |= 0x0800;  /* R */
+            if (SDL_JoystickGetButton(joy, 12)) mask |= 0x0040; /* esquerda */
+            if (SDL_JoystickGetButton(joy, 13)) mask |= 0x0010; /* cima */
+            if (SDL_JoystickGetButton(joy, 14)) mask |= 0x0080; /* direita */
+            if (SDL_JoystickGetButton(joy, 15)) mask |= 0x0020; /* baixo */
+        }
+        joypad_set_pad(0, mask);
+        if (frames >= 200 && frames < 216) {
+            joypad_set_pad(0, 0x0008); /* diagnostico: START injetado */
+            mask = 0x0008;
+        }
+        g_snes->input1_currentState = mask; /* campo autoritativo do latch */
+        PpuBeginDrawing(g_ppu, (uint8_t *)s_pixels, (size_t)RT_FRAME_PITCH, 1);
+        PpuSetExtraSpace(g_ppu, RT_EXTRA_SPACE);
+        kGameInfo.run_frame();
+        if (frames == 212) {
+            unsigned b, word = 0;
+            unsigned antes = joypad_get_pad(0);
+            joypad_write_strobe(g_snes, 1);
+            joypad_write_strobe(g_snes, 0);
+            for (b = 0; b < 16; b++)
+                word |= (unsigned)joypad_read_port(g_snes, 0) << b;
+            rt_log("diag: antes=%04X serial=%04X depois=%04X 4218=%02X 4219=%02X",
+                   antes, word, joypad_get_pad(0),
+                   (unsigned)joypad_auto_read_reg_addr(g_snes, 0x4218),
+                   (unsigned)joypad_auto_read_reg_addr(g_snes, 0x4219));
+        }
+        kGameInfo.draw_ppu_frame();
+        SDL_UpdateTexture(s_texture, NULL, s_pixels, RT_FRAME_PITCH);
+        SDL_RenderClear(renderer);
+        SDL_RenderCopy(renderer, s_texture, NULL, NULL);
+        SDL_RenderPresent(renderer);
+        frames++;
+        if (frames % 120 == 0)
+            rt_log("quadro %u apresentado | audio: calls=%u nao-silenciosas=%u frames=%u",
+                   frames, g_audio_calls, g_audio_nonzero, g_audio_frames);
+    }
+    rt_log("fim: %u quadros", frames);
+    return 0;
+}

@@ -24,6 +24,10 @@
 #include <SDL.h>
 
 #include "vb.h"
+
+/* Runtime SNESRecomp hospedado (objetos compilados fora deste Makefile). */
+int snes_runtime_requested(void);
+int snes_runtime_run(SDL_Renderer *renderer);
 #include "physics.h"
 
 #define SCREEN_W 1280
@@ -2252,6 +2256,13 @@ int main(int argc, char *argv[])
         SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
+    }
+    if (snes_runtime_requested()) { /* hospeda o runtime SNESRecomp */
+        int rc = snes_runtime_run(renderer);
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return rc;
     }
     joy = SDL_JoystickOpen(0);
     if (!joy)

@@ -68,7 +68,11 @@ CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
-LIBS	:=	`$(SDL2_CONFIG) --libs` -lm
+# Runtime SNESRecomp: conjunto curado de objetos (fora do repositorio).
+LV2_RUNTIME_DIR ?= C:/Users/dias/AppData/Local/Temp/lvnx-lv2-port/runtime_objs
+RUNTIME_OBJS := $(wildcard $(LV2_RUNTIME_DIR)/*.o)
+
+LIBS	:=	`$(SDL2_CONFIG) --libs` $(RUNTIME_OBJS) -lstdc++ -lm
 
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing
