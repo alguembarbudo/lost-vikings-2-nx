@@ -80,6 +80,21 @@ do motor, isoladamente, não demonstra quais flags foram usados na geração de
 O próximo vetor de otimização é aumentar a cobertura AOT do código guest para
 reduzir o trabalho do interpretador, em vez de aplicar `-O3` globalmente.
 
+## Estado da expansão widescreen
+
+O runtime não aplica mais Repeat/Mirror global em BG2. A política anterior
+(`wsLayerRepeat = 0x02`) substituía a amostragem natural do tilemap nas
+margens pela repetição da linha nativa e, portanto, impedia a expansão real
+da área de mundo nessa camada.
+
+Com `PpuSetExtraSpace(43)`, o renderer upstream deixa BG1/BG2 amostrarem
+naturalmente o tilemap nas colunas extras usando o scroll PPU do guest; BG3
+permanece no comportamento padrão/clamp. Isso é a primeira configuração de
+expansão de mundo sem duplicação artificial. Ainda não é uma política final:
+os limites do mundo, HUD e telas sem cenário precisam ser identificados pelo
+trace antes de habilitar view-anchor ou world-mirror/clip. Não há build nem
+validação Eden deste ajuste neste commit.
+
 ## Diagnóstico PPU para widescreen
 
 O runtime registra em `snes_runtime.log` as transições observadas nos
