@@ -60,3 +60,27 @@ do motor, isoladamente, não demonstra quais flags foram usados na geração de
 
 O próximo vetor de otimização é aumentar a cobertura AOT do código guest para
 reduzir o trabalho do interpretador, em vez de aplicar `-O3` globalmente.
+
+## Diagnóstico PPU para widescreen
+
+O runtime registra em `snes_runtime.log` as transições observadas nos
+registradores PPU ao fim de cada `run_frame()`, sem escrever uma linha quando
+os valores monitorados permanecem iguais. Cada entrada inclui:
+
+- `bgmode`, `mosaic`, `setini` e `obsel`;
+- máscaras de BG/OBJ habilitadas em main/sub screen;
+- para BG1..BG4: BGxSC bruto, endereço-base do tilemap em VRAM, dimensões
+  32/64 tiles e scroll X/Y;
+- BG12NBA bruto e política widescreen ativa (repeat/mirror e margens efetivas).
+
+A leitura usa os campos de registradores públicos de `Ppu` no snapshot
+SNESRecomp `953078cc49d8da84658d8fb3609339abd59109cf`. O trace é amostrado
+no limite do frame: ele identifica configuração e scroll finais, mas NÃO
+captura mudanças raster/HDMA transitórias ocorridas e revertidas dentro do
+mesmo frame. Se o jogo usar splits raster, o próximo passo será instrumentar
+as escritas PPU no ponto de despacho, com PC/scanline, sem alterar a ordem do
+barramento.
+
+O trace grava no SD e pode afetar desempenho; não usar esse build para
+benchmark. A injeção temporária de START e a leitura serial de diagnóstico
+foram removidas do loop normal.
