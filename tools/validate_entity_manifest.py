@@ -30,10 +30,16 @@ def read_manifest(path):
         if not raw or raw.startswith("#"):
             continue
         fields = raw.split("\t")
-        if len(fields) != 5:
-            errors.append(f"{path}:{line_no}: expected 5 tab-separated fields")
+        if len(fields) == 5:
+            kind_text, filename, width_text, height_text, role = fields
+            confidence = "high"  # legacy manifest format
+        elif len(fields) == 6:
+            kind_text, filename, width_text, height_text, role, confidence = fields
+        else:
+            errors.append(
+                f"{path}:{line_no}: expected 5 legacy or 6 current tab-separated fields"
+            )
             continue
-        kind_text, filename, width_text, height_text, role = fields
         try:
             kind = int(kind_text)
             width = int(width_text)
@@ -49,6 +55,8 @@ def read_manifest(path):
             errors.append(f"{path}:{line_no}: non-positive dimensions for kind {kind}")
         if role not in ROLES:
             errors.append(f"{path}:{line_no}: unknown role {role!r}")
+        if confidence not in {"high", "low"}:
+            errors.append(f"{path}:{line_no}: unknown confidence {confidence!r}")
         sprite_path = Path(filename)
         if sprite_path.is_absolute() or ".." in sprite_path.parts:
             errors.append(f"{path}:{line_no}: unsafe sprite path {filename!r}")
@@ -57,6 +65,7 @@ def read_manifest(path):
             "width": width,
             "height": height,
             "role": role,
+            "confidence": confidence,
             "line": line_no,
         }
     return rows, errors
