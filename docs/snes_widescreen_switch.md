@@ -120,3 +120,40 @@ This is the next diagnostic, not yet the final LV2 art policy. If reflected
 objects or terrain are visually obvious, the correct follow-up is a
 game-specific bounded-world/elastic/anchor policy rather than enabling more
 BG layers or stretching the complete frame.
+
+
+## True expanded-world viewport (next implementation stage)
+
+The fixed symmetric 43+43 view is only a centered probe. The upstream PPU
+supports a bounded-world viewport through
+`PpuSetWidescreenViewAnchor()` plus `PpuSetExtraSideSpace()`.
+
+For a level with pixel width `world_width` and the guest's native camera
+left edge `camera_x`, the host policy should derive:
+
+```c
+left_available  = max(0, camera_x);
+right_available = max(0, world_width - (camera_x + 256));
+left_margin  = min(left_available, 86);
+right_margin = min(right_available, 86 - left_margin);
+```
+
+This uses one shared 86-pixel allowance, rather than independently allowing
+43 pixels on each side. At the left level boundary it can expose up to 86
+pixels to the right; at the right boundary it can expose them to the left.
+In the middle of a sufficiently wide level it settles at 43+43. The viewport
+origin moves with the live margins; the guest camera and gameplay coordinates
+are not rewritten.
+
+The adapter now exposes `Lv2SnesVideoSetWorldMargins(ppu,left,right)`.
+It deliberately does NOT guess the margins: the integrated LV2 host must
+supply the current guest camera position and actual level pixel width. Those
+values are not available in the current public engine source, and the local
+`snes_runtime.c` snapshot in the Library is an older 256x224 version with
+`RT_EXTRA_SPACE=0`, not the currently deployed 342x224 build.
+
+This is the key distinction between real expanded-world presentation and
+cyclic edge fill. It also identifies the remaining game-specific work:
+obtain the live camera/world bounds, then configure per-layer world clipping
+for the actual BGs so VRAM ring-buffer columns outside the level are never
+sampled. HUD layers remain centered and are configured separately.
