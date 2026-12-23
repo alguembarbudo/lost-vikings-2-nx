@@ -342,6 +342,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
         }
 #ifdef LV2_WITH_RUST_OVERLAY
         {
+            int overlay_was_open = lv2_overlay_is_open(&s_overlay);
             uint16_t pressed = (uint16_t)(mask & (uint16_t)~previous_mask);
             uint32_t buttons = 0;
             uint8_t action;
@@ -355,7 +356,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
             if (action == LV2_OVL_TOGGLE_AUDIO)
                 s_overlay_audio_enabled = lv2_overlay_audio_enabled(&s_overlay);
             previous_mask = mask;
-            if (lv2_overlay_is_open(&s_overlay)) mask = 0;
+            if (overlay_was_open || lv2_overlay_is_open(&s_overlay)) mask = 0;
         }
 #else
         previous_mask = mask;
