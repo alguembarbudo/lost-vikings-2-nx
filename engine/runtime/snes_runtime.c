@@ -312,7 +312,9 @@ int snes_runtime_run(SDL_Renderer *renderer)
     lv2_overlay_init(&s_overlay);
 #endif
     SDL_Joystick *joy = SDL_JoystickOpen(0);
+#ifdef LV2_WITH_RUST_OVERLAY
     uint16_t previous_mask = 0;
+#endif
     rt_log("joystick: %s", joy ? SDL_JoystickName(joy) : "nenhum");
 
     for (;;) {
@@ -358,8 +360,6 @@ int snes_runtime_run(SDL_Renderer *renderer)
             previous_mask = mask;
             if (overlay_was_open || lv2_overlay_is_open(&s_overlay)) mask = 0;
         }
-#else
-        previous_mask = mask;
 #endif
         joypad_set_pad(0, mask);
         g_snes->input1_currentState = mask; /* campo autoritativo do latch */
