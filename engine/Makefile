@@ -85,6 +85,9 @@ LV2_RUNTIME_DIR ?= C:/Users/dias/AppData/Local/Temp/lvnx-lv2-port/runtime_objs
 RUNTIME_OBJS := $(wildcard $(LV2_RUNTIME_DIR)/*.o)
 
 LIBS	:=	`$(SDL2_CONFIG) --libs` $(RUNTIME_OBJS) -lstdc++ -lm
+ifeq ($(RUST_OVERLAY),1)
+LIBS += $(RUST_OVERLAY_LIB)
+endif
 
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing
