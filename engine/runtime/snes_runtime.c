@@ -52,6 +52,7 @@ static SDL_Texture *s_texture;
 static volatile unsigned g_audio_calls;
 static volatile unsigned g_audio_nonzero;
 static volatile unsigned g_audio_frames;
+static volatile unsigned g_audio_peak;
 
 /* contrato de áudio do runtime */
 void RtlRenderAudio(int16_t *audio_buffer, int samples, int channels);
@@ -62,17 +63,23 @@ static void sdl_audio_cb(void *userdata, Uint8 *stream, int len)
     int i;
     int16_t *s = (int16_t *)stream;
     int n = len / 2;
+    int16_t peak = 0;
 
     (void)userdata;
     RtlRenderAudio((int16_t *)stream, len / 4, 2); /* 4 bytes por amostra estereo */
     g_audio_calls++;
     g_audio_frames += (unsigned)(len / 4);
     for (i = 0; i < n; i++) {
+        int16_t v = s[i] < 0 ? (int16_t)-s[i] : s[i];
+        if (v > peak)
+            peak = v;
         if (s[i]) {
             g_audio_nonzero++;
             break;
         }
     }
+    if ((unsigned)peak > g_audio_peak)
+        g_audio_peak = (unsigned)peak;
 }
 
 static void rt_log(const char *fmt, ...)
@@ -180,7 +187,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
     {
         SDL_AudioSpec want, have;
         SDL_zero(want);
-        want.freq = 44100;
+        want.freq = 32000; /* taxa nativa do S-DSP: evita reamostragem */
         want.format = AUDIO_S16SYS;
         want.channels = 2;
         want.samples = 1024;
@@ -231,6 +238,12 @@ int snes_runtime_run(SDL_Renderer *renderer)
         g_snes->input1_currentState = mask; /* campo autoritativo do latch */
         PpuBeginDrawing(g_ppu, (uint8_t *)s_pixels, (size_t)RT_FRAME_PITCH, 1);
         PpuSetExtraSpace(g_ppu, RT_EXTRA_SPACE);
+        /* Politicas de margem SEMPRE depois de ExtraSpace (ele as reinicializa),
+         * reaplicadas a cada quadro. Teste B: Repeat somente em BG2. */
+        if (RT_EXTRA_SPACE > 0) {
+            g_ppu->wsLayerMirror = 0x00;
+            g_ppu->wsLayerRepeat = 0x02;
+        }
         kGameInfo.run_frame();
         if (frames == 212) {
             unsigned b, word = 0;
@@ -247,12 +260,36 @@ int snes_runtime_run(SDL_Renderer *renderer)
         kGameInfo.draw_ppu_frame();
         SDL_UpdateTexture(s_texture, NULL, s_pixels, RT_FRAME_PITCH);
         SDL_RenderClear(renderer);
-        SDL_RenderCopy(renderer, s_texture, NULL, NULL);
+        {
+            /* Preserva a proporcao: letterbox em vez de esticar a textura. */
+            int ww = 0, wh = 0;
+            SDL_Rect dst;
+            double aspect = (double)RT_FRAME_W / (double)RT_FRAME_H;
+
+            SDL_GetRendererOutputSize(renderer, &ww, &wh);
+            if (ww > 0 && wh > 0) {
+                if ((double)ww / aspect <= (double)wh) {
+                    dst.w = ww;
+                    dst.h = (int)((double)ww / aspect);
+                } else {
+                    dst.h = wh;
+                    dst.w = (int)((double)wh * aspect);
+                }
+                dst.x = (ww - dst.w) / 2;
+                dst.y = (wh - dst.h) / 2;
+                SDL_RenderCopy(renderer, s_texture, NULL, &dst);
+            }
+        }
         SDL_RenderPresent(renderer);
         frames++;
-        if (frames % 120 == 0)
-            rt_log("quadro %u apresentado | audio: calls=%u nao-silenciosas=%u frames=%u",
-                   frames, g_audio_calls, g_audio_nonzero, g_audio_frames);
+        if (frames % 120 == 0) {
+            char stats[192];
+            extern int RtlAudioDeliveryStatsJson(char *out, size_t capacity);
+            stats[0] = '\0';
+            RtlAudioDeliveryStatsJson(stats, sizeof(stats));
+            rt_log("quadro %u apresentado | audio: calls=%u nao-silenciosas=%u frames=%u pico=%u | %s",
+                   frames, g_audio_calls, g_audio_nonzero, g_audio_frames, g_audio_peak, stats);
+        }
     }
     rt_log("fim: %u quadros", frames);
     return 0;
