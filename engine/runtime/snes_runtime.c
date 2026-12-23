@@ -324,11 +324,12 @@ int snes_runtime_run(SDL_Renderer *renderer)
         PpuSetExtraSpace(g_ppu, RT_EXTRA_SPACE);
         /*
          * Expansao natural do mundo: nao repetir nem espelhar a linha nativa.
-         * PpuSetExtraSpace() ja libera BG1/BG2 para amostrar o tilemap usando
-         * o scroll real do guest nas colunas extras; BG3 continua limitado
-         * pelo comportamento padrao do renderer (HUD/raster ainda precisa ser
-         * identificado no trace). Repetir BG2 aqui anulava essa expansao.
+         * BG1/BG2 amostram o tilemap usando o scroll real do guest nas colunas
+         * extras; BG3 fica no viewport nativo para nao alargar HUD/raster.
+         * Repetir BG2 aqui anulava a expansao real da area de jogo.
          */
+        if (RT_EXTRA_SPACE > 0)
+            PpuSetWidescreenLayerMask(g_ppu, 0x03);
         kGameInfo.run_frame();
         rt_log_ppu_state(frames, "after");
         kGameInfo.draw_ppu_frame();
