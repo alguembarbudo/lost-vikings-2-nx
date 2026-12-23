@@ -91,3 +91,32 @@ This is a safer first experiment than `WsShadowExtendEdges()`: it requires
 no shadow capture or VRAM write hooks. It is still a composition policy, not
 a universal LV2 solution; BG ownership and HUD placement must be inspected
 before widening additional layers.
+
+
+## Follow-up from Eden captures: cyclic repeat versus edge mirror
+
+The Eden captures with BG1+BG2 cyclic repeat show that the PPU policy is
+working and the unrelated-VRAM fragments are gone, but the gutters visibly
+wrap the opposite end of each 256-pixel scanline into the margins. This
+creates duplicated ship/terrain chunks at both sides. It is not a suitable
+final composition.
+
+The next controlled experiment should keep the same BG mask and switch only
+the fill operation from cyclic repeat to edge mirror:
+
+```c
+Lv2SnesVideoBeginFrame(ppu, framebuffer, render_flags);
+Lv2SnesVideoSetMirrorLayers(ppu, 0x03); /* BG1 + BG2 */
+```
+
+The upstream `PpuMergePaddedBackground` implementation confirms the
+difference: repeat samples the opposite end of the 256-pixel scanline,
+whereas mirror samples the nearest edge pixels (`sx=-x` on the left and
+`sx=511-x` on the right). The center remains pixel-identical; only the
+43-pixel gutters change. The helper clears the repeat mask first because
+repeat wins if both repeat and mirror bits are set.
+
+This is the next diagnostic, not yet the final LV2 art policy. If reflected
+objects or terrain are visually obvious, the correct follow-up is a
+game-specific bounded-world/elastic/anchor policy rather than enabling more
+BG layers or stretching the complete frame.
