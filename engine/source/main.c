@@ -2371,7 +2371,7 @@ static int run_self_test(void)
     {
         int saved = g_overlay_sel;
         g_overlay_sel = 0;
-        ST_CHECK(overlay_key(SDLK_UP) == OVL_NONE && g_overlay_sel == 6, "overlay sobe (wrap)");
+        ST_CHECK(overlay_key(SDLK_UP) == OVL_NONE && g_overlay_sel == 9, "overlay sobe (wrap)");
         ST_CHECK(overlay_key(SDLK_DOWN) == OVL_NONE && g_overlay_sel == 0, "overlay desce (wrap)");
         ST_CHECK(overlay_key(SDLK_b) == OVL_RESUME, "overlay B fecha");
         g_overlay_sel = 0;
@@ -2426,6 +2426,22 @@ static int run_self_test(void)
         ST_CHECK(g_pause_on_menu != saved_pause, "overlay alterna PAUSA NO MENU");
         overlay_apply(OVL_MUSIC, &done, &reload, &cur);
         ST_CHECK(g_music_paused != saved_music, "overlay alterna MUSICA");
+        {
+            LvPresentationProfile saved_profile = g_presentation.profile;
+            LvScaleMode saved_scale = g_presentation.scale;
+            presentation_cycle_profile();
+            ST_CHECK(g_presentation.profile != saved_profile,
+                     "overlay troca perfil de video");
+            presentation_toggle_scale();
+            ST_CHECK(g_presentation.scale != saved_scale,
+                     "overlay troca escala de video");
+            presentation_reset();
+            ST_CHECK(g_presentation.profile == LV_PRESENTATION_SNES_ORIGINAL &&
+                     g_presentation.scale == LV_SCALE_INTEGER,
+                     "overlay restaura video SNES Original");
+            g_presentation.profile = saved_profile;
+            g_presentation.scale = saved_scale;
+        }
         ST_CHECK(done == 0, "overlay nao sai do jogo");
         g_pause_on_menu = saved_pause;
         g_paused = saved_paused;
