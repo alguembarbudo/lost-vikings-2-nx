@@ -60,9 +60,6 @@ static bool aspect_fit(int source_width, int source_height,
                        int output_width, int output_height,
                        LvViewport *viewport)
 {
-    long long width_by_height;
-    long long height_by_width;
-
     if ((long long)output_width * source_height <=
         (long long)output_height * source_width) {
         viewport->width = output_width;
@@ -73,11 +70,6 @@ static bool aspect_fit(int source_width, int source_height,
         viewport->width = (int)((long long)output_height * source_width /
                                 source_height);
     }
-
-    width_by_height = (long long)viewport->width * source_height;
-    height_by_width = (long long)viewport->height * source_width;
-    (void)width_by_height;
-    (void)height_by_width;
 
     if (viewport->width < 1 || viewport->height < 1)
         return false;

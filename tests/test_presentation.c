@@ -53,10 +53,10 @@ static void test_integer_viewport(void)
 
     assert(lv_presentation_viewport(256, 224, 1280, 720,
                                     LV_SCALE_INTEGER, &viewport));
-    assert(viewport.width == 1024);
-    assert(viewport.height == 896);
-    assert(viewport.x == 128);
-    assert(viewport.y == -88);
+    assert(viewport.width == 768);
+    assert(viewport.height == 672);
+    assert(viewport.x == 256);
+    assert(viewport.y == 24);
 
     assert(lv_presentation_viewport(256, 224, 1920, 1080,
                                     LV_SCALE_INTEGER, &viewport));
