@@ -1736,7 +1736,7 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
 
 /* ------------------------------------------------------------------- overlay */
 
-enum { OVL_NONE, OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_BAR, OVL_QUIT };
+enum { OVL_NONE, OVL_RESUME, OVL_AUDIO };
 
 static int g_pause_on_menu = 1;
 
@@ -1746,11 +1746,11 @@ static int overlay_key(int sym)
                                   OVL_QUIT};
 
     if (sym == SDLK_UP) {
-        g_overlay_sel = (g_overlay_sel + 6) % 7;
+        g_overlay_sel = (g_overlay_sel + 1) % 2;
         return OVL_NONE;
     }
     if (sym == SDLK_DOWN) {
-        g_overlay_sel = (g_overlay_sel + 1) % 7;
+        g_overlay_sel = (g_overlay_sel + 1) % 2;
         return OVL_NONE;
     }
     if (sym == SDLK_ESCAPE || sym == SDLK_b)
@@ -1772,24 +1772,13 @@ static int overlay_sym_for_button(int b)
 
 static void overlay_apply(int act, int *done, int *reload, int *current)
 {
+    (void)done;
+    (void)reload;
+    (void)current;
     if (act == OVL_RESUME) {
         g_paused = 0;
-    } else if (act == OVL_MUSIC) {
+    } else if (act == OVL_AUDIO) {
         g_music_paused = !g_music_paused;
-    } else if (act == OVL_PREV && *current > 0) {
-        (*current)--;
-        *reload = 1;
-        g_paused = 0;
-    } else if (act == OVL_NEXT) {
-        *current = next_level_index(*current);
-        *reload = 1;
-        g_paused = 0;
-    } else if (act == OVL_PAUSEOPT) {
-        g_pause_on_menu = !g_pause_on_menu;
-    } else if (act == OVL_BAR) {
-        g_bar_bottom = !g_bar_bottom;
-    } else if (act == OVL_QUIT) {
-        *done = 1;
     }
 }
 
@@ -1902,38 +1891,40 @@ static void draw_inventory_bar(SDL_Renderer *renderer)
 
 static void draw_overlay(SDL_Renderer *renderer)
 {
-    static const char *items[] = {"CONTINUAR", "MUSICA", "NIVEL ANTERIOR", "NIVEL PROXIMO", "PAUSA NO MENU", "BARRA EMBAIXO", "SAIR"};
-    SDL_Rect panel = {SCREEN_W / 2 - 240, 90, 480, 520};
+    static const char *items[] = {"CONTINUAR", "AUDIO"};
+    SDL_Rect panel = {SCREEN_W / 2 - 240, SCREEN_H / 2 - 112, 480, 224};
     int i;
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 210);
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 150);
+    SDL_RenderFillRect(renderer, NULL);
+    SDL_SetRenderDrawColor(renderer, 18, 17, 16, 245);
     SDL_RenderFillRect(renderer, &panel);
-    SDL_SetRenderDrawColor(renderer, 220, 220, 220, 255);
+    SDL_SetRenderDrawColor(renderer, 150, 119, 67, 255);
     SDL_RenderDrawRect(renderer, &panel);
-    draw_text_centered(renderer, panel.y + 16, 2, "PAUSA");
-    for (i = 0; i < 7; i++) {
-        const char *label = items[i];
-        int y = panel.y + 64 + i * 48;
-        int w;
-        SDL_Rect r;
-        if (i == 1)
-            label = g_music_paused ? "MUSICA OFF" : "MUSICA ON";
-        else if (i == 4)
-            label = g_pause_on_menu ? "PAUSA NO MENU ON" : "PAUSA NO MENU OFF";
-        else if (i == 5)
-            label = g_bar_bottom ? "BARRA EMBAIXO ON" : "BARRA EMBAIXO OFF";
+    draw_text_centered(renderer, panel.y + 18, 2, "THE LOST VIKINGS 2");
+    SDL_SetRenderDrawColor(renderer, 112, 91, 56, 255);
+    SDL_RenderDrawLine(renderer, panel.x + 20, panel.y + 58,
+                       panel.x + panel.w - 20, panel.y + 58);
+    for (i = 0; i < 2; i++) {
+        const char *label = i == 1
+            ? (g_music_paused ? "AUDIO MUDO" : "AUDIO LIGADO") : items[i];
+        int y = panel.y + 82 + i * 52;
+        SDL_Rect row = {panel.x + 18, y - 5, panel.w - 36, 38};
+        if (i == g_overlay_sel) {
+            SDL_SetRenderDrawColor(renderer, 78, 59, 31, 235);
+            SDL_RenderFillRect(renderer, &row);
+        }
         draw_text_centered(renderer, y, 2, label);
         if (i == g_overlay_sel) {
-            w = (int)strlen(label) * 8 * 2;
-            r.x = (SCREEN_W - w) / 2 - 36;
-            r.y = y - 4;
-            r.w = 20;
-            r.h = 20;
-            SDL_SetRenderDrawColor(renderer, 255, 220, 60, 255);
-            SDL_RenderFillRect(renderer, &r);
+            SDL_Rect cursor = {panel.x + 28, y + 5, 10, 10};
+            SDL_SetRenderDrawColor(renderer, 255, 220, 137, 255);
+            SDL_RenderFillRect(renderer, &cursor);
         }
     }
+    draw_text_centered(renderer, panel.y + panel.h - 28, 1,
+                       "D PAD NAVEGAR   A CONFIRMAR   B VOLTAR");
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
 }
 
 /* ------------------------------------------------------------ self-test */
