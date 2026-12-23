@@ -3280,6 +3280,9 @@ int main(int argc, char *argv[])
                     players_spawn(&info);
                     entities_from_level(&info);
                     cam_x = cam_y = 0;
+                    /* A transicao de nivel pula o restante do frame: restaura
+                     * o clip antes do continue para nao prender o proximo frame. */
+                    SDL_RenderSetClipRect(renderer, NULL);
                     continue;
                 }
             }
