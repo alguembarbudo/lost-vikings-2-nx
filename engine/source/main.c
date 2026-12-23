@@ -2017,6 +2017,7 @@ static void play_snes_intro(SDL_Renderer *renderer)
             SDL_Log("cutscene SNES ausente: %s", sequence[i]);
             continue;
         }
+        memset(&infos[count], 0, sizeof(infos[count]));
         screens[count] = load_level(renderer, index, &infos[count]);
         if (!screens[count]) {
             SDL_free(infos[count].attrs);
@@ -2036,6 +2037,7 @@ static void play_snes_intro(SDL_Renderer *renderer)
             SDL_RenderPresent(renderer);
             while (SDL_PollEvent(&ev)) {
                 if (ev.type == SDL_QUIT) {
+                    SDL_PushEvent(&ev);
                     advance = 1;
                 } else if (ev.type == SDL_KEYDOWN &&
                            (ev.key.keysym.sym == SDLK_SPACE ||
