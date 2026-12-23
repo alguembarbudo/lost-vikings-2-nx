@@ -132,6 +132,7 @@ def dos_catalog(dos, extract):
     lvl_chunks = {}
     lvl_count = 0
     lvl_dos_win = {}
+    lvl_error = None
     try:
         da = load_dos_audio()
         for sub in ("DOS", "WIN95"):
@@ -156,7 +157,7 @@ def dos_catalog(dos, extract):
             lvl_dos_win = {"same_names": same_names, "compared": len(names),
                            "identical": identical}
     except Exception as exc:  # nao falha o catalogo inteiro por causa do parser
-        lvl_chunks = {"erro": str(exc)}
+        lvl_error = str(exc)
 
     # extracao de midia (WAV por pasta + sheets PNG do FMV)
     if extract and os.path.isdir(extract):
@@ -189,7 +190,7 @@ def dos_catalog(dos, extract):
                       "verdict": "nenhuma geometria 3D identificada" if not mesh_hits
                       else "possivel geometria 3D: revisar"},
         "levels": {"count": lvl_count, "chunk_presence": lvl_chunks,
-                   "dos_vs_win95": lvl_dos_win},
+                   "dos_vs_win95": lvl_dos_win, "error": lvl_error},
     }
 
 
@@ -206,6 +207,7 @@ def write_markdown(cat, path):
               "- Presenca de blocos: " + ", ".join(
                   "%s=%d" % (k, v) for k, v in sorted(cat["levels"]["chunk_presence"].items())),
               "- DOS vs WIN95: %s." % json.dumps(cat["levels"]["dos_vs_win95"]),
+              "- Erro ao ler .LVL: %s." % (cat["levels"].get("error") or "nenhum"),
               "", "## Entradas visuais", "",
               "| ID | Categoria | Formato | Dimensoes | Frames | Arquivo | sha1(12) |",
               "| --- | --- | --- | --- | ---: | --- | --- |"]
