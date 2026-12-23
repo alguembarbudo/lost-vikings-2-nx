@@ -2385,7 +2385,7 @@ static int run_self_test(void)
     {
         int saved = g_overlay_sel;
         g_overlay_sel = 0;
-        ST_CHECK(overlay_key(SDLK_UP) == OVL_NONE && g_overlay_sel == 9, "overlay sobe (wrap)");
+        ST_CHECK(overlay_key(SDLK_UP) == OVL_NONE && g_overlay_sel == 10, "overlay sobe (wrap)");
         ST_CHECK(overlay_key(SDLK_DOWN) == OVL_NONE && g_overlay_sel == 0, "overlay desce (wrap)");
         ST_CHECK(overlay_key(SDLK_b) == OVL_RESUME, "overlay B fecha");
         g_overlay_sel = 0;
@@ -3185,6 +3185,9 @@ int main(int argc, char *argv[])
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
             SDL_RenderCopy(renderer, texture, &src, &dst);
+            /* Limita sprites/entidades ao retangulo do mundo. Sem clip, objetos
+             * fora da camera podem invadir as barras e a HUD em widescreen. */
+            SDL_RenderSetClipRect(renderer, &dst);
             {
                 int i;
                 int px = g_vikings[g_active].x + PLAYER_W / 2;
@@ -3277,6 +3280,9 @@ int main(int argc, char *argv[])
                     players_spawn(&info);
                     entities_from_level(&info);
                     cam_x = cam_y = 0;
+                    /* A transicao de nivel pula o restante do frame: restaura
+                     * o clip antes do continue para nao prender o proximo frame. */
+                    SDL_RenderSetClipRect(renderer, NULL);
                     continue;
                 }
             }
@@ -3332,6 +3338,9 @@ int main(int argc, char *argv[])
                     draw_text(renderer, r.x, r.y, 1, num);
                 }
             }
+            /* HUD e barra de progresso ficam fora do clip; todos os elementos
+             * do mundo (incluindo debug e destaque de objetos) ficam dentro. */
+            SDL_RenderSetClipRect(renderer, NULL);
         } else {
             SDL_Rect full = {0, 0, SCREEN_W, SCREEN_H};
             SDL_SetRenderDrawColor(renderer, 120, 20, 20, 255);
