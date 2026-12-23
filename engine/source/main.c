@@ -1009,6 +1009,12 @@ static void hud_icon_src(int icon, SDL_Rect *r)
 #define PLAYER_W 12
 #define PLAYER_H 20
 
+/* Margem de camera para preservar a silhueta dos vikings nas extremidades:
+ * o sprite tem 32x32 e o corpo 12x20, ancorado no centro e no pe. A margem
+ * so desloca a camera (apresentacao); posicao logica e colisoes nao mudam. */
+#define CAM_MARGIN_X (16 - PLAYER_W / 2) /* 10 */
+#define CAM_MARGIN_TOP (32 - PLAYER_H)   /* 12 */
+
 #define VIKING_COUNT 3
 
 typedef struct {
@@ -1024,6 +1030,23 @@ typedef struct {
 static VPlayer g_vikings[VIKING_COUNT];
 static AbilityState g_abilities[VIKING_COUNT];
 static int g_active;
+
+/* Limita a camera ao nivel, avancando margin_lo/margin_hi nas extremidades
+ * para nao cortar a silhueta dos sprites. Nao mexe em posicao logica. */
+static int camera_clamp(int cam, int level, int view, int margin_lo, int margin_hi)
+{
+    int fits = level <= view;
+    int lo = fits ? 0 : -margin_lo;
+    int hi = level - view + (fits ? 0 : margin_hi);
+
+    if (hi < lo)
+        hi = lo;
+    if (cam < lo)
+        cam = lo;
+    if (cam > hi)
+        cam = hi;
+    return cam;
+}
 
 /* highest (smallest y) walkable surface in a pixel column between y0 and y1 */
 static int highest_surface(LevelInfo *lv, int px, int y0, int y1)
@@ -2509,6 +2532,22 @@ static int run_self_test(void)
         g_bar_bottom = saved;
     }
 
+    /* margem da camera nas extremidades (silhueta inteira) */
+    {
+        ST_CHECK(camera_clamp(-100, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) == -CAM_MARGIN_X,
+                 "camera avanca a margem na esquerda");
+        ST_CHECK(camera_clamp(1000, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) ==
+                 512 - 426 + CAM_MARGIN_X, "camera avanca a margem na direita");
+        ST_CHECK(camera_clamp(50, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) == 50,
+                 "camera nao mexe no meio");
+        ST_CHECK(camera_clamp(-5, 512, 512, CAM_MARGIN_X, CAM_MARGIN_X) == 0,
+                 "camera sem margem quando o nivel cabe");
+        ST_CHECK(camera_clamp(-100, 224, 200, CAM_MARGIN_TOP, 0) == -CAM_MARGIN_TOP,
+                 "camera avanca a margem no topo");
+        ST_CHECK(camera_clamp(1000, 224, 200, CAM_MARGIN_TOP, 0) == 224 - 200,
+                 "camera nao avanca embaixo");
+    }
+
     /* habilidades por viking (textos do jogo 009..035) */
     {
         AbilityState e, b, o;
@@ -3012,7 +3051,7 @@ int main(int argc, char *argv[])
             int ay = joy ? SDL_JoystickGetAxis(joy, 1) : 0;
             int speed = 3;
             int pdx = 0, pdy = 0;
-            SDL_Rect src, dst;
+            SDL_Rect src, dst, tex_dst;
             int view_w, view_h;
 
             if (ax < -12000) pdx = -speed;
@@ -3154,15 +3193,20 @@ int main(int argc, char *argv[])
                 view_h = info.height;
             cam_x = g_vikings[g_active].x + PLAYER_W / 2 - view_w / 2;
             cam_y = g_vikings[g_active].y + PLAYER_H / 2 - view_h / 2;
-            if (cam_x > info.width - view_w) cam_x = info.width - view_w;
-            if (cam_y > info.height - view_h) cam_y = info.height - view_h;
-            if (cam_x < 0) cam_x = 0;
-            if (cam_y < 0) cam_y = 0;
+            cam_x = camera_clamp(cam_x, info.width, view_w, CAM_MARGIN_X, CAM_MARGIN_X);
+            cam_y = camera_clamp(cam_y, info.height, view_h, CAM_MARGIN_TOP, 0);
 
-            src.x = cam_x;
-            src.y = cam_y;
-            src.w = view_w;
-            src.h = view_h;
+            /* O mundo desenhado e a interseccao da camera com o nivel: a
+             * margem nas extremidades fica preta, mas os sprites continuam
+             * inteiros dentro do viewport. */
+            src.x = cam_x < 0 ? 0 : cam_x;
+            src.y = cam_y < 0 ? 0 : cam_y;
+            if (src.x > info.width) src.x = info.width;
+            if (src.y > info.height) src.y = info.height;
+            src.w = (cam_x + view_w < info.width ? cam_x + view_w : info.width) - src.x;
+            src.h = (cam_y + view_h < info.height ? cam_y + view_h : info.height) - src.y;
+            if (src.w < 1) src.w = 1;
+            if (src.h < 1) src.h = 1;
             {
                 LvViewport viewport;
                 /* SDL_RenderCopy usa coordenadas da janela (1280x720), nao
@@ -3182,9 +3226,13 @@ int main(int argc, char *argv[])
                 }
             }
 
+            tex_dst.x = dst.x + (src.x - cam_x) * zoom;
+            tex_dst.y = dst.y + (src.y - cam_y) * zoom;
+            tex_dst.w = src.w * zoom;
+            tex_dst.h = src.h * zoom;
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
-            SDL_RenderCopy(renderer, texture, &src, &dst);
+            SDL_RenderCopy(renderer, texture, &src, &tex_dst);
             /* Limita sprites/entidades ao retangulo do mundo. Sem clip, objetos
              * fora da camera podem invadir as barras e a HUD em widescreen. */
             SDL_RenderSetClipRect(renderer, &dst);
