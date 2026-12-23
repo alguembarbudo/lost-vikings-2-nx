@@ -1,0 +1,51 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.validate_entity_manifest import read_manifest
+
+
+class EntityManifestFormatTests(unittest.TestCase):
+    def test_reads_legacy_five_field_rows_as_high_confidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "entities.txt"
+            path.write_text("1\titem.rgba\t16\t16\titem\n", encoding="ascii")
+
+            rows, errors = read_manifest(path)
+
+            self.assertEqual(errors, [])
+            self.assertEqual(rows[1]["role"], "item")
+            self.assertEqual(rows[1]["confidence"], "high")
+
+    def test_reads_current_six_field_rows_and_confidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "entities.txt"
+            path.write_text(
+                "2\tcrate.rgba\t32\t24\tblock\tlow\n"
+                "3\tdoor.rgba\t16\t32\tdoor\thigh\n",
+                encoding="ascii",
+            )
+
+            rows, errors = read_manifest(path)
+
+            self.assertEqual(errors, [])
+            self.assertEqual(rows[2]["confidence"], "low")
+            self.assertEqual(rows[3]["confidence"], "high")
+
+    def test_rejects_unknown_confidence_and_field_count(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "entities.txt"
+            path.write_text(
+                "4\tthing.rgba\t8\t8\tother\tmedium\n"
+                "5\ttoo\tfew\tfields\n",
+                encoding="ascii",
+            )
+
+            _rows, errors = read_manifest(path)
+
+            self.assertTrue(any("unknown confidence 'medium'" in error for error in errors))
+            self.assertTrue(any("expected 5 legacy or 6 current" in error for error in errors))
+
+
+if __name__ == "__main__":
+    unittest.main()
