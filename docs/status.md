@@ -32,9 +32,8 @@ Atualizado em 2026-12.
 
 ### Motor (Switch)
 
-- Esqueleto do motor em `engine/` (C, SDL2 + libnx): tela inicial (arte do
-  menu + título; a abertura DOS em VBV1 toca automaticamente ao sair da
-  última tela de logo), e no jogo lê os 47 níveis SNES exportados
+- Esqueleto do motor em `engine/` (C, SDL2 + libnx): tela inicial em revisão para fidelidade SNES 1:1 (níveis SNES de menu/logos;
+  FMV DOS removido do fluxo automático, disponível apenas por atalho de dev), e no jogo lê os 47 níveis SNES exportados
   (`LVM2`: tiles indexados + tilemaps) do SD card, compõe a imagem, cria os
   três vikings nos pontos de spawn do jogo (`LSP2`, troca com L/R ou C) com
   física de plataforma (gravidade, pulo, colisão com chão e rampas),
