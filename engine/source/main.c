@@ -1523,6 +1523,73 @@ static void draw_message(SDL_Renderer *renderer)
 #define STATE_MENU      4
 #define STATE_GAME      5
 
+typedef struct {
+    int enabled, level, zoom, settle_frames;
+    char position[16], output[96];
+} LvCaptureConfig;
+static LvCaptureConfig g_capture;
+
+static void capture_config_load(void)
+{
+    FILE *fp = fopen(ASSET_ROOT "/capture.cfg", "r");
+    char line[160];
+    memset(&g_capture, 0, sizeof(g_capture));
+    g_capture.zoom = 2; g_capture.settle_frames = 2;
+    strcpy(g_capture.position, "center");
+    strcpy(g_capture.output, "capture.bmp");
+    if (!fp) return;
+    while (fgets(line, sizeof(line), fp)) {
+        char *eq = strchr(line, '='), *key, *value, *end;
+        if (!eq) continue;
+        *eq = '\0'; key = line; value = eq + 1;
+        end = value + strlen(value);
+        while (end > value && isspace((unsigned char)end[-1])) *--end = '\0';
+        while (*key && isspace((unsigned char)*key)) key++;
+        if (!strcmp(key, "enabled")) g_capture.enabled = atoi(value) != 0;
+        else if (!strcmp(key, "level")) g_capture.level = atoi(value);
+        else if (!strcmp(key, "zoom")) g_capture.zoom = atoi(value);
+        else if (!strcmp(key, "settle_frames")) g_capture.settle_frames = atoi(value);
+        else if (!strcmp(key, "position")) snprintf(g_capture.position, sizeof(g_capture.position), "%s", value);
+        else if (!strcmp(key, "output")) snprintf(g_capture.output, sizeof(g_capture.output), "%s", value);
+        else if (!strcmp(key, "aspect")) {
+            if (!strcmp(value, "widescreen")) g_presentation.aspect = LV_ASPECT_WIDESCREEN;
+            else if (!strcmp(value, "original")) g_presentation.aspect = LV_ASPECT_ORIGINAL;
+        } else if (!strcmp(key, "scale")) {
+            if (!strcmp(value, "fit")) g_presentation.scale = LV_SCALE_FIT;
+            else if (!strcmp(value, "integer")) g_presentation.scale = LV_SCALE_INTEGER;
+        }
+    }
+    fclose(fp);
+    if (g_capture.zoom < 1 || g_capture.zoom > 6) g_capture.zoom = 2;
+    if (g_capture.settle_frames < 0) g_capture.settle_frames = 0;
+    if (g_capture.settle_frames > 120) g_capture.settle_frames = 120;
+    if (strcmp(g_capture.position, "center") && strcmp(g_capture.position, "left") &&
+        strcmp(g_capture.position, "right")) strcpy(g_capture.position, "center");
+    if (!g_capture.output[0] || strchr(g_capture.output, '/') ||
+        strchr(g_capture.output, '\\') || strstr(g_capture.output, ".."))
+        strcpy(g_capture.output, "capture.bmp");
+}
+
+static int capture_save_frame(SDL_Renderer *renderer)
+{
+    SDL_Surface *surface;
+    char path[512];
+    int ok;
+    snprintf(path, sizeof(path), "%s/%s", ASSET_ROOT, g_capture.output);
+    surface = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_W, SCREEN_H, 32,
+                                              SDL_PIXELFORMAT_ARGB8888);
+    if (!surface) { SDL_Log("capture: surface: %s", SDL_GetError()); return 0; }
+    if (SDL_RenderReadPixels(renderer, NULL, SDL_PIXELFORMAT_ARGB8888,
+                             surface->pixels, surface->pitch) < 0) {
+        SDL_Log("capture: read pixels: %s", SDL_GetError());
+        SDL_FreeSurface(surface); return 0;
+    }
+    ok = SDL_SaveBMP(surface, path) == 0;
+    SDL_Log("capture: %s %s", ok ? "salvo" : "falha ao salvar", path);
+    SDL_FreeSurface(surface);
+    return ok;
+}
+
 static int g_state = STATE_COPYRIGHT;
 static Uint32 g_state_start;
 static int g_paused;      /* overlay de pausa durante o jogo */
@@ -2663,6 +2730,7 @@ int main(int argc, char *argv[])
     int zoom = 2;
     int cam_x = 0, cam_y = 0;
     int done = 0;
+    int capture_countdown = -1;
 
     (void)argc;
     (void)argv;
@@ -2735,6 +2803,50 @@ int main(int argc, char *argv[])
     }
     if (list_music())
         play_music(0);
+
+    capture_config_load();
+    if (g_capture.enabled) {
+        int i;
+        if (g_capture.level < 0 || g_capture.level >= g_level_count) {
+            SDL_Log("capture: level index invalido: %d", g_capture.level);
+            g_capture.enabled = 0;
+        } else {
+            current = g_capture.level;
+            if (texture) SDL_DestroyTexture(texture);
+            SDL_free(info.attrs); SDL_free(info.objects);
+            memset(&info, 0, sizeof(info));
+            texture = load_level(renderer, current, &info);
+            if (!texture || info.width <= 0 || info.height <= 0) {
+                SDL_Log("capture: falha ao carregar nivel %d", current);
+                g_capture.enabled = 0;
+            } else {
+                players_spawn(&info);
+                entities_from_level(&info);
+                g_active = 0;
+                for (i = 0; i < VIKING_COUNT; i++) {
+                    int x = info.width / 2 - PLAYER_W / 2 + (i - 1) * 24;
+                    int y;
+                    if (!strcmp(g_capture.position, "left")) x = (i - 1) * 24;
+                    else if (!strcmp(g_capture.position, "right"))
+                        x = info.width - PLAYER_W + (i - 1) * 24;
+                    if (x < 0) x = 0;
+                    if (x > info.width - PLAYER_W) x = info.width - PLAYER_W;
+                    y = floor_spawn_y(&info, x + PLAYER_W / 2);
+                    g_vikings[i].x = g_vikings[i].spawn_x = x;
+                    g_vikings[i].y = g_vikings[i].spawn_y = y;
+                    g_vikings[i].vy = 0; g_vikings[i].on_ground = 1;
+                }
+                zoom = g_capture.zoom; g_fly = 0;
+                g_paused = g_inventory = 0; g_message = -1;
+                g_state = STATE_GAME; cam_x = cam_y = 0;
+                capture_countdown = g_capture.settle_frames;
+                SDL_Log("capture: level=%d position=%s aspect=%s zoom=%d",
+                        current, g_capture.position,
+                        g_presentation.aspect == LV_ASPECT_WIDESCREEN ? "widescreen" : "original",
+                        zoom);
+            }
+        }
+    }
 
     while (!done) {
         int reload = 0;
@@ -3023,7 +3135,8 @@ int main(int argc, char *argv[])
             if (keys[SDL_SCANCODE_RIGHT]) pdx = speed;
             if (keys[SDL_SCANCODE_UP]) pdy = -speed;
             if (keys[SDL_SCANCODE_DOWN]) pdy = speed;
-            if (joy) {
+            if (g_capture.enabled) pdx = pdy = 0;
+            if (joy && !g_capture.enabled) {
                 if (SDL_JoystickGetButton(joy, 12)) pdx = -speed;
                 if (SDL_JoystickGetButton(joy, 14)) pdx = speed;
                 if (SDL_JoystickGetButton(joy, 13)) pdy = -speed;
@@ -3042,7 +3155,8 @@ int main(int argc, char *argv[])
                              (joy && SDL_JoystickGetButton(joy, 3));
                 int b_pressed = b_held && !prev_b;
                 int y_pressed = y_held && !prev_y;
-                int frozen = (g_paused && g_pause_on_menu) || g_inventory || g_message >= 0;
+                int frozen = g_capture.enabled || (g_paused && g_pause_on_menu) ||
+                             g_inventory || g_message >= 0;
                 int attack = 0, jump_impulse = 0, air_impulse = 0;
                 AbilityState *ab = &g_abilities[g_active];
 
@@ -3375,6 +3489,12 @@ int main(int argc, char *argv[])
         else if (g_inventory)
             draw_inventory(renderer);
         draw_message(renderer);
+        if (g_capture.enabled && capture_countdown >= 0) {
+            if (capture_countdown == 0) {
+                if (!capture_save_frame(renderer)) SDL_Log("capture: captura falhou");
+                done = 1; g_capture.enabled = 0;
+            } else capture_countdown--;
+        }
         SDL_RenderPresent(renderer);
     }
 
