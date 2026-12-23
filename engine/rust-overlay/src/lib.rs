@@ -14,13 +14,8 @@ pub const BUTTON_START: u32 = 1 << 4;
 
 pub const ACTION_NONE: u8 = 0;
 pub const ACTION_RESUME: u8 = 1;
-pub const ACTION_INVENTORY: u8 = 2;
-pub const ACTION_NEXT_VIKING: u8 = 3;
-pub const ACTION_TOGGLE_MUSIC: u8 = 2;
-pub const ACTION_TOGGLE_WIDESCREEN: u8 = 3;
-pub const ACTION_RESTART_CHECKPOINT: u8 = 6;
-pub const ACTION_RETURN_TO_TITLE: u8 = 7;
-pub const MENU_ITEMS: u8 = 3;
+pub const ACTION_TOGGLE_AUDIO: u8 = 2;
+pub const MENU_ITEMS: u8 = 2;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -28,22 +23,20 @@ pub struct OverlayState {
     pub open: u8,
     pub selected: u8,
     pub last_action: u8,
-    pub music_enabled: u8,
-    pub widescreen_enabled: u8,
-    pub reserved: [u8; 3],
+    pub audio_enabled: u8,
+    pub reserved: [u8; 4],
 }
 
 impl OverlayState {
     const fn initial() -> Self {
         Self { open: 0, selected: 0, last_action: 0,
-               music_enabled: 1, widescreen_enabled: 1, reserved: [0; 3] }
+               audio_enabled: 1, reserved: [0; 4] }
     }
 
     fn activate(&mut self) {
         self.last_action = match self.selected {
             0 => { self.open = 0; ACTION_RESUME }
-            1 => { self.music_enabled ^= 1; ACTION_TOGGLE_MUSIC }
-            2 => { self.widescreen_enabled ^= 1; ACTION_TOGGLE_WIDESCREEN }
+            1 => { self.audio_enabled ^= 1; ACTION_TOGGLE_AUDIO }
             _ => ACTION_NONE,
         };
     }
@@ -102,12 +95,8 @@ pub extern "C" fn lv2_overlay_selection(state: *const OverlayState) -> u8 {
     if state.is_null() { 0 } else { unsafe { (*state).selected } }
 }
 #[no_mangle]
-pub extern "C" fn lv2_overlay_music_enabled(state: *const OverlayState) -> u8 {
-    if state.is_null() { 0 } else { unsafe { (*state).music_enabled } }
-}
-#[no_mangle]
-pub extern "C" fn lv2_overlay_widescreen_enabled(state: *const OverlayState) -> u8 {
-    if state.is_null() { 0 } else { unsafe { (*state).widescreen_enabled } }
+pub extern "C" fn lv2_overlay_audio_enabled(state: *const OverlayState) -> u8 {
+    if state.is_null() { 0 } else { unsafe { (*state).audio_enabled } }
 }
 
 #[cfg(test)]
@@ -126,9 +115,9 @@ mod tests {
     #[test]
     fn toggles_are_edge_triggered() {
         let mut s = OverlayState::initial();
-        s.open = 1; s.selected = 3;
-        assert_eq!(lv2_overlay_input(&mut s, BUTTON_CONFIRM), ACTION_TOGGLE_MUSIC);
-        assert_eq!(s.music_enabled, 0);
+        s.open = 1; s.selected = 1;
+        assert_eq!(lv2_overlay_input(&mut s, BUTTON_CONFIRM), ACTION_TOGGLE_AUDIO);
+        assert_eq!(s.audio_enabled, 0);
         assert_eq!(lv2_overlay_take_action(&mut s), ACTION_TOGGLE_MUSIC);
         assert_eq!(lv2_overlay_take_action(&mut s), ACTION_NONE);
     }
