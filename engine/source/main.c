@@ -2025,6 +2025,16 @@ static void play_snes_intro(SDL_Renderer *renderer)
     }
 }
 
+/* A abertura segue o perfil visual (docs/visual_profiles.md): SNES Original
+ * usa as cutscenes SNES; Enhanced/Hybrid podem usar o FMV DOS. */
+static void request_opening(int *want_movie, int *want_snes_intro)
+{
+    if (g_presentation.profile == LV_PRESENTATION_SNES_ORIGINAL)
+        *want_snes_intro = 1;
+    else
+        *want_movie = 1;
+}
+
 static void draw_inventory(SDL_Renderer *renderer)
 {
     static const char *names[] = {"ERIK", "BALEOG", "OLAF"};
@@ -2448,6 +2458,22 @@ static int run_self_test(void)
         g_music_paused = saved_music;
     }
 
+    /* abertura segue o perfil visual */
+    {
+        LvPresentationProfile saved = g_presentation.profile;
+        int movie, snes;
+
+        g_presentation.profile = LV_PRESENTATION_SNES_ORIGINAL;
+        movie = snes = 0;
+        request_opening(&movie, &snes);
+        ST_CHECK(snes == 1 && movie == 0, "abertura SNES no perfil original");
+        g_presentation.profile = LV_PRESENTATION_SNES_ENHANCED;
+        movie = snes = 0;
+        request_opening(&movie, &snes);
+        ST_CHECK(movie == 1 && snes == 0, "abertura DOS no perfil enhanced");
+        g_presentation.profile = saved;
+    }
+
     /* inventario */
     {
         int saved_active = g_active, saved_keys = g_key_count;
@@ -2744,7 +2770,7 @@ int main(int argc, char *argv[])
                     else {
                         g_title_start = 0;
                         set_state(STATE_TITLE);
-                        want_movie = 1;
+                        request_opening(&want_movie, &want_snes_intro);
                     }
                     break;
                 }
@@ -2853,7 +2879,7 @@ int main(int argc, char *argv[])
                             else {
                                 g_title_start = 0;
                                 set_state(STATE_TITLE);
-                                want_movie = 1;
+                                request_opening(&want_movie, &want_snes_intro);
                             }
                         }
                         break;
@@ -2949,7 +2975,7 @@ int main(int argc, char *argv[])
             else {
                 g_title_start = 0;
                 set_state(STATE_TITLE);
-                want_movie = 1;
+                request_opening(&want_movie, &want_snes_intro);
             }
         }
         if (g_fade_start && SDL_GetTicks() - g_fade_start >= 500) {
