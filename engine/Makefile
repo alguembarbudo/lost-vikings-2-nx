@@ -44,6 +44,10 @@ DATA		:=	data
 INCLUDES	:=	include
 #ROMFS	:=	romfs
 
+# Icone gerado localmente em build/ (nao versionado) e title id proprio.
+ICON		:=	build/icon.jpg
+APP_TITLEID	:=	010041544C563200
+
 APP_TITLE	:=	The Lost Vikings 2
 APP_AUTHOR	:=	alguembarbudo
 APP_VERSION	:=	0.1.0

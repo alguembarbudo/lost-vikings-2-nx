@@ -30,6 +30,25 @@ SNESRecomp (o jogo original recompilado) no mesmo NRO.
 - Input funcionando: `joypad_set_pad` + `g_snes->input1_currentState`
   (o `joypad_latch` sobrescreve `g_jp.pad` a partir desse campo).
 
+## Desempenho (medido, 1200 quadros no Eden)
+
+Ranking com A/A calibrado (ruido de 0,1% na media):
+
+| Configuracao | ms/quadro | fps |
+|---|---|---|
+| `-O1` | 26,40 | 37,9 |
+| `-O2` completo | 25,22 | 39,6 |
+| **`-O3` no runtime SNES (resto `-O2`)** | **23,22** | **43,1** |
+| `-O3` completo | 23,86 | 41,9 |
+
+Decisao: manter **`-O3` apenas no caminho quente do runtime SNES** (o
+`-O3` geral regride ~3%, provavelmente por inchaco de codigo). Ganhos
+adicionais devem vir de cobertura AOT, nao de flags.
+
+Audio: ~90% do tempo e execucao guest; a ~40 fps o S-DSP produz ~66% do
+audio em tempo real, o que causa os estalos (underrun). A correcao real
+e o fps, nao o buffer.
+
 ## Fallback
 
 Sem o arquivo-sinal o motor roda normalmente (visualizador LVM2).
