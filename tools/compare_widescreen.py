@@ -19,12 +19,17 @@ def compare(original_path: Path, widescreen_path: Path, prefix: Path) -> dict:
 
     difference = ImageChops.difference(original, widescreen)
     histogram = difference.histogram()
-    total_channel_delta = sum(i * count for i, count in enumerate(histogram))
+    total_channel_delta = sum(
+        value * count
+        for channel in range(3)
+        for value, count in enumerate(histogram[channel * 256:(channel + 1) * 256])
+    )
     channel_samples = original.width * original.height * 3
     changed = difference.convert("L").point(lambda value: 255 if value > 8 else 0)
     changed_pixels = sum(changed.histogram()[1:])
     bbox = changed.getbbox()
 
+    prefix.parent.mkdir(parents=True, exist_ok=True)
     side_by_side = Image.new("RGB", (original.width * 2, original.height))
     side_by_side.paste(original, (0, 0))
     side_by_side.paste(widescreen, (original.width, 0))
