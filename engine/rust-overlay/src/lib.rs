@@ -118,7 +118,7 @@ mod tests {
         s.open = 1; s.selected = 1;
         assert_eq!(lv2_overlay_input(&mut s, BUTTON_CONFIRM), ACTION_TOGGLE_AUDIO);
         assert_eq!(s.audio_enabled, 0);
-        assert_eq!(lv2_overlay_take_action(&mut s), ACTION_TOGGLE_MUSIC);
+        assert_eq!(lv2_overlay_take_action(&mut s), ACTION_TOGGLE_AUDIO);
         assert_eq!(lv2_overlay_take_action(&mut s), ACTION_NONE);
     }
     #[test]
