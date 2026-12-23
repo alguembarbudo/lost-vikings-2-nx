@@ -2824,11 +2824,13 @@ int main(int argc, char *argv[])
                 entities_from_level(&info);
                 g_active = 0;
                 for (i = 0; i < VIKING_COUNT; i++) {
-                    int x = info.width / 2 - PLAYER_W / 2 + (i - 1) * 24;
-                    int y;
-                    if (!strcmp(g_capture.position, "left")) x = (i - 1) * 24;
+                    int base_x = info.width / 2 - (VIKING_COUNT * 24) / 2;
+                    int x, y;
+                    if (!strcmp(g_capture.position, "left"))
+                        base_x = 0;
                     else if (!strcmp(g_capture.position, "right"))
-                        x = info.width - PLAYER_W + (i - 1) * 24;
+                        base_x = info.width - PLAYER_W - (VIKING_COUNT - 1) * 24;
+                    x = base_x + i * 24;
                     if (x < 0) x = 0;
                     if (x > info.width - PLAYER_W) x = info.width - PLAYER_W;
                     y = floor_spawn_y(&info, x + PLAYER_W / 2);
