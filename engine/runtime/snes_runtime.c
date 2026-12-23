@@ -322,12 +322,13 @@ int snes_runtime_run(SDL_Renderer *renderer)
         g_snes->input1_currentState = mask; /* campo autoritativo do latch */
         PpuBeginDrawing(g_ppu, (uint8_t *)s_pixels, (size_t)RT_FRAME_PITCH, 1);
         PpuSetExtraSpace(g_ppu, RT_EXTRA_SPACE);
-        /* Politicas de margem SEMPRE depois de ExtraSpace (ele as reinicializa),
-         * reaplicadas a cada quadro. Teste B: Repeat somente em BG2. */
-        if (RT_EXTRA_SPACE > 0) {
-            g_ppu->wsLayerMirror = 0x00;
-            g_ppu->wsLayerRepeat = 0x02;
-        }
+        /*
+         * Expansao natural do mundo: nao repetir nem espelhar a linha nativa.
+         * PpuSetExtraSpace() ja libera BG1/BG2 para amostrar o tilemap usando
+         * o scroll real do guest nas colunas extras; BG3 continua limitado
+         * pelo comportamento padrao do renderer (HUD/raster ainda precisa ser
+         * identificado no trace). Repetir BG2 aqui anulava essa expansao.
+         */
         kGameInfo.run_frame();
         rt_log_ppu_state(frames, "after");
         kGameInfo.draw_ppu_frame();
