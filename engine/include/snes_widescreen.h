@@ -91,4 +91,21 @@ static inline void Lv2SnesVideoSetRepeatLayers(Ppu *ppu, uint8_t bg_mask)
 #endif
 }
 
+/*
+ * Alternative to cyclic repeat: reflect the nearest edge pixels of each
+ * selected BG into the gutters. This avoids wrapping the opposite edge of
+ * the full 256-pixel scanline into the margins. Clears repeat first because
+ * repeat takes precedence if both policies are enabled.
+ */
+static inline void Lv2SnesVideoSetMirrorLayers(Ppu *ppu, uint8_t bg_mask)
+{
+    PpuSetWidescreenLayerRepeat(ppu, 0);
+#ifdef LV2_SNES_NATIVE_256
+    (void)bg_mask;
+    PpuSetWidescreenLayerMirror(ppu, 0);
+#else
+    PpuSetWidescreenLayerMirror(ppu, (uint8_t)(bg_mask & 0x0F));
+#endif
+}
+
 #endif /* LV2_SNES_WIDESCREEN_H */
