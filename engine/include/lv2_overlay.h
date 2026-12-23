@@ -5,8 +5,8 @@
 extern "C" {
 #endif
 typedef struct Lv2OverlayState {
-    uint8_t open, selected, last_action, music_enabled, widescreen_enabled;
-    uint8_t reserved[3];
+    uint8_t open, selected, last_action, audio_enabled;
+    uint8_t reserved[4];
 } Lv2OverlayState;
 enum { LV2_OVL_UP=1u<<0, LV2_OVL_DOWN=1u<<1, LV2_OVL_CONFIRM=1u<<2,
        LV2_OVL_CANCEL=1u<<3, LV2_OVL_START=1u<<4 };
@@ -19,8 +19,7 @@ uint8_t lv2_overlay_input(Lv2OverlayState *, uint32_t);
 uint8_t lv2_overlay_take_action(Lv2OverlayState *);
 uint8_t lv2_overlay_is_open(const Lv2OverlayState *);
 uint8_t lv2_overlay_selection(const Lv2OverlayState *);
-uint8_t lv2_overlay_music_enabled(const Lv2OverlayState *);
-uint8_t lv2_overlay_widescreen_enabled(const Lv2OverlayState *);
+uint8_t lv2_overlay_audio_enabled(const Lv2OverlayState *);
 #ifdef __cplusplus
 }
 #endif
