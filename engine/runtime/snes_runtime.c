@@ -105,7 +105,7 @@ static void rt_log_ppu_state(unsigned frame, const char *phase)
 {
     static int initialized;
     static uint8_t last_mode, last_mosaic, last_setini, last_obsel;
-    static uint8_t last_bgsc[4], last_main[4], last_sub[4];
+    static uint8_t last_bgsc[4], last_main, last_sub;
     static uint16_t last_bgtiles, last_hscroll[4], last_vscroll[4];
     unsigned i;
     int changed = !initialized;
@@ -117,13 +117,13 @@ static void rt_log_ppu_state(unsigned frame, const char *phase)
                   last_mosaic != g_ppu->mosaic ||
                   last_setini != g_ppu->setini ||
                   last_obsel != g_ppu->obsel ||
-                  last_bgtiles != g_ppu->bgTileAdr;
+                  last_bgtiles != g_ppu->bgTileAdr ||
+                  last_main != g_ppu->screenEnabled[0] ||
+                  last_sub != g_ppu->screenEnabled[1];
         for (i = 0; i < 4; i++) {
             if (last_bgsc[i] != g_ppu->bgXsc[i] ||
                 last_hscroll[i] != g_ppu->hScroll[i] ||
-                last_vscroll[i] != g_ppu->vScroll[i] ||
-                last_main[i] != g_ppu->screenEnabled[0] ||
-                last_sub[i] != g_ppu->screenEnabled[1]) {
+                last_vscroll[i] != g_ppu->vScroll[i]) {
                 changed = 1;
                 break;
             }
@@ -139,31 +139,35 @@ static void rt_log_ppu_state(unsigned frame, const char *phase)
            "BG3SC=%02X map=%04X %ux%u char=%04X scroll=%u,%u "
            "BG4SC=%02X map=%04X %ux%u char=%04X scroll=%u,%u "
            "ws(repeat=%02X mirror=%02X extra=%u/%u)",
-           frame, phase, g_ppu->bgmode, g_ppu->mosaic, g_ppu->setini,
-           g_ppu->obsel, g_ppu->bgTileAdr,
-           g_ppu->screenEnabled[0], g_ppu->screenEnabled[1],
-           g_ppu->bgXsc[0], (unsigned)(g_ppu->bgXsc[0] & 0xFC) << 8,
+           frame, phase, (unsigned)g_ppu->bgmode, (unsigned)g_ppu->mosaic,
+           (unsigned)g_ppu->setini, (unsigned)g_ppu->obsel,
+           (unsigned)g_ppu->bgTileAdr,
+           (unsigned)g_ppu->screenEnabled[0],
+           (unsigned)g_ppu->screenEnabled[1],
+           (unsigned)g_ppu->bgXsc[0], (unsigned)(g_ppu->bgXsc[0] & 0xFC) << 8,
            32u << (g_ppu->bgXsc[0] & 1),
            32u << ((g_ppu->bgXsc[0] >> 1) & 1),
            (unsigned)(((g_ppu->bgTileAdr >> (0 * 4)) & 0x0F) << 12),
-           g_ppu->hScroll[0], g_ppu->vScroll[0],
-           g_ppu->bgXsc[1], (unsigned)(g_ppu->bgXsc[1] & 0xFC) << 8,
+           (unsigned)g_ppu->hScroll[0], (unsigned)g_ppu->vScroll[0],
+           (unsigned)g_ppu->bgXsc[1], (unsigned)(g_ppu->bgXsc[1] & 0xFC) << 8,
            32u << (g_ppu->bgXsc[1] & 1),
            32u << ((g_ppu->bgXsc[1] >> 1) & 1),
            (unsigned)(((g_ppu->bgTileAdr >> (1 * 4)) & 0x0F) << 12),
-           g_ppu->hScroll[1], g_ppu->vScroll[1],
-           g_ppu->bgXsc[2], (unsigned)(g_ppu->bgXsc[2] & 0xFC) << 8,
+           (unsigned)g_ppu->hScroll[1], (unsigned)g_ppu->vScroll[1],
+           (unsigned)g_ppu->bgXsc[2], (unsigned)(g_ppu->bgXsc[2] & 0xFC) << 8,
            32u << (g_ppu->bgXsc[2] & 1),
            32u << ((g_ppu->bgXsc[2] >> 1) & 1),
            (unsigned)(((g_ppu->bgTileAdr >> (2 * 4)) & 0x0F) << 12),
-           g_ppu->hScroll[2], g_ppu->vScroll[2],
-           g_ppu->bgXsc[3], (unsigned)(g_ppu->bgXsc[3] & 0xFC) << 8,
+           (unsigned)g_ppu->hScroll[2], (unsigned)g_ppu->vScroll[2],
+           (unsigned)g_ppu->bgXsc[3], (unsigned)(g_ppu->bgXsc[3] & 0xFC) << 8,
            32u << (g_ppu->bgXsc[3] & 1),
            32u << ((g_ppu->bgXsc[3] >> 1) & 1),
            (unsigned)(((g_ppu->bgTileAdr >> (3 * 4)) & 0x0F) << 12),
-           g_ppu->hScroll[3], g_ppu->vScroll[3],
-           g_ppu->wsLayerRepeat, g_ppu->wsLayerMirror,
-           g_ppu->extraLeftCur, g_ppu->extraRightCur);
+           (unsigned)g_ppu->hScroll[3], (unsigned)g_ppu->vScroll[3],
+           (unsigned)g_ppu->wsLayerRepeat,
+           (unsigned)g_ppu->wsLayerMirror,
+           (unsigned)g_ppu->extraLeftCur,
+           (unsigned)g_ppu->extraRightCur);
 
     initialized = 1;
     last_mode = g_ppu->bgmode;
@@ -176,10 +180,8 @@ static void rt_log_ppu_state(unsigned frame, const char *phase)
         last_hscroll[i] = g_ppu->hScroll[i];
         last_vscroll[i] = g_ppu->vScroll[i];
     }
-    for (i = 0; i < 4; i++) {
-        last_main[i] = g_ppu->screenEnabled[0];
-        last_sub[i] = g_ppu->screenEnabled[1];
-    }
+    last_main = g_ppu->screenEnabled[0];
+    last_sub = g_ppu->screenEnabled[1];
 }
 
 int snes_runtime_requested(void)
