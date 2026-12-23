@@ -7,10 +7,11 @@
  * into a texture and shows them with a pannable camera. Loops the DOS music
  * tracks (WAV), mixes SFX and can play the DOS FMV intro (VBV1).
  *
- * Controls: stick / D-pad move, B jumps, A/X operate and read messages,
- * Y uses the carried item, L/R switch viking, ZL/ZR switch level (dev),
- * Back opens the inventory, Start or R3 opens the pause overlay, TAB cycles
- * zoom. On the title screen A/Start advances; V/S are development shortcuts
+ * Controls: stick / D-pad move, A operates and reads messages, B acts
+ * (Erik jumps, Baelog swings the sword, Olaf raises the shield), X uses the
+ * selected item, Y uses the special ability (Erik turbo, Baelog bionic arm,
+ * Olaf gas boost), L/R switch viking, minus opens the inventory, plus or R3
+ * opens the pause overlay, ZL/ZR switch level (dev), TAB cycles zoom. On the title screen A/Start advances; V/S are development shortcuts
  * for the DOS/SNES introductions.
  */
 
@@ -25,6 +26,7 @@
 
 #include "vb.h"
 #include "physics.h"
+#include "abilities.h"
 
 #define SCREEN_W 1280
 #define SCREEN_H 720
@@ -879,6 +881,128 @@ static void load_ui(SDL_Renderer *renderer)
     SDL_Log("ui: logo=%d cursor=%d", g_ui_logo.texture != NULL, g_ui_cursor.texture != NULL);
 }
 
+/* -------------------------------------------------------------------- HUD */
+
+/* Layout nativo do HUD SNES: 256x48. Segue o hud.cpp do AmiVikings2
+ * (MPL-2.0) e foi conferido contra um frame dump do jogo:
+ * retratos 32x24 em x = 16 + 72*i, y = 16; itens 16x16 em 2x2 a direita;
+ * lixeira em x = 224. PROTOTIPO: o codigo 65816 original ainda nao foi
+ * desassemblado para confirmar cada coordenada. */
+#define HUD_NATIVE_W 256
+#define HUD_NATIVE_H 48
+#define HUD_SCALE 4
+#define HUD_PORTRAIT_W 32
+#define HUD_PORTRAIT_H 24
+#define HUD_ITEM_SIZE 16
+#define HUD_BOX_STRIDE 72
+#define HUD_PORTRAIT_X 16
+#define HUD_PORTRAIT_Y 16
+#define HUD_TRASH_X 224
+
+typedef struct {
+    SDL_Texture *texture;
+    int w, h;
+    int frames, frame_h;
+    char name[16];
+} HudPart;
+
+static HudPart g_hud_parts[8];
+static int g_hud_part_count;
+static int g_bar_bottom;  /* barra do HUD na parte de baixo */
+
+static HudPart *hud_part(const char *name)
+{
+    int i;
+
+    for (i = 0; i < g_hud_part_count; i++)
+        if (strcmp(g_hud_parts[i].name, name) == 0)
+            return &g_hud_parts[i];
+    return NULL;
+}
+
+static void load_hud(SDL_Renderer *renderer)
+{
+    char path[512];
+    char *text, *line;
+    size_t size = 0;
+
+    snprintf(path, sizeof(path), "%s/assets/hud/hud.txt", g_root);
+    text = (char *)SDL_LoadFile(path, &size);
+    if (!text)
+        return;
+    line = text;
+    while (line && *line) {
+        char *eol = strchr(line, '\n');
+        char name[16], file[32];
+        int w, h, frames = 0, frame_h = 0;
+        if (eol)
+            *eol = '\0';
+        if (line[0] && line[0] != '#' &&
+            sscanf(line, "%15s %d %d %31s %d %d", name, &w, &h, file, &frames, &frame_h) >= 4 &&
+            g_hud_part_count < (int)(sizeof(g_hud_parts) / sizeof(g_hud_parts[0]))) {
+            char fpath[512];
+            size_t fsize = 0;
+            Uint8 *data;
+            snprintf(fpath, sizeof(fpath), "%s/assets/hud/%s", g_root, file);
+            data = (Uint8 *)SDL_LoadFile(fpath, &fsize);
+            if (data && fsize >= (size_t)w * h * 4) {
+                HudPart *p = &g_hud_parts[g_hud_part_count];
+                p->texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888,
+                                              SDL_TEXTUREACCESS_STATIC, w, h);
+                if (p->texture) {
+                    SDL_SetTextureBlendMode(p->texture, SDL_BLENDMODE_BLEND);
+                    SDL_UpdateTexture(p->texture, NULL, data, w * 4);
+                    p->w = w;
+                    p->h = h;
+                    p->frames = frames;
+                    p->frame_h = frame_h;
+                    snprintf(p->name, sizeof(p->name), "%s", name);
+                    g_hud_part_count++;
+                }
+            }
+            SDL_free(data);
+        }
+        line = eol ? eol + 1 : NULL;
+    }
+    SDL_free(text);
+    SDL_Log("hud: %d partes", g_hud_part_count);
+}
+
+/* y da barra do HUD em pixels de tela (topo ou embaixo). */
+static int hud_bar_y(void)
+{
+    return g_bar_bottom ? SCREEN_H - HUD_NATIVE_H * HUD_SCALE : 0;
+}
+
+/* x da barra: 4x de 256 = 1024, centralizado nos 1280. */
+static int hud_x0(void)
+{
+    return (SCREEN_W - HUD_NATIVE_W * HUD_SCALE) / 2;
+}
+
+/* Retrato do atlas: 0..4 ativos, 5..9 inativos, 10..14 mortos (ordem do
+ * asset: erik, baelog, olaf, fang, scorch). */
+static int hud_portrait_frame(int viking, int state)
+{
+    return state * 5 + viking;
+}
+
+/* Canto superior esquerdo do slot no espaco nativo do HUD. */
+static void hud_slot_pos(int viking, int slot, int *x, int *y)
+{
+    *x = HUD_PORTRAIT_X + HUD_PORTRAIT_W + HUD_BOX_STRIDE * viking + (slot & 1) * HUD_ITEM_SIZE;
+    *y = HUD_PORTRAIT_Y + (slot >> 1) * HUD_ITEM_SIZE;
+}
+
+/* Fonte do icone na folha 96x96 (6 icones por linha). */
+static void hud_icon_src(int icon, SDL_Rect *r)
+{
+    r->x = (icon % 6) * HUD_ITEM_SIZE;
+    r->y = (icon / 6) * HUD_ITEM_SIZE;
+    r->w = HUD_ITEM_SIZE;
+    r->h = HUD_ITEM_SIZE;
+}
+
 /* --------------------------------------------------------------- physics */
 
 #define PLAYER_W 12
@@ -892,12 +1016,12 @@ typedef struct {
     int on_ground;
     int strip; /* índice em g_chars, -1 = sem sprite */
     int hp;
-    int jump_power;
     int spawn_x, spawn_y;
     Uint32 invuln; /* ms até poder tomar dano de novo */
 } VPlayer;
 
 static VPlayer g_vikings[VIKING_COUNT];
+static AbilityState g_abilities[VIKING_COUNT];
 static int g_active;
 
 /* highest (smallest y) walkable surface in a pixel column between y0 and y1 */
@@ -979,15 +1103,15 @@ static void players_spawn(LevelInfo *lv)
     }
     for (i = 0; i < VIKING_COUNT; i++) {
         g_vikings[i].hp = 3;
-        g_vikings[i].jump_power = (i == 0) ? 12 : 9; /* Erik pula mais alto */
         g_vikings[i].invuln = 0;
         g_vikings[i].spawn_x = g_vikings[i].x;
         g_vikings[i].spawn_y = g_vikings[i].y;
+        ability_reset(&g_abilities[i], i);
     }
 }
 
-static void player_update(LevelInfo *lv, VPlayer *p, int dx, int jump){
-    int feet = p->y + PLAYER_H;
+static void player_update(LevelInfo *lv, VPlayer *p, int dx, int jump_impulse, int height){
+    int feet = p->y + height;
 
     /* horizontal */
     if (dx) {
@@ -998,7 +1122,7 @@ static void player_update(LevelInfo *lv, VPlayer *p, int dx, int jump){
             p->x = nx;
         } else if (feet - surface <= 6) { /* degrau/rampa: sobe */
             p->x = nx;
-            p->y = surface - PLAYER_H;
+            p->y = surface - height;
         }
     }
 
@@ -1006,13 +1130,13 @@ static void player_update(LevelInfo *lv, VPlayer *p, int dx, int jump){
     p->vy += 1;
     if (p->vy > 8)
         p->vy = 8;
-    if (jump && p->on_ground) {
-        p->vy = -p->jump_power;
+    if (jump_impulse && p->on_ground) {
+        p->vy = -jump_impulse;
         p->on_ground = 0;
     }
     if (p->vy > 0) {
         int ny = p->y + p->vy;
-        int bottom = ny + PLAYER_H;
+        int bottom = ny + height;
         int col;
         int best = 0x7FFFFFFF;
         for (col = p->x; col < p->x + PLAYER_W; col += 4) {
@@ -1023,7 +1147,7 @@ static void player_update(LevelInfo *lv, VPlayer *p, int dx, int jump){
         if (bottom > best) {
             if (p->vy > 4 && g_sfx_land >= 0)
                 play_sfx(g_sfx_land);
-            p->y = best - PLAYER_H;
+            p->y = best - height;
             p->vy = 0;
             p->on_ground = 1;
         } else {
@@ -1161,9 +1285,9 @@ static int g_message = -1;  /* posição do texto aberto */
 static int g_near_box = -1; /* objeto InfoBox ao alcance */
 static int g_show_objects; /* overlay de depuração dos objetos */
 static int g_fly;         /* modo de depuracao: voo livre (botao R3) */
-static int g_bar_bottom;  /* barra de inventario na parte de baixo */
 static int g_inv_kinds[VIKING_COUNT][4];
 static int g_inv_count[VIKING_COUNT];
+static int g_inv_sel[VIKING_COUNT];
 
 static void load_texts(void)
 {
@@ -1297,8 +1421,9 @@ static int entity_update(Entity *e, int role, int low_confidence, int px, int py
     return ENT_NONE;
 }
 
-/* Espada do Baelog: so atinge inimigos com mapeamento confiavel. */
-static int sword_attack(int px, int py)
+/* Espada/braco do Baelog: so atinge inimigos com mapeamento confiavel.
+ * range vem da habilidade (espada curta no B, braco bionico longo no Y). */
+static int sword_attack(int px, int py, int range)
 {
     int i;
 
@@ -1314,7 +1439,7 @@ static int sword_attack(int px, int py)
                   ? g_entity_sprites[e->def.kind].low_confidence : 0;
         if (role != ROLE_ENEMY || low)
             continue;
-        if (abs(e->def.x - px) < 28 && abs(e->def.y - py) < 28) {
+        if (abs(e->def.x - px) < range && abs(e->def.y - py) < range) {
             e->active = 0;
             if (g_sfx_sword >= 0)
                 play_sfx(g_sfx_sword);
@@ -1828,7 +1953,8 @@ static void play_snes_intro(SDL_Renderer *renderer)
 static void draw_inventory(SDL_Renderer *renderer)
 {
     static const char *names[] = {"ERIK", "BALEOG", "OLAF"};
-    SDL_Rect panel = {SCREEN_W / 2 - 300, 120, 600, 420};
+    SDL_Rect panel = {SCREEN_W / 2 - 320, 90, 640, 480};
+    HudPart *ports = hud_part("hud_portraits");
     int i, s;
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
@@ -1838,18 +1964,44 @@ static void draw_inventory(SDL_Renderer *renderer)
     SDL_RenderDrawRect(renderer, &panel);
     draw_text_centered(renderer, panel.y + 16, 2, "INVENTARIO");
     for (i = 0; i < 3; i++) {
-        int cx = panel.x + 70 + i * 170;
+        int cx = panel.x + 40 + i * 200;
         draw_text(renderer, cx, panel.y + 70, 2, names[i]);
-        for (s = 0; s < 4; s++) {
-            SDL_Rect slot = {cx, panel.y + 110 + s * 62, 44, 44};
+        if (ports && ports->frame_h > 0) {
+            int state = g_vikings[i].hp <= 0 ? 2 : (i == g_active ? 0 : 1);
+            int frame = hud_portrait_frame(i, state);
+            SDL_Rect src = {0, frame * ports->frame_h, HUD_PORTRAIT_W, HUD_PORTRAIT_H};
+            SDL_Rect dst = {cx, panel.y + 100, HUD_PORTRAIT_W * 2, HUD_PORTRAIT_H * 2};
+            if ((frame + 1) * ports->frame_h <= ports->h)
+                SDL_RenderCopy(renderer, ports->texture, &src, &dst);
+        }
+        for (s = 0; s < 4; s++) { /* grade 2x2 */
+            SDL_Rect slot = {cx + 80 + (s % 2) * 52, panel.y + 100 + (s / 2) * 52, 48, 48};
             SDL_SetRenderDrawColor(renderer, 90, 90, 90, 255);
             SDL_RenderDrawRect(renderer, &slot);
+            if (i == g_active && s == g_inv_sel[i]) {
+                SDL_SetRenderDrawColor(renderer, 255, 220, 60, 255);
+                SDL_RenderDrawRect(renderer, &slot);
+            }
+            if (s < g_inv_count[i]) {
+                int kind = g_inv_kinds[i][s];
+                EntitySprite *es = (kind >= 0 && kind < 256) ? &g_entity_sprites[kind] : NULL;
+                if (es && es->texture) {
+                    SDL_Rect fit = slot;
+                    if (es->w * 2 <= slot.w && es->h * 2 <= slot.h) {
+                        fit.w = es->w * 2;
+                        fit.h = es->h * 2;
+                        fit.x = slot.x + (slot.w - fit.w) / 2;
+                        fit.y = slot.y + (slot.h - fit.h) / 2;
+                    }
+                    SDL_RenderCopy(renderer, es->texture, NULL, &fit);
+                }
+            }
         }
     }
-    draw_text_centered(renderer, panel.y + panel.h - 36, 2, "B FECHA");
+    draw_text_centered(renderer, panel.y + panel.h - 36, 2, "A/X USA  B FECHA");
 }
 
-#define BAR_H 64
+#define BAR_H (HUD_NATIVE_H * HUD_SCALE)
 
 /* Guarda o item coletado no inventario do viking ativo (max. 4 slots). */
 static void inventory_add(int kind)
@@ -1863,37 +2015,116 @@ static void inventory_add(int kind)
     g_key_count++;
 }
 
-static void draw_inventory_bar(SDL_Renderer *renderer)
+/* Move a selecao 2x2 do inventario do viking ativo. */
+static void inventory_move(int dx, int dy)
 {
-    static const char *names[] = {"ERIK", "BALEOG", "OLAF"};
-    int y = g_bar_bottom ? SCREEN_H - BAR_H : 0;
-    SDL_Rect bar = {0, y, SCREEN_W, BAR_H};
-    int i, j;
-    char line[32];
+    int v = g_active;
+    int col = g_inv_sel[v] & 1;
+    int row = g_inv_sel[v] >> 1;
 
-    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 190);
-    SDL_RenderFillRect(renderer, &bar);
-    SDL_SetRenderDrawColor(renderer, 70, 70, 70, 255);
-    SDL_RenderDrawRect(renderer, &bar);
-    for (i = 0; i < 3; i++) {
-        int x0 = 24 + i * 250;
-        draw_text(renderer, x0, y + 4, 1, names[i]);
-        for (j = 0; j < 4; j++) { /* 2x2 */
-            int cx = x0 + 52 + (j % 2) * 30;
-            int cy = y + 8 + (j / 2) * 28;
-            SDL_Rect slot = {cx, cy, 26, 26};
-            SDL_SetRenderDrawColor(renderer, 90, 90, 90, 255);
-            SDL_RenderDrawRect(renderer, &slot);
+    col = (col + dx + 2) & 1;
+    row = (row + dy + 2) & 1;
+    g_inv_sel[v] = row * 2 + col;
+}
+
+/* Usa o item selecionado. PROTOTIPO: os efeitos dos itens ainda nao foram
+ * mapeados no material extraido; por ora o item e consumido e o slot e
+ * compactado. Chaves ficam em g_key_count e nao passam por aqui. */
+static int inventory_use(void)
+{
+    int v = g_active;
+    int slot = g_inv_sel[v];
+    int i;
+
+    if (slot < 0 || slot >= g_inv_count[v])
+        return 0;
+    if (g_sfx_pickup >= 0)
+        play_sfx(g_sfx_pickup);
+    for (i = slot; i + 1 < g_inv_count[v]; i++)
+        g_inv_kinds[v][i] = g_inv_kinds[v][i + 1];
+    g_inv_count[v]--;
+    if (g_inv_sel[v] >= g_inv_count[v])
+        g_inv_sel[v] = g_inv_count[v] ? g_inv_count[v] - 1 : 0;
+    return 1;
+}
+
+/* Desenha o HUD com a arte original (borda, retratos e folha de itens),
+ * no topo ou embaixo conforme g_bar_bottom. */
+static void draw_hud(SDL_Renderer *renderer)
+{
+    HudPart *border = hud_part("hud_border");
+    HudPart *ports = hud_part("hud_portraits");
+    HudPart *items = hud_part("hud_items");
+    HudPart *cursor = hud_part("hud_cursor");
+    int y0 = hud_bar_y();
+    int x0 = hud_x0();
+    int i, j;
+
+    if (border) {
+        SDL_Rect dst = {x0, y0, HUD_NATIVE_W * HUD_SCALE, HUD_NATIVE_H * HUD_SCALE};
+        SDL_RenderCopy(renderer, border->texture, NULL, &dst);
+    }
+    if (ports && ports->frame_h > 0) {
+        for (i = 0; i < VIKING_COUNT; i++) {
+            int state = g_vikings[i].hp <= 0 ? 2 : (i == g_active ? 0 : 1);
+            int frame = hud_portrait_frame(i, state);
+            SDL_Rect src = {0, frame * ports->frame_h, HUD_PORTRAIT_W, HUD_PORTRAIT_H};
+            SDL_Rect dst = {x0 + (HUD_PORTRAIT_X + HUD_BOX_STRIDE * i) * HUD_SCALE,
+                            y0 + HUD_PORTRAIT_Y * HUD_SCALE,
+                            HUD_PORTRAIT_W * HUD_SCALE, HUD_PORTRAIT_H * HUD_SCALE};
+            if ((frame + 1) * ports->frame_h <= ports->h)
+                SDL_RenderCopy(renderer, ports->texture, &src, &dst);
+        }
+    }
+    for (i = 0; i < VIKING_COUNT; i++) {
+        for (j = 0; j < 4; j++) {
+            int nx, ny;
+            SDL_Rect dst, src;
+            hud_slot_pos(i, j, &nx, &ny);
+            dst.x = x0 + nx * HUD_SCALE;
+            dst.y = y0 + ny * HUD_SCALE;
+            dst.w = dst.h = HUD_ITEM_SIZE * HUD_SCALE;
+            if (items) {
+                hud_icon_src(1, &src); /* 0 = lixeira, 1 = slot vazio */
+                SDL_RenderCopy(renderer, items->texture, &src, &dst);
+            }
             if (j < g_inv_count[i]) {
-                EntitySprite *es = &g_entity_sprites[g_inv_kinds[i][j]];
-                if (es->texture)
-                    SDL_RenderCopy(renderer, es->texture, NULL, &slot);
+                int kind = g_inv_kinds[i][j];
+                EntitySprite *es = (kind >= 0 && kind < 256) ? &g_entity_sprites[kind] : NULL;
+                if (es && es->texture) {
+                    int s = HUD_SCALE;
+                    SDL_Rect fit;
+                    while (s > 1 && (es->w * s > dst.w || es->h * s > dst.h))
+                        s--;
+                    fit.w = es->w * s;
+                    fit.h = es->h * s;
+                    fit.x = dst.x + (dst.w - fit.w) / 2;
+                    fit.y = dst.y + (dst.h - fit.h) / 2;
+                    SDL_RenderCopy(renderer, es->texture, NULL, &fit);
+                }
+            }
+            if (cursor && i == g_active && j == g_inv_sel[i]) {
+                SDL_Rect cdst = {dst.x, dst.y, dst.w, dst.h / 2};
+                SDL_RenderCopy(renderer, cursor->texture, NULL, &cdst);
             }
         }
     }
-    snprintf(line, sizeof(line), "CHAVES %d", g_key_count);
-    draw_text(renderer, SCREEN_W - 190, y + 24, 2, line);
+    if (items) {
+        SDL_Rect src, dst = {x0 + HUD_TRASH_X * HUD_SCALE, y0 + HUD_PORTRAIT_Y * HUD_SCALE,
+                             HUD_ITEM_SIZE * HUD_SCALE, HUD_ITEM_SIZE * HUD_SCALE};
+        hud_icon_src(0, &src);
+        SDL_RenderCopy(renderer, items->texture, &src, &dst);
+    }
+    /* HP: tres pontos vermelhos sob cada retrato, na posicao medida no frame
+     * SNES. PROTOTIPO: o asset hud_hpbar ainda nao foi decodificado. */
+    SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
+    for (i = 0; i < VIKING_COUNT; i++) {
+        for (j = 0; j < g_vikings[i].hp && j < 3; j++) {
+            SDL_Rect dot = {x0 + (HUD_PORTRAIT_X + 1 + j * 8 + HUD_BOX_STRIDE * i) * HUD_SCALE,
+                            y0 + 42 * HUD_SCALE, 4 * HUD_SCALE, 5 * HUD_SCALE};
+            SDL_RenderFillRect(renderer, &dot);
+        }
+    }
 }
 
 static void draw_overlay(SDL_Renderer *renderer)
@@ -2145,6 +2376,107 @@ static int run_self_test(void)
         g_active = saved_active;
     }
 
+    /* layout do HUD (arte original) */
+    {
+        int x, y, saved = g_bar_bottom;
+
+        ST_CHECK(hud_portrait_frame(0, 0) == 0 && hud_portrait_frame(2, 0) == 2,
+                 "hud retrato ativo por viking");
+        ST_CHECK(hud_portrait_frame(1, 1) == 6 && hud_portrait_frame(2, 2) == 12,
+                 "hud retrato inativo/morto");
+        hud_slot_pos(0, 0, &x, &y);
+        ST_CHECK(x == 48 && y == 16, "hud slot 0 do Erik");
+        hud_slot_pos(2, 3, &x, &y);
+        ST_CHECK(x == 208 && y == 32, "hud slot 3 do Olaf");
+        g_bar_bottom = 0;
+        ST_CHECK(hud_bar_y() == 0, "hud no topo");
+        g_bar_bottom = 1;
+        ST_CHECK(hud_bar_y() == SCREEN_H - HUD_NATIVE_H * HUD_SCALE, "hud embaixo");
+        ST_CHECK(hud_x0() == 128, "hud centralizado");
+        g_bar_bottom = saved;
+    }
+
+    /* habilidades por viking (textos do jogo 009..035) */
+    {
+        AbilityState e, b, o;
+        int i;
+
+        ability_reset(&e, VIKING_ERIK);
+        ability_reset(&b, VIKING_BAELOG);
+        ability_reset(&o, VIKING_OLAF);
+        ST_CHECK(viking_action(VIKING_ERIK) == ACT_JUMP &&
+                 viking_action(VIKING_BAELOG) == ACT_SWORD &&
+                 viking_action(VIKING_OLAF) == ACT_SHIELD, "acao B por viking");
+        ST_CHECK(ability_jump(&e, 1) == viking_stats(VIKING_ERIK)->jump_power, "erik pula");
+        ST_CHECK(ability_jump(&b, 1) == 0 && ability_jump(&o, 1) == 0,
+                 "baelog/olaf nao pulam");
+        ST_CHECK(ability_jump(&e, 0) > 0 && e.turbo > 0, "erik turbo-pulo no ar");
+        ST_CHECK(ability_jump(&e, 0) == 0, "turbo-pulo so uma vez por ar");
+
+        ability_reset(&e, VIKING_ERIK);
+        ST_CHECK(ability_speed(&e) == viking_stats(VIKING_ERIK)->speed, "velocidade base");
+        ability_special(&e, 1, 0);
+        ST_CHECK(ability_speed(&e) == viking_stats(VIKING_ERIK)->turbo_speed,
+                 "Y do erik liga o turbo");
+        for (i = 0; i < 25; i++)
+            ability_tick(&e);
+        ST_CHECK(ability_speed(&e) == viking_stats(VIKING_ERIK)->speed, "turbo expira");
+
+        ability_reset(&b, VIKING_BAELOG);
+        ST_CHECK(ability_attack_range(&b) == viking_stats(VIKING_BAELOG)->sword_range,
+                 "espada tem alcance curto");
+        ability_special(&b, 1, 0);
+        ST_CHECK(b.arm == 1 &&
+                 ability_attack_range(&b) == viking_stats(VIKING_BAELOG)->arm_range,
+                 "braco bionico tem alcance longo");
+        ability_tick(&b);
+        ST_CHECK(b.arm == 0, "braco bionico e um golpe");
+
+        ability_reset(&o, VIKING_OLAF);
+        ST_CHECK(!ability_blocks(&o), "olaf sem escudo nao bloqueia");
+        ability_hold(&o, 1, 0);
+        ST_CHECK(ability_blocks(&o), "olaf com escudo bloqueia");
+        ST_CHECK(ability_glide(&o, 8) == 2, "escudo planeia na queda");
+        ST_CHECK(ability_hitbox_h(&o) == 20, "hitbox normal");
+        ability_hold(&o, 1, 1);
+        ST_CHECK(ability_hitbox_h(&o) == 10, "escudo encolhe para baixo");
+        ST_CHECK(ability_special(&o, 1, 1) == 0, "gas nao funciona no chao");
+        ST_CHECK(ability_special(&o, 0, 0) == 0, "gas nao funciona subindo");
+        ST_CHECK(ability_special(&o, 0, 1) == viking_stats(VIKING_OLAF)->gas_boost,
+                 "gas impulsiona caindo");
+        ST_CHECK(ability_special(&o, 0, 1) == 0, "gas e um impulso por queda");
+        ability_grounded(&o);
+        ST_CHECK(ability_special(&o, 0, 1) > 0, "gas recarrega no chao");
+    }
+
+    /* selecao e uso do inventario 2x2 */
+    {
+        int saved_active = g_active, saved_sel = g_inv_sel[0];
+        int saved_count[VIKING_COUNT];
+        int saved_kinds[VIKING_COUNT][4];
+
+        memcpy(saved_count, g_inv_count, sizeof(saved_count));
+        memcpy(saved_kinds, g_inv_kinds, sizeof(saved_kinds));
+        g_active = 0;
+        g_inv_sel[0] = 0;
+        g_inv_count[0] = 3;
+        g_inv_kinds[0][0] = 10;
+        g_inv_kinds[0][1] = 11;
+        g_inv_kinds[0][2] = 12;
+        inventory_move(-1, 0);
+        ST_CHECK(g_inv_sel[0] == 1, "selecao 2x2 anda na horizontal");
+        inventory_move(0, 1);
+        ST_CHECK(g_inv_sel[0] == 3, "selecao 2x2 desce");
+        g_inv_sel[0] = 1;
+        ST_CHECK(inventory_use() == 1 && g_inv_count[0] == 2 && g_inv_kinds[0][1] == 12,
+                 "usar item compacta o inventario");
+        ST_CHECK(inventory_use() == 1 && g_inv_count[0] == 1, "usar de novo");
+        memcpy(g_inv_count, saved_count, sizeof(saved_count));
+        memcpy(g_inv_kinds, saved_kinds, sizeof(saved_kinds));
+        g_inv_sel[0] = saved_sel;
+        g_active = saved_active;
+    }
+
     /* mapeamento de baixa confianca nunca age */
     {
         Entity e;
@@ -2188,7 +2520,7 @@ static int run_self_test(void)
         list[1].def.y = 50;
         g_entities = list;
         g_entity_count = 2;
-        ST_CHECK(sword_attack(50, 50) == 1 && list[0].active == 1 && list[1].active == 0,
+        ST_CHECK(sword_attack(50, 50, 28) == 1 && list[0].active == 1 && list[1].active == 0,
                  "espada ignora baixa confianca");
         g_entities = saved;
         g_entity_count = saved_count;
@@ -2278,6 +2610,7 @@ int main(int argc, char *argv[])
     load_entity_sprites(renderer);
     load_font(renderer);
     load_ui(renderer);
+    load_hud(renderer);
     load_texts();
     if (list_sfx()) {
         g_sfx_land = sfx_by_name("blkland");
@@ -2350,6 +2683,19 @@ int main(int argc, char *argv[])
                     overlay_apply(overlay_key(event.key.keysym.sym), &done, &reload, &current);
                     break;
                 }
+                if (g_inventory) {
+                    switch (event.key.keysym.sym) {
+                    case SDLK_LEFT: inventory_move(-1, 0); break;
+                    case SDLK_RIGHT: inventory_move(1, 0); break;
+                    case SDLK_UP: inventory_move(0, -1); break;
+                    case SDLK_DOWN: inventory_move(0, 1); break;
+                    case SDLK_a: case SDLK_x: inventory_use(); break;
+                    case SDLK_c: g_active = (g_active + 1) % VIKING_COUNT; break;
+                    case SDLK_b: case SDLK_ESCAPE: g_inventory = 0; break;
+                    default: break;
+                    }
+                    break;
+                }
                 switch (event.key.keysym.sym) {
                 case SDLK_q: case SDLK_PAGEUP:
                     if (current > 0) { current--; reload = 1; }
@@ -2368,6 +2714,9 @@ int main(int argc, char *argv[])
                     g_music_paused = !g_music_paused;
                     break;
                 case SDLK_x:
+                    inventory_use();
+                    break;
+                case SDLK_n:
                     if (g_sfx_count) {
                         g_sfx_index = (g_sfx_index + 1) % g_sfx_count;
                         play_sfx(g_sfx_index);
@@ -2436,13 +2785,13 @@ int main(int argc, char *argv[])
                         }
                         break;
                     }
-                    if (b == 10 || b == 11) { /* (+)/(-): abrem e fecham o menu */
+                    if (b == 10) { /* (+): abre e fecha a pausa */
                         g_paused = !g_paused;
                         g_overlay_sel = 0;
                         g_inventory = 0;
                         if (g_paused)
                             g_message = -1;
-                    } else if (b == 3) { /* (Y): inventario */
+                    } else if (b == 11) { /* (-)/Back: inventario */
                         g_inventory = !g_inventory;
                         g_paused = 0;
                         if (g_inventory)
@@ -2452,13 +2801,27 @@ int main(int argc, char *argv[])
                         if (sym)
                             overlay_apply(overlay_key(sym), &done, &reload, &current);
                     } else if (g_inventory) {
-                        if (b == 1)
+                        if (b == 1 || b == 11)
                             g_inventory = 0;
+                        else if (b == 12)
+                            inventory_move(-1, 0);
+                        else if (b == 14)
+                            inventory_move(1, 0);
+                        else if (b == 13)
+                            inventory_move(0, -1);
+                        else if (b == 15)
+                            inventory_move(0, 1);
+                        else if (b == 0 || b == 2)
+                            inventory_use();
+                        else if (b == 6 || b == 7)
+                            g_active = (g_active + 1) % VIKING_COUNT;
                     } else if (g_message >= 0) { /* mensagem aberta: A/B fecha */
                         if (b == 0 || b == 1)
                             g_message = -1;
-                    } else if (b == 0 || b == 2) { /* (A)/(X): opera / fala */
+                    } else if (b == 0) { /* (A): opera / fala */
                         operate(&info);
+                    } else if (b == 2) { /* (X): usa o item selecionado */
+                        inventory_use();
                     } else if (b == 8 && current > 0) { /* (ZL): nivel anterior */
                         current--;
                         reload = 1;
@@ -2557,17 +2920,52 @@ int main(int argc, char *argv[])
             else if (pdx > 0)
                 g_facing = SDL_FLIP_NONE;
             {
+                static int prev_b, prev_y;
+                int b_held = keys[SDL_SCANCODE_B] || keys[SDL_SCANCODE_Z] ||
+                             keys[SDL_SCANCODE_SPACE] ||
+                             (joy && SDL_JoystickGetButton(joy, 1));
+                int y_held = keys[SDL_SCANCODE_Y] ||
+                             (joy && SDL_JoystickGetButton(joy, 3));
+                int b_pressed = b_held && !prev_b;
+                int y_pressed = y_held && !prev_y;
                 int frozen = (g_paused && g_pause_on_menu) || g_inventory || g_message >= 0;
-                int jump = keys[SDL_SCANCODE_Z] || keys[SDL_SCANCODE_SPACE] ||
-                           (joy && SDL_JoystickGetButton(joy, 1));
-                int attack = 0;
+                int attack = 0, jump_impulse = 0, air_impulse = 0;
+                AbilityState *ab = &g_abilities[g_active];
+
+                prev_b = b_held;
+                prev_y = y_held;
                 g_moving = !frozen && (pdx != 0 || pdy != 0);
-                if (jump && g_active == 1) { /* Baelog: espada em inimigo proximo */
-                    int px = g_vikings[1].x + PLAYER_W / 2;
-                    int py = g_vikings[1].y + PLAYER_H / 2;
-                    attack = sword_attack(px, py);
-                }
                 if (!frozen) {
+                    ability_tick(ab);
+                    ability_hold(ab, b_held, keys[SDL_SCANCODE_DOWN] ||
+                                 (joy && SDL_JoystickGetButton(joy, 15)) || ay > 12000);
+                    speed = ability_speed(ab);
+                    if (pdx < 0) pdx = -speed;
+                    else if (pdx > 0) pdx = speed;
+                    if (b_pressed) {
+                        int act = viking_action(g_active);
+                        if (act == ACT_JUMP) {
+                            int imp = ability_jump(ab, g_vikings[g_active].on_ground);
+                            if (g_vikings[g_active].on_ground)
+                                jump_impulse = imp;
+                            else
+                                air_impulse = imp;
+                        } else if (act == ACT_SWORD) {
+                            attack = sword_attack(g_vikings[g_active].x + PLAYER_W / 2,
+                                                  g_vikings[g_active].y + PLAYER_H / 2,
+                                                  ability_attack_range(ab));
+                        }
+                    }
+                    if (y_pressed) {
+                        int boost = ability_special(ab, g_vikings[g_active].on_ground,
+                                                    g_vikings[g_active].vy > 0);
+                        if (boost > 0)
+                            air_impulse = boost;
+                        if (g_active == VIKING_BAELOG && !attack)
+                            attack = sword_attack(g_vikings[g_active].x + PLAYER_W / 2,
+                                                  g_vikings[g_active].y + PLAYER_H / 2,
+                                                  ability_attack_range(ab));
+                    }
                     if (g_fly) { /* modo de depuracao: voa livre pelo mapa */
                         g_vikings[g_active].x += pdx * 2;
                         g_vikings[g_active].y += pdy * 2;
@@ -2581,7 +2979,15 @@ int main(int argc, char *argv[])
                             g_vikings[g_active].y = info.height - PLAYER_H;
                         g_vikings[g_active].vy = 0;
                     } else {
-                        player_update(&info, &g_vikings[g_active], pdx, jump && !attack);
+                        player_update(&info, &g_vikings[g_active], pdx, jump_impulse,
+                                      ability_hitbox_h(ab));
+                        if (air_impulse > 0) {
+                            g_vikings[g_active].vy = -air_impulse;
+                            g_vikings[g_active].on_ground = 0;
+                        }
+                        g_vikings[g_active].vy = ability_glide(ab, g_vikings[g_active].vy);
+                        if (g_vikings[g_active].on_ground)
+                            ability_grounded(ab);
                     }
                 }
             }
@@ -2679,7 +3085,7 @@ int main(int argc, char *argv[])
                         exit_level = 1;
                     } else if (act == ENT_HIT) {
                         VPlayer *v = &g_vikings[g_active];
-                        int shielding = g_active == 2 && joy && SDL_JoystickGetButton(joy, 3);
+                        int shielding = ability_blocks(&g_abilities[g_active]);
                         if (!shielding && SDL_GetTicks() >= v->invuln) {
                             v->hp--;
                             v->invuln = SDL_GetTicks() + 1000;
@@ -2811,11 +3217,11 @@ int main(int argc, char *argv[])
                 char caption[64];
                 char line[96];
                 int top = g_bar_bottom ? 0 : BAR_H;
-                draw_inventory_bar(renderer);
+                draw_hud(renderer);
                 level_caption(current, caption, sizeof(caption));
                 snprintf(line, sizeof(line), "%d/%d %s", current + 1, g_level_count, caption);
                 draw_text(renderer, 12, 12 + top, 2, line);
-                snprintf(line, sizeof(line), "HP %d", g_vikings[g_active].hp);
+                snprintf(line, sizeof(line), "HP %d  CHAVES %d", g_vikings[g_active].hp, g_key_count);
                 draw_text(renderer, 12, 36 + top, 2, line);
                 if (g_fly)
                     draw_text(renderer, 12, 60 + top, 2, "FLY");

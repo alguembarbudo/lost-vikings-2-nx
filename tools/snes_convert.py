@@ -389,6 +389,140 @@ def step_texts():
     print("texts: %d entries (%d non-empty), ROM end offset 0x%X" % (len(texts), nonempty, end_off))
 
 
+# --------------------------------------------------------------------------- HUD
+# O HUD do motor usa a arte original: borda (hud_border), folha de itens
+# (hud_items) e retratos (hud_portrait_*). O arranjo nativo e 256x48:
+#   - 3 retratos de 32x24 em x = 16 + 72*i, y = 16;
+#   - grade 2x2 de itens 16x16 a direita de cada retrato (x = 48 + 72*i + 16*col,
+#     y = 16 + 16*linha);
+#   - lixeira em x = 224, y = 16.
+# Isso segue o hud.cpp do AmiVikings2 (MPL-2.0) e foi conferido contra um frame
+# dump da versao SNES: as dimensoes dos assets batem exatamente (retrato =
+# 12 tiles 4bpp, item = 4 tiles, folha de itens = 96x96).
+HUD_PORTRAIT_ORDER = [
+    "hud_portrait_erik_active", "hud_portrait_baelog_active",
+    "hud_portrait_olaf_active", "hud_portrait_fang_active",
+    "hud_portrait_scorch_active",
+    "hud_portrait_erik_inactive", "hud_portrait_baelog_inactive",
+    "hud_portrait_olaf_inactive", "hud_portrait_fang_inactive",
+    "hud_portrait_scorch_inactive",
+    "hud_portrait_erik_dead", "hud_portrait_baelog_dead",
+    "hud_portrait_olaf_dead", "hud_portrait_scorch_dead",
+    "hud_portrait_fang_dead",
+    "hud_portrait_unk1", "hud_portrait_unk2",
+]
+
+# Tilemap 32x6 da borda. Foi reconstruida casando cada celula 8x8 do asset
+# hud_border com um frame dump de referencia do HUD SNES; 0x4000/0x8000 sao
+# flip horizontal/vertical do tilemap da SNES. Celulas cobertas por retrato,
+# itens ou texto usam o tile de preenchimento 6 (nao aparecem no resultado).
+HUD_BORDER_MAP = [
+    [92, 130, 133, 134, 137, 137, 137, 0x4086, 93, 142, 145, 133, 134, 137, 137, 137,
+     0x4086, 93, 142, 145, 133, 134, 137, 137, 137, 0x4086, 93, 142, 145, 133, 148, 142],
+    [131, 132, 135, 136, 138, 138, 138, 140, 143, 144, 146, 135, 136, 138, 138, 138,
+     140, 143, 144, 146, 135, 136, 138, 138, 138, 140, 143, 144, 147, 135, 149, 31],
+    [0, 1, 6, 6, 6, 6, 6, 6, 6, 6, 10, 6, 6, 6, 6, 6, 6, 6, 6, 10, 6, 6, 6, 6, 6, 6, 6, 6, 28, 29, 30, 31],
+    [0, 1, 6, 6, 6, 6, 6, 6, 6, 6, 10, 6, 6, 6, 6, 6, 6, 6, 6, 10, 6, 6, 6, 6, 6, 6, 6, 6, 60, 61, 62, 31],
+    [0, 1, 6, 6, 6, 6, 6, 6, 6, 6, 10, 6, 6, 6, 6, 6, 6, 6, 6, 10, 6, 6, 6, 6, 6, 6, 6, 6, 92, 93, 94, 31],
+    [96, 97, 6, 6, 6, 101, 6, 6, 6, 6, 106, 6, 6, 6, 101, 6, 6, 6, 6, 106, 6, 6, 6, 101, 6, 6, 6, 6, 96, 125, 126, 127],
+]
+
+
+def _tile4(b):
+    """Tile SNES 4bpp 8x8 -> 8 linhas de 8 indices de paleta."""
+    px = [[0] * 8 for _ in range(8)]
+    for y in range(8):
+        p0, p1 = b[y * 2], b[y * 2 + 1]
+        p2, p3 = b[16 + y * 2], b[16 + y * 2 + 1]
+        for x in range(8):
+            bit = 7 - x
+            px[y][x] = (((p0 >> bit) & 1) | (((p1 >> bit) & 1) << 1) |
+                        (((p2 >> bit) & 1) << 2) | (((p3 >> bit) & 1) << 3))
+    return px
+
+
+def _hud_rgba(tiles_px, pal, transparent_zero):
+    w = len(tiles_px[0]) * 8
+    h = len(tiles_px) * 8
+    buf = bytearray(w * h * 4)
+    for ty, row in enumerate(tiles_px):
+        for tx, tile in enumerate(row):
+            for y in range(8):
+                for x in range(8):
+                    v = tile[y][x]
+                    o = ((ty * 8 + y) * w + tx * 8 + x) * 4
+                    if v == 0 and transparent_zero:
+                        continue
+                    r, g, b = pal[v] if v < len(pal) else (255, 0, 255)
+                    buf[o:o + 4] = bytes((r, g, b, 255))
+    return bytes(buf), w, h
+
+
+def step_engine_hud(dec_by_idx, names):
+    """Exporta borda, retratos e folha de itens do HUD como RGBA para o motor."""
+    idx = {}
+    for i, n in names.items():
+        idx.setdefault(n, i)
+    need = ["palette_hud", "hud_border", "hud_items", "hud_cursor_up"] + HUD_PORTRAIT_ORDER
+    missing = [n for n in need if n not in idx]
+    if missing:
+        print("  WARN HUD sem assets: %s" % ", ".join(missing))
+        return
+    pal = [snes_to_rgb(w) for w in struct.unpack("<16H", dec_by_idx[idx["palette_hud"]][:32])]
+    engine_dir = os.path.join(os.path.dirname(os.path.abspath(OUT)), "engine_assets", "hud")
+    os.makedirs(engine_dir, exist_ok=True)
+    parts = []
+
+    def save(name, data, w, h, extra=""):
+        with open(os.path.join(engine_dir, name + ".rgba"), "wb") as f:
+            f.write(data)
+        parts.append("%s %d %d %s.rgba%s" % (name, w, h, name, extra))
+        print("engine hud: %-10s %dx%d" % (name, w, h))
+
+    # borda 256x48 montada a partir do tilemap
+    border = dec_by_idx[idx["hud_border"]]
+    tiles = [_tile4(border[t * 32:(t + 1) * 32]) for t in range(len(border) // 32)]
+    grid = []
+    for row in HUD_BORDER_MAP:
+        out = []
+        for cell in row:
+            t = tiles[cell & 0x3FFF]
+            if cell & 0x4000:
+                t = [r[::-1] for r in t]
+            if cell & 0x8000:
+                t = t[::-1]
+            out.append(t)
+        grid.append(out)
+    data, w, h = _hud_rgba(grid, pal, transparent_zero=False)
+    save("hud_border", data, w, h)
+
+    # retratos: tira vertical 32 x 24*n
+    frames = []
+    for name in HUD_PORTRAIT_ORDER:
+        d = dec_by_idx[idx[name]]
+        cells = [[_tile4(d[(r * 4 + c) * 32:(r * 4 + c + 1) * 32]) for c in range(4)] for r in range(3)]
+        frames.extend(cells)
+    data, w, h = _hud_rgba(frames, pal, transparent_zero=False)
+    save("hud_portraits", data, w, h, " %d 24" % len(HUD_PORTRAIT_ORDER))
+
+    # folha de itens 96x96 = 12x12 tiles
+    d = dec_by_idx[idx["hud_items"]]
+    cells = [[_tile4(d[(r * 12 + c) * 32:(r * 12 + c + 1) * 32]) for c in range(12)] for r in range(12)]
+    data, w, h = _hud_rgba(cells, pal, transparent_zero=True)
+    save("hud_items", data, w, h, " 36 16")
+
+    # cursor de selecao (metade de cima do slot): 16x8
+    d = dec_by_idx[idx["hud_cursor_up"]]
+    cells = [[_tile4(d[t * 32:(t + 1) * 32]) for t in range(2)]]
+    data, w, h = _hud_rgba(cells, pal, transparent_zero=True)
+    save("hud_cursor", data, w, h)
+
+    with open(os.path.join(engine_dir, "hud.txt"), "w") as f:
+        f.write("# HUD do motor: nome largura altura arquivo [frames altura_quadro]\n")
+        f.write("\n".join(parts) + "\n")
+    print("engine: HUD -> %s" % engine_dir)
+
+
 # --------------------------------------------------------------------------- level defs
 def parse_level_def(idx, d, names):
     p = 0
@@ -1256,8 +1390,8 @@ def main():
     global ROM, OUT, RAW
     ap = argparse.ArgumentParser(
         description="Convert The Lost Vikings 2 (SNES, USA) assets into PNG/JSON.",
-        epilog="Steps: levels, gfx, sprites, text (default: all). Output defaults to <repo>/build/snes_assets.")
-    ap.add_argument("steps", nargs="*", help="subset of: levels gfx sprites text")
+        epilog="Steps: levels, gfx, sprites, text, hud (default: all). Output defaults to <repo>/build/snes_assets.")
+    ap.add_argument("steps", nargs="*", help="subset of: levels gfx sprites text hud")
     ap.add_argument("--rom", default=None, help="path to the USA ROM (default: $LV2_ROM or roms/*.smc)")
     ap.add_argument("--out", default=os.environ.get("LV2_OUT", OUT), help="output directory for converted assets")
     ap.add_argument("--raw", default=None, help="directory for raw .dat dumps (default: <out>/../raw)")
@@ -1287,6 +1421,8 @@ def main():
         step_character_frames(assets, palettes, by_index)
     if not only or "text" in only:
         step_texts()
+    if not only or "hud" in only:
+        step_engine_hud(dec_by_idx, names)
 
 
 def _files_from_raw(raw_dir):

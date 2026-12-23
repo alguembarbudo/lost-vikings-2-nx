@@ -74,12 +74,14 @@ desenha os três vikings (`LSP2`) nos pontos de spawn do jogo com física de
 plataforma, escreve o nome do nível com a fonte do jogo (`LFT2`) e toca em
 loop as músicas DOS (`assets/music/*.wav`).
 
-Controles (mesmo layout do port do LV1): **setas/analógico/D-pad** movem o
-viking, **A** = ação principal, **B** = ação secundária (pular/atacar),
-**X** = usar/conversar (opera objetos e lê mensagens), **Y** = usar o item
-carregado (a implementar), **LB/RB** trocam de viking, **Back** = inventário
-(a implementar), **Start** (ou **R3**) = menu de pausa, **ZL/ZR** trocam de
-nível (ferramenta de dev), **TAB** alterna o zoom e **`-`** pausa a música.
+Controles: **setas/analógico/D-pad** movem o viking, **A** opera objetos e lê
+as mensagens (InfoBox), **B** age (Erik pula, Baelog golpeia com a espada,
+Olaf levanta o escudo), **X** usa o item selecionado, **Y** usa a habilidade
+especial (Erik turbo, Baelog braço biônico, Olaf impulso de gás), **L/R** ou
+**C** trocam de viking, **`-`/Back** abre o inventário, **`+`** (ou **R3**) abre
+a pausa, **ZL/ZR** trocam de nível (ferramenta de dev), **TAB** alterna o zoom,
+**`[`/`]`** trocam a música e **P** pausa a música. As habilidades seguem os
+textos do jogo (ver `docs/abilities.md`).
 Na tela inicial, **A/Start** avança as telas de boot e o menu principal.
 
 Os assets ficam no SD em `sdmc:/switch/lost-vikings-2-nx/assets/` e são
