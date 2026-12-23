@@ -134,8 +134,12 @@ left edge `camera_x`, the host policy should derive:
 ```c
 left_available  = max(0, camera_x);
 right_available = max(0, world_width - (camera_x + 256));
-left_margin  = min(left_available, 86);
-right_margin = min(right_available, 86 - left_margin);
+left_margin  = min(left_available, 43);
+right_margin = min(right_available, 43);
+if (left_margin < 43)
+    right_margin = min(right_available, right_margin + 43 - left_margin);
+if (right_margin < 43)
+    left_margin = min(left_available, left_margin + 43 - right_margin);
 ```
 
 This uses one shared 86-pixel allowance, rather than independently allowing
