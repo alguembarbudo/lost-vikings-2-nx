@@ -82,7 +82,7 @@ especial (Erik turbo, Baelog braço biônico, Olaf impulso de gás), **L/R** ou
 a pausa, **ZL/ZR** trocam de nível (ferramenta de dev), **TAB** alterna o zoom,
 **`[`/`]`** trocam a música e **P** pausa a música. As habilidades seguem os
 textos do jogo (ver `docs/abilities.md`).
-Na tela inicial, **A/Start** avança as telas de boot e o menu principal.
+Na abertura SNES, **A/Start** avança as telas e o menu principal. O FMV DOS não é iniciado automaticamente; o atalho **V** permanece apenas para teste explícito. Consulte [`docs/snes_opening_fidelity.md`](docs/snes_opening_fidelity.md) para o plano de fidelidade 1:1.
 
 Os assets ficam no SD em `sdmc:/switch/lost-vikings-2-nx/assets/` e são
 gerados por `python tools/snes_convert.py levels` (saída em
