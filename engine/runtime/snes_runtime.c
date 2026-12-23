@@ -39,6 +39,10 @@
 #define RT_FRAME_W 342
 #define RT_EXTRA_SPACE 43
 #endif
+#ifndef RT_WIDESCREEN_LAYER_MASK
+/* Diagnostic builds: 0x01=BG1, 0x02=BG2, 0x03=BG1+BG2. */
+#define RT_WIDESCREEN_LAYER_MASK 0x03
+#endif
 #define RT_FRAME_H 224
 #define RT_FRAME_PITCH (RT_FRAME_W * (int)sizeof(uint32_t))
 #define RT_FRAME_BYTES (RT_FRAME_W * RT_FRAME_H * (int)sizeof(uint32_t))
@@ -217,6 +221,8 @@ int snes_runtime_run(SDL_Renderer *renderer)
 #endif
            RT_FRAME_W, RT_FRAME_H, RT_FRAME_PITCH, RT_FRAME_BYTES,
            RT_EXTRA_SPACE);
+    rt_log("widescreen: BG layer mask=0x%02X (compile-time selectable)",
+           (unsigned)RT_WIDESCREEN_LAYER_MASK);
     s_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                                  SDL_TEXTUREACCESS_STREAMING, RT_FRAME_W, RT_FRAME_H);
     if (!s_texture) {
@@ -324,12 +330,13 @@ int snes_runtime_run(SDL_Renderer *renderer)
         PpuSetExtraSpace(g_ppu, RT_EXTRA_SPACE);
         /*
          * Expansao natural do mundo: nao repetir nem espelhar a linha nativa.
-         * BG1/BG2 amostram o tilemap usando o scroll real do guest nas colunas
-         * extras; BG3 fica no viewport nativo para nao alargar HUD/raster.
-         * Repetir BG2 aqui anulava a expansao real da area de jogo.
+         * A mascara e selecionavel em build para isolar a camada que gera
+         * pixels invalidos nas margens:
+         *   0x01 = BG1; 0x02 = BG2; 0x03 = BG1 + BG2.
+         * BG3/BG4 permanecem fora da expansao por padrao.
          */
         if (RT_EXTRA_SPACE > 0)
-            PpuSetWidescreenLayerMask(g_ppu, 0x03);
+            PpuSetWidescreenLayerMask(g_ppu, RT_WIDESCREEN_LAYER_MASK);
         kGameInfo.run_frame();
         rt_log_ppu_state(frames, "after");
         kGameInfo.draw_ppu_frame();
