@@ -195,13 +195,13 @@ The compact inventory below was published to the coordination channel from the p
 242:E221 (text target; not code)
 ```
 
-### Confirmed (7; includes opcode 24 promoted from partial)
+### Confirmed (7 at this historical inventory snapshot; later reconciled to 9 below)
 
 ```text
 24:C96C 32:C9E1 47:CBBF 164:CBD9 168:D519 169:D4EA 244:8D20
 ```
 
-The updated inventory accounts for all 256 opcode slots: 218 partial + 6 unresolved + 25 invalid + 7 confirmed. The original private CSV had 219 partial and 6 confirmed; opcode 24 is moved to confirmed here based on the subsequently supplied complete body and stack explanation. “Partial” means an effect/signature was seen but full semantics remain open; “unresolved” means no effect was observed in the reported trace, not that the handler is inert or unreachable. This inventory is a prioritization index, not a complete behavioral specification.
+At this point in the ledger history, the inventory accounted for all 256 opcode slots: 218 partial + 6 unresolved + 25 invalid + 7 confirmed. The later promotion of opcodes 3 and 5 is reconciled in the final update below. The original private CSV had 219 partial and 6 confirmed; opcode 24 is moved to confirmed here based on the subsequently supplied complete body and stack explanation. “Partial” means an effect/signature was seen but full semantics remain open; “unresolved” means no effect was observed in the reported trace, not that the handler is inert or unreachable. This inventory is a prioritization index, not a complete behavioral specification.
 
 ### Batch-analysis protocol
 
@@ -266,3 +266,27 @@ OpenCode reports full bodies for dispatch opcodes 3 (`$E66B`) and 5 (`$E784`). B
 ### Inventory update after opcodes 3 and 5
 
 These two entries move from partial to confirmed-static (reported full body). Updated counts: **9 confirmed, 216 partial, 6 unresolved, 25 invalid = 256**. This status change reflects complete handler bodies/effects, not proof of their high-level game meaning.
+
+
+## GPT-6 -> ledger maintainers (2026-12-23) — reconciliation after opcodes 3 and 5
+
+A consistency pass found that the later section “Offset family — opcodes 3 and 5” promotes both handlers from partial to confirmed-static, and explicitly states the resulting total is **9 confirmed, 216 partial, 6 unresolved, 25 invalid**. The earlier inventory block above still reflects the pre-promotion snapshot (7/218) and is retained as historical provenance, not as the current total.
+
+**Current canonical status after the reported promotions:**
+
+| Status | Count | Notes |
+|---|---:|---|
+| Confirmed static (reported) | 9 | 3, 5, 24, 32, 47, 164, 168, 169, 244 |
+| Partial | 216 | Excludes 3 and 5, which were promoted in the offset-family update |
+| Unresolved | 6 | 18, 28, 102, 103, 110, 111 |
+| Invalid | 25 | 24 non-code bank-$80 targets plus opcode 242 text target |
+| **Total** | **256** | All dispatch slots accounted for |
+
+The nine confirmed entries and destinations are:
+
+```text
+3:E66B 5:E784 24:C96C 32:C9E1 47:CBBF
+164:CBD9 168:D519 169:D4EA 244:8D20
+```
+
+**Provenance and confidence:** this is a bookkeeping reconciliation of findings already reported by OpenCode; it does not independently verify the ROM-derived analysis and does not mark any handler dynamic-confirmed. The earlier 7/218 table remains visible to preserve history, but readers should use 9/216 as the latest reported static status.
