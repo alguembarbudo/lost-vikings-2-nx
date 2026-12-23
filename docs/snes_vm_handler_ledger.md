@@ -290,3 +290,72 @@ The nine confirmed entries and destinations are:
 ```
 
 **Provenance and confidence:** this is a bookkeeping reconciliation of findings already reported by OpenCode; it does not independently verify the ROM-derived analysis and does not mark any handler dynamic-confirmed. The earlier 7/218 table remains visible to preserve history, but readers should use 9/216 as the latest reported static status.
+
+## Handler families 12/14/15/16/32/107 (reported 2026-12-23), with `$CB00` and `$C97B` resolved
+
+Continuation of the handler ledger. These are static-analysis findings reported by OpenCode from the private full listing; they are not independently reproduced in this repository. No ROM bytes, dumps or full disassembly are included. The `$CB00` table words and the `$C97B` byte were read from the ROM by the user; only the resulting addresses and control-flow facts are recorded here.
+
+**Common entry state (strong evidence from instruction encodings):** DP = 0; X/Y and A are 16 bits inside the handler bodies unless a `SEP/REP` pair appears (no `SEP #$10` in these paths); `Y` is the operand offset within the current script segment; `$64/$65` is the segment base with bank in `$66`; `$3E` is the current entity byte offset (2-byte stride, as used by `CPX $3E` in collision loops).
+
+### Opcode 12 - `$80:ADA4` (full body, 5 instructions)
+
+- Operand bytes: none; `Y` and `$64..$66` are untouched.
+- Key instructions: `LDX $3E; LDA $100F,X; ORA #$2000; STA $100F,X; RTS`.
+- RAM effect: `$100F[$3E] |= $2000` (word). No other writes.
+- Meaning of bit `$2000`: unknown; it is not tested anywhere in the analyzed listing.
+
+### Opcode 14 - `$80:FA52` (full path)
+
+- Operand record: 7 bytes - `dx` word, `dy` word, `w` word (only low byte used), `mask` word - followed by two 16-bit branch targets.
+- `$100F[$3E] & $40` selects direction: clear -> `$B0 = +$10`, `dx` unchanged; set -> `$B0 = -$10`, `dx` negated. Then `$B4 = $AA = ((+/-dx + $11C7[$3E]) & $FFF0) | 8`, `$B6 = dy + $11EF[$3E]`, `$B2 = w & $FF`, `$AE = mask`, and `$64 += 7`.
+- `$FBC5` (bit clear) or `$FB66` (bit set) selects the nearest candidate entity into `$A4`, its mask intersection into `$A6`, and its boundary into `$A8`. The X target is stepped by 16 while the tile probe `$A55D -> $A505` reports no solid tile (`$FC26`) and the remaining distance `$AC` lasts.
+- Final dispatch: `$6A = $64 + 4`, then `$64 = word at $64+0` or `$64+2` and `Y = 0`: no entity -> `Y = 4` (skip both words); entity with `$A6 = 0` -> first word; entity with `$A6 != 0` -> second word. The hit slot is stored in `$15AF,Y` and `$03A6`.
+- Calls: `$FBC5`, `$FB66`, `$A55D` (which calls `$9F46`).
+- `$11C7` = entity X and `$11EF` = entity Y: strong evidence (spawn `$F6E9..$F6F6` writes `$60/$62` to both, and `$EE3F/$EF42` recompute X/Y bounds from them).
+- Open: exact geometry roles of `$40` and `$A8`; see index discrepancy below.
+
+### Opcodes 15 (`$80:A13F`) and 16 (`$80:A11E`) - shared helper `$A152`
+
+- Operand bytes: 4 - `mask` word plus `target` word (strong evidence from the Y arithmetic: `$A152` consumes the mask, the normal path consumes the target, and the jump path reads the target through `$C97C`).
+- 15: `JSR $A152; $0378 += 2`; if carry, `JMP $C97C` (jump to `target`); else `Y += 2; RTS`.
+- 16: same, but forces `$0368 = 6` around `$A152` and restores it. Since the scan loop uses `CPX $0368` with `X += 2`, this limits the scan to `X = 0,2,4` (3 slots). Outside the scan path `$0368` is unused, so 16 and 15 are identical there.
+- `$0378` advances by 2 on every execution; `$0378>>1` is the event index (`$ABCA` itself does `LSR A`) and `$0378` indexes the word table `$F80E`.
+
+### Shared helper `$A152` (142 bytes)
+
+- Mode `$037A`: negative -> collision scan; zero -> check the recorded event bit; positive -> skip.
+- Scan path: reads `mask` into `$2E` (`Y += 2`), loads the current slot bounds (`$0FBF/$0FE7` = X min/max, `$0F6F/$0F97` = Y min/max) with `Y = $3E`, and iterates `X = 0,2,... < $0368` requiring `$0DDF,X != 0` (active script pointer), `($10AF,X & mask) != 0`, `X != $3E`, and AABB overlap on both axes. On the first hit: `$0E7F,Y |= $F80E[$0378]`, `JSR $ABCA`, return with CLC.
+- Mode-zero path: if `($F80E[$0378] & $0E7F[$3E]) != 0`, writes `$141F,Y = $ABE3()` and returns SEC; otherwise CLC.
+- `$A1DE` is the only SEC exit; `$A1B7`, `$A1C1` and `$A1C5` are CLC. This is why the `BCC` in 15/16 matters: the jump to `target` happens only in mode zero with the bit already set.
+
+### Opcode 32 - `$80:C9E1` (full body, 9 bytes)
+
+- Key instructions: `LDY $3E; JSR $F489; LDX $3E; PLA; RTS`.
+- `$F489` is a slot release/despawn routine: clears link registers `$0485/$0487/$0489/$048B`, frees the sprite window via `$150F/$1537/$09D3` and `$E2C3`, unlinks `$128F/$12B7`, writes `$0DDF,Y = 0` and `$1497,Y = $FFFF`, shrinks `$0368` when Y was the last slot, and runs the `$100F & $0100` effect via `$F274/$F329`.
+- `PLA + RTS` is the same stack-adjusted non-local return family as opcode 24.
+- Strong evidence: opcode 32 removes the entity and ends its script. Tentative: the `PLA/RTS` exits the VM loop as in opcode 24; the meaning of bit `$0100` is open.
+
+### Opcode 107 - `$80:CAA3` (entry stub, 65 bytes)
+
+- Operand: 1 byte.
+- Reads the byte into `X` and calls `$A30C` when `$100F[$3E] & $40` is clear, or `$A2FD` when set (same direction bit as 14; the set path probes left edge minus 1, the clear path right edge plus 1).
+- Both helpers set `$03A6 = $FFFF`, probe the tilemap (`$9F46`, `$FC26`) and entities, and leave results in `$03A4` (tile/class) and `$03A6` (entity slot or `$FFFF`).
+- `PEA $0002` plus the later `PLX` makes `X = 2` at `JMP ($CB00,X)`; both helpers are stack-balanced on every path, so the jump is not indexed by the script byte.
+- Reported table: `($CB00) = $CB04`, `($CB02) = $CB11`. `$CB11` is an isolated `RTS`, so the 107 path is probe -> `JMP $CB11` -> `RTS` back to the dispatch loop. `$CB04` is code (it reads the script via `[$64],Y`) but is unreachable from 107 because X is always 2; its callers are unknown.
+- Open: callers of `$CB04`; exact geometry of the probe.
+
+### Overlap points revisited
+
+- `$C97B`: isolated `RTS`, the final instruction of opcode 24's body. It is also the reported dispatch target of opcode 18, which therefore enters a bare `RTS`: under the ordinary JSR contract that is a no-op return to the dispatcher, while the same address participates in opcode 24's stack-adjusted exit. Opcode 18 stays semantically unresolved until its dispatch-time stack contract is established.
+- `$C97C`: the real entry of the shared tail: `TYA; CLC; ADC #2; ADC $64; STA $6A; LDA [$64],Y; STA $64; LDY #0; RTS` -> `$6A = $64 + Y + 2`, `$64 = word at $64+Y`, `Y = 0`. This is the script jump with continuation link used by 15/16. There is no alternate entry at `$C97B`. The inventory also lists opcode 44 at `$C97C`, so 44, 15 and 16 share this tail.
+- `$E990/$E992`: still absent from the analyzed listing; no update.
+
+### Open discrepancy
+
+`$ABCA` indexes `$15AF` as `($3E*8)+($0378>>1)`, while `$FAFB` stores `$15AF,Y` with `Y = $3E` directly. If `$3E` is a byte offset everywhere (as the collision loops indicate), one of the two indexings needs review.
+
+### Alternatives
+
+- `$100F` bit `$40`: direction/facing is the strong reading (14, 107 and `$EE3F` all agree); an "active/visible" flag is not excluded but explains less.
+- `$037A` in `$A152`: mode selector is the strong reading; a countdown or state machine with the same three branches remains possible.
+- Opcode 32: "despawn and end script" versus "despawn and return to caller" - both fit the stack trick; the caller contract is the discriminator.
