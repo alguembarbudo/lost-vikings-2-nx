@@ -140,3 +140,30 @@ não para todos os níveis/telas. `WorldClipBand` contém margens; não é edge
 extension constante. Se o resultado visual exigir preenchimento em vez de
 transparência/backdrop, a alternativa a avaliar é `WorldMirrorBand` ou uma
 política explícita de extensão de borda.
+
+## Overlay in-game em Rust
+
+O overlay inicial está separado em duas partes:
+
+- rust-overlay/: máquina de estados Rust no_std, sem alocação; recebe edges normalizados do controle e retorna IDs de ação.
+- source/overlay_sdl.c: desenho SDL2 com fonte bitmap 5x7 e painel translúcido.
+- include/lv2_overlay.h: ABI C/Rust (Lv2OverlayState, botões e ações).
+
+O primeiro menu foi deliberadamente reduzido a duas opções realmente implementadas: CONTINUAR e AUDIO LIGADO/MUDO. O toggle silencia a saída inteira do runtime (música e efeitos), não apenas a música. Não há ainda inventário, troca de viking, restart ou retorno ao título; não aparecem como ações falsas no menu.
+
+Com LV2_WITH_RUST_OVERLAY, snes_runtime.c:
+- converte apenas transições de botões (D-pad, A, B e Start) em eventos Rust;
+- congela run_frame() enquanto o painel está aberto, preservando o último framebuffer e mantendo o callback SDL de áudio ativo;
+- neutraliza o input do guest enquanto o menu está aberto, inclusive no frame em que o menu fecha;
+- desenha o painel por cima da imagem já apresentada.
+
+### Habilitação opt-in
+
+O Makefile aceita RUST_OVERLAY=1 e linka o arquivo rust-overlay/target/aarch64-nintendo-switch-freestanding/release/liblv2_overlay.a. O build do crate deve ser feito antes:
+
+    cd engine/rust-overlay
+    cargo build --release --target aarch64-nintendo-switch-freestanding
+
+Depois, buildar o objeto externo snes_runtime.c com -DLV2_WITH_RUST_OVERLAY -Iengine/include e incluir o header SNESRecomp como na receita local atual. Por fim, executar o Makefile do motor com RUST_OVERLAY=1. O runtime SNES é compilado fora do Makefile do motor, então a flag precisa estar presente também nessa compilação externa.
+
+A integração permanece opt-in: sem a flag, o NRO e o caminho atual não referenciam símbolos Rust. Não foi possível executar cargo test ou compilar o target Switch neste ambiente porque rustc/cargo não estão instalados. O target Rust Switch é Tier 3; disponibilidade de core depende da toolchain. O NRO ainda não foi compilado nem testado no Eden com o overlay.
