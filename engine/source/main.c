@@ -1534,7 +1534,7 @@ static void capture_config_load(void)
     FILE *fp = fopen(ASSET_ROOT "/capture.cfg", "r");
     char line[160];
     memset(&g_capture, 0, sizeof(g_capture));
-    g_capture.zoom = 2; g_capture.settle_frames = 2;
+    g_capture.zoom = 3; g_capture.settle_frames = 2;
     strcpy(g_capture.position, "center");
     strcpy(g_capture.output, "capture.bmp");
     if (!fp) return;
@@ -3319,7 +3319,7 @@ int main(int argc, char *argv[])
                                    ? g_entity_sprites[e->def.kind].role : ROLE_OTHER;
                     int low = (e->def.kind >= 0 && e->def.kind < 256)
                                   ? g_entity_sprites[e->def.kind].low_confidence : 0;
-                    int act = entity_update(e, role, low, px, py);
+                    int act = g_capture.enabled ? ENT_NONE : entity_update(e, role, low, px, py);
                     int dup = 0, j;
                     if (pass == 0 && low)
                         continue; /* primeira passada: so alta confianca */
