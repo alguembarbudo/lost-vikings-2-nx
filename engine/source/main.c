@@ -27,6 +27,7 @@
 #include "vb.h"
 #include "physics.h"
 #include "abilities.h"
+#include "presentation.h"
 
 #define SCREEN_W 1280
 #define SCREEN_H 720
@@ -1527,6 +1528,7 @@ static Uint32 g_state_start;
 static int g_paused;      /* overlay de pausa durante o jogo */
 static int g_inventory;   /* tela de inventario */
 static int g_overlay_sel;
+static LvPresentationConfig g_presentation;
 static SDL_Texture *g_title_texture;
 static LevelInfo g_title_info;
 static SDL_Texture *g_logo_a_texture;
@@ -1857,21 +1859,88 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
 
 /* ------------------------------------------------------------------- overlay */
 
-enum { OVL_NONE, OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_BAR, OVL_QUIT };
+enum { OVL_NONE, OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_BAR, OVL_PROFILE, OVL_SCALE, OVL_DEFAULTS, OVL_QUIT };
 
 static int g_pause_on_menu = 1;
 
+#define VIDEO_CONFIG_PATH ASSET_ROOT "/video.cfg"
+
+static const char *presentation_profile_name(LvPresentationProfile profile)
+{
+    switch (profile) {
+    case LV_PRESENTATION_SNES_ENHANCED: return "SNES ENHANCED";
+    case LV_PRESENTATION_HYBRID_3D: return "HYBRID 3D";
+    case LV_PRESENTATION_SNES_ORIGINAL:
+    default: return "SNES ORIGINAL";
+    }
+}
+
+static void presentation_load(void)
+{
+    FILE *file;
+    int version, profile, aspect, scale, filter, dos;
+    lv_presentation_config_defaults(&g_presentation);
+    file = fopen(VIDEO_CONFIG_PATH, "r");
+    if (!file)
+        return;
+    if (fscanf(file, "%d %d %d %d %d %d",
+               &version, &profile, &aspect, &scale, &filter, &dos) == 6) {
+        g_presentation.version = (unsigned int)version;
+        g_presentation.profile = (LvPresentationProfile)profile;
+        g_presentation.aspect = (LvAspectMode)aspect;
+        g_presentation.scale = (LvScaleMode)scale;
+        g_presentation.filter = (LvFilterMode)filter;
+        g_presentation.dos_visuals_enabled = dos != 0;
+        lv_presentation_config_sanitize(&g_presentation);
+    }
+    fclose(file);
+}
+
+static void presentation_save(void)
+{
+    FILE *file = fopen(VIDEO_CONFIG_PATH, "w");
+    if (!file)
+        return;
+    fprintf(file, "%u %d %d %d %d %d\n",
+            g_presentation.version, (int)g_presentation.profile,
+            (int)g_presentation.aspect, (int)g_presentation.scale,
+            (int)g_presentation.filter,
+            g_presentation.dos_visuals_enabled ? 1 : 0);
+    fclose(file);
+}
+
+static void presentation_cycle_profile(void)
+{
+    g_presentation.profile = (LvPresentationProfile)(((int)g_presentation.profile + 1) % 3);
+    if (g_presentation.profile != LV_PRESENTATION_HYBRID_3D)
+        g_presentation.dos_visuals_enabled = false;
+    presentation_save();
+}
+
+static void presentation_toggle_scale(void)
+{
+    g_presentation.scale = g_presentation.scale == LV_SCALE_INTEGER
+                               ? LV_SCALE_FIT : LV_SCALE_INTEGER;
+    presentation_save();
+}
+
+static void presentation_reset(void)
+{
+    lv_presentation_config_defaults(&g_presentation);
+    presentation_save();
+}
+
 static int overlay_key(int sym)
 {
-    static const int actions[] = {OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_BAR,
-                                  OVL_QUIT};
+    static const int actions[] = {OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT,
+                                  OVL_BAR, OVL_PROFILE, OVL_SCALE, OVL_DEFAULTS, OVL_QUIT};
 
     if (sym == SDLK_UP) {
-        g_overlay_sel = (g_overlay_sel + 6) % 7;
+        g_overlay_sel = (g_overlay_sel + 9) % 10;
         return OVL_NONE;
     }
     if (sym == SDLK_DOWN) {
-        g_overlay_sel = (g_overlay_sel + 1) % 7;
+        g_overlay_sel = (g_overlay_sel + 1) % 10;
         return OVL_NONE;
     }
     if (sym == SDLK_ESCAPE || sym == SDLK_b)
@@ -1909,6 +1978,12 @@ static void overlay_apply(int act, int *done, int *reload, int *current)
         g_pause_on_menu = !g_pause_on_menu;
     } else if (act == OVL_BAR) {
         g_bar_bottom = !g_bar_bottom;
+    } else if (act == OVL_PROFILE) {
+        presentation_cycle_profile();
+    } else if (act == OVL_SCALE) {
+        presentation_toggle_scale();
+    } else if (act == OVL_DEFAULTS) {
+        presentation_reset();
     } else if (act == OVL_QUIT) {
         *done = 1;
     }
@@ -2129,8 +2204,10 @@ static void draw_hud(SDL_Renderer *renderer)
 
 static void draw_overlay(SDL_Renderer *renderer)
 {
-    static const char *items[] = {"CONTINUAR", "MUSICA", "NIVEL ANTERIOR", "NIVEL PROXIMO", "PAUSA NO MENU", "BARRA EMBAIXO", "SAIR"};
-    SDL_Rect panel = {SCREEN_W / 2 - 240, 90, 480, 520};
+    static const char *items[] = {"CONTINUAR", "MUSICA", "NIVEL ANTERIOR", "NIVEL PROXIMO",
+                                  "PAUSA NO MENU", "BARRA EMBAIXO", "PERFIL DE VIDEO",
+                                  "ESCALA DE VIDEO", "RESTAURAR VIDEO", "SAIR"};
+    SDL_Rect panel = {SCREEN_W / 2 - 300, 54, 600, 612};
     int i;
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
@@ -2139,9 +2216,9 @@ static void draw_overlay(SDL_Renderer *renderer)
     SDL_SetRenderDrawColor(renderer, 220, 220, 220, 255);
     SDL_RenderDrawRect(renderer, &panel);
     draw_text_centered(renderer, panel.y + 16, 2, "PAUSA");
-    for (i = 0; i < 7; i++) {
+    for (i = 0; i < 10; i++) {
         const char *label = items[i];
-        int y = panel.y + 64 + i * 48;
+        int y = panel.y + 54 + i * 48;
         int w;
         SDL_Rect r;
         if (i == 1)
@@ -2150,6 +2227,12 @@ static void draw_overlay(SDL_Renderer *renderer)
             label = g_pause_on_menu ? "PAUSA NO MENU ON" : "PAUSA NO MENU OFF";
         else if (i == 5)
             label = g_bar_bottom ? "BARRA EMBAIXO ON" : "BARRA EMBAIXO OFF";
+        else if (i == 6)
+            label = presentation_profile_name(g_presentation.profile);
+        else if (i == 7)
+            label = g_presentation.scale == LV_SCALE_INTEGER ? "ESCALA INTEIRA" : "AJUSTAR A TELA";
+        else if (i == 8)
+            label = "RESTAURAR VIDEO";
         draw_text_centered(renderer, y, 2, label);
         if (i == g_overlay_sel) {
             w = (int)strlen(label) * 8 * 2;
@@ -2555,6 +2638,7 @@ int main(int argc, char *argv[])
     (void)argv;
 
     open_log();
+    presentation_load();
     {
         FILE *flag = fopen(ASSET_ROOT "/selftest.flag", "r");
         if (flag) {
@@ -3045,10 +3129,23 @@ int main(int argc, char *argv[])
             src.y = cam_y;
             src.w = view_w;
             src.h = view_h;
-            dst.x = (SCREEN_W - view_w * zoom) / 2;
-            dst.y = (SCREEN_H - view_h * zoom) / 2;
-            dst.w = view_w * zoom;
-            dst.h = view_h * zoom;
+            {
+                int output_w = SCREEN_W, output_h = SCREEN_H;
+                LvViewport viewport;
+                if (SDL_GetRendererOutputSize(renderer, &output_w, &output_h) == 0 &&
+                    lv_presentation_viewport(view_w, view_h, output_w, output_h,
+                                             g_presentation.scale, &viewport)) {
+                    dst.x = viewport.x;
+                    dst.y = viewport.y;
+                    dst.w = viewport.width;
+                    dst.h = viewport.height;
+                } else {
+                    dst.x = (SCREEN_W - view_w * zoom) / 2;
+                    dst.y = (SCREEN_H - view_h * zoom) / 2;
+                    dst.w = view_w * zoom;
+                    dst.h = view_h * zoom;
+                }
+            }
 
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
