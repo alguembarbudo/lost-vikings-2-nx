@@ -71,7 +71,8 @@ os valores monitorados permanecem iguais. Cada entrada inclui:
 - máscaras de BG/OBJ habilitadas em main/sub screen;
 - para BG1..BG4: BGxSC bruto, endereço-base do tilemap em VRAM, dimensões
   32/64 tiles e scroll X/Y;
-- BG12NBA bruto e política widescreen ativa (repeat/mirror e margens efetivas).
+- BG12NBA/BG34NBA bruto e base de caracteres em VRAM decodificada por BG;
+- política widescreen ativa (repeat/mirror e margens efetivas).
 
 A leitura usa os campos de registradores públicos de `Ppu` no snapshot
 SNESRecomp `953078cc49d8da84658d8fb3609339abd59109cf`. O trace é amostrado
