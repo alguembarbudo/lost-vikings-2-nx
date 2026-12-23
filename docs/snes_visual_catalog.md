@@ -48,12 +48,13 @@ apenas conversão de formato.
    apenas 5 sprites no motor.
 3. **UI do motor é mínima.** Só logo e cursor; telas de menu, senha,
    continue/game over e cutscenes não são exportadas como UI.
-4. **Manifesto de entidades em formato antigo.** O `entities.txt` atual tem 6
-   campos (`kind file w h role confidence`, 126 entradas) e
-   `tools/validate_entity_manifest.py` espera 5, então a validação falha. Dos
-   47 tipos de objeto usados nos níveis (1718 objetos, campo `f6`), 28 não têm
-   sprite/papel no manifesto; 14 deles já foram identificados como especiais
-   (spawns de viking, InfoBox, opções YES/NO, senha, continue/game over).
+4. **Cobertura do manifesto de entidades.** O validador agora aceita os
+   formatos legado de 5 campos e atual de 6 campos
+   (`kind file w h role confidence`), com confiança `high`/`low` validada.
+   Dos 47 tipos de objeto usados nos níveis (1718 objetos, campo `f6`), 28
+   ainda não têm sprite/papel no manifesto; 14 deles já foram identificados
+   como especiais (spawns de viking, InfoBox, opções YES/NO, senha,
+   continue/game over).
 5. **Cobertura de glifos não conferida.** Há 478 textos e 80 glifos na fonte;
    falta um teste que prove que todo caractere usado nos textos existe.
 6. **Papéis das paletas.** 63 paletas convertidas, mas só parte tem papel
