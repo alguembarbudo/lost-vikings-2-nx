@@ -132,3 +132,8 @@ o hardware do Switch. Não é um remake que mistura versões por padrão.
 Contrato detalhado e plano em `docs/visual_profiles.md`. Próxima tarefa técnica:
 inventariar as extrações SNES e DOS disponíveis localmente e montar um
 catálogo comparativo de recursos gráficos antes de integrar qualquer 3D.
+
+
+## Correção de terminologia: recursos DOS
+
+Fontes públicas descrevem o visual PC/DOS como **3D pré-renderizado**. Isso não prova a existência de meshes distribuídas. Até a auditoria local demonstrar o contrário, tratar esses recursos como frames/sprites 2D opcionais. O perfil chamado Hybrid 3D não implica renderer 3D em runtime; geometria real só entra após identificação de arquivos de mesh, materiais e animação.

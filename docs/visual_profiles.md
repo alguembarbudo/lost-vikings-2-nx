@@ -106,3 +106,18 @@ inválidos ou de versão desconhecida devem cair em SNES Original.
 - Saída portátil/dock mantém proporção e HUD sem distorção.
 - Medições no hardware/emulador registram FPS, tempo de frame e áudio; meta
   de apresentação é 60 FPS estáveis sem acelerar a lógica do jogo.
+
+## Nota técnica: o "3D" da versão DOS
+
+Fontes públicas descrevem as versões PC/DOS/PlayStation/Saturn como usando
+**gráficos 3D pré-renderizados**, em contraste com a pixel art SNES. Isso não
+significa que a mídia distribuída contenha modelos/meshes que possam ser
+renderizados em tempo real. Portanto, neste projeto, "Hybrid 3D" é inicialmente
+um nome de perfil para arte DOS derivada de renderização 3D, provavelmente
+consumida como sprites/frames 2D. Só haverá geometria 3D em runtime se a
+auditoria dos arquivos locais encontrar e identificar meshes, materiais,
+esqueleto/animação e seus dados de forma reproduzível.
+
+A integração inicial deve tratar cada sequência DOS como mídia 2D (frames,
+sprites ou vídeo) e mantê-la opcional. Não construir renderer 3D nem prometer
+modelos interativos com base apenas na aparência pré-renderizada.
