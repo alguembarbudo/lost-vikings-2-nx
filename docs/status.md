@@ -55,11 +55,11 @@ Atualizado em 2026-12.
   escudo (B), planeia na queda, encolhe (baixo) e usa impulso de gás (Y).
 - Inventário 2x2 por viking com seleção, navegação e uso do item (X);
   efeitos dos itens ainda são PROTOTIPO.
-- Self-test no NRO acionado por `selftest.flag`: 82 checks cobrindo
+- Self-test no NRO acionado por `selftest.flag`: 83 checks cobrindo
   hashes/quadro e duração do vídeo, áudio, texto dos objetos, colisão,
   montagem de entidades, overlay, progressão, inventário, layout do HUD,
-  habilidades e mapeamentos de baixa confiança; última execução no Eden:
-  82 checks, 0 falhas. O CI também executa testes host-side da física.
+  habilidades e mapeamentos de baixa confiança; última execução no Eden e no
+  Lichii: 83 checks, 0 falhas. O CI também executa testes host-side da física.
 - A reprodução automática da abertura DOS foi compilada para NRO; falta
   confirmar no Eden o enquadramento e sincronismo da sequência na tela.
 

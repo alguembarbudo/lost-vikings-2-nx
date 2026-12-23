@@ -974,6 +974,12 @@ static int hud_bar_y(void)
     return g_bar_bottom ? SCREEN_H - HUD_NATIVE_H * HUD_SCALE : 0;
 }
 
+/* x da barra: 4x de 256 = 1024, centralizado nos 1280. */
+static int hud_x0(void)
+{
+    return (SCREEN_W - HUD_NATIVE_W * HUD_SCALE) / 2;
+}
+
 /* Retrato do atlas: 0..4 ativos, 5..9 inativos, 10..14 mortos (ordem do
  * asset: erik, baelog, olaf, fang, scorch). */
 static int hud_portrait_frame(int viking, int state)
@@ -2051,10 +2057,11 @@ static void draw_hud(SDL_Renderer *renderer)
     HudPart *items = hud_part("hud_items");
     HudPart *cursor = hud_part("hud_cursor");
     int y0 = hud_bar_y();
+    int x0 = hud_x0();
     int i, j;
 
     if (border) {
-        SDL_Rect dst = {0, y0, HUD_NATIVE_W * HUD_SCALE, HUD_NATIVE_H * HUD_SCALE};
+        SDL_Rect dst = {x0, y0, HUD_NATIVE_W * HUD_SCALE, HUD_NATIVE_H * HUD_SCALE};
         SDL_RenderCopy(renderer, border->texture, NULL, &dst);
     }
     if (ports && ports->frame_h > 0) {
@@ -2062,7 +2069,7 @@ static void draw_hud(SDL_Renderer *renderer)
             int state = g_vikings[i].hp <= 0 ? 2 : (i == g_active ? 0 : 1);
             int frame = hud_portrait_frame(i, state);
             SDL_Rect src = {0, frame * ports->frame_h, HUD_PORTRAIT_W, HUD_PORTRAIT_H};
-            SDL_Rect dst = {(HUD_PORTRAIT_X + HUD_BOX_STRIDE * i) * HUD_SCALE,
+            SDL_Rect dst = {x0 + (HUD_PORTRAIT_X + HUD_BOX_STRIDE * i) * HUD_SCALE,
                             y0 + HUD_PORTRAIT_Y * HUD_SCALE,
                             HUD_PORTRAIT_W * HUD_SCALE, HUD_PORTRAIT_H * HUD_SCALE};
             if ((frame + 1) * ports->frame_h <= ports->h)
@@ -2074,7 +2081,7 @@ static void draw_hud(SDL_Renderer *renderer)
             int nx, ny;
             SDL_Rect dst, src;
             hud_slot_pos(i, j, &nx, &ny);
-            dst.x = nx * HUD_SCALE;
+            dst.x = x0 + nx * HUD_SCALE;
             dst.y = y0 + ny * HUD_SCALE;
             dst.w = dst.h = HUD_ITEM_SIZE * HUD_SCALE;
             if (items) {
@@ -2103,7 +2110,7 @@ static void draw_hud(SDL_Renderer *renderer)
         }
     }
     if (items) {
-        SDL_Rect src, dst = {HUD_TRASH_X * HUD_SCALE, y0 + HUD_PORTRAIT_Y * HUD_SCALE,
+        SDL_Rect src, dst = {x0 + HUD_TRASH_X * HUD_SCALE, y0 + HUD_PORTRAIT_Y * HUD_SCALE,
                              HUD_ITEM_SIZE * HUD_SCALE, HUD_ITEM_SIZE * HUD_SCALE};
         hud_icon_src(0, &src);
         SDL_RenderCopy(renderer, items->texture, &src, &dst);
@@ -2113,7 +2120,7 @@ static void draw_hud(SDL_Renderer *renderer)
     SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
     for (i = 0; i < VIKING_COUNT; i++) {
         for (j = 0; j < g_vikings[i].hp && j < 3; j++) {
-            SDL_Rect dot = {(HUD_PORTRAIT_X + 1 + j * 8 + HUD_BOX_STRIDE * i) * HUD_SCALE,
+            SDL_Rect dot = {x0 + (HUD_PORTRAIT_X + 1 + j * 8 + HUD_BOX_STRIDE * i) * HUD_SCALE,
                             y0 + 42 * HUD_SCALE, 4 * HUD_SCALE, 5 * HUD_SCALE};
             SDL_RenderFillRect(renderer, &dot);
         }
@@ -2385,6 +2392,7 @@ static int run_self_test(void)
         ST_CHECK(hud_bar_y() == 0, "hud no topo");
         g_bar_bottom = 1;
         ST_CHECK(hud_bar_y() == SCREEN_H - HUD_NATIVE_H * HUD_SCALE, "hud embaixo");
+        ST_CHECK(hud_x0() == 128, "hud centralizado");
         g_bar_bottom = saved;
     }
 
