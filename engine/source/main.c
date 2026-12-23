@@ -2385,7 +2385,7 @@ static int run_self_test(void)
     {
         int saved = g_overlay_sel;
         g_overlay_sel = 0;
-        ST_CHECK(overlay_key(SDLK_UP) == OVL_NONE && g_overlay_sel == 9, "overlay sobe (wrap)");
+        ST_CHECK(overlay_key(SDLK_UP) == OVL_NONE && g_overlay_sel == 10, "overlay sobe (wrap)");
         ST_CHECK(overlay_key(SDLK_DOWN) == OVL_NONE && g_overlay_sel == 0, "overlay desce (wrap)");
         ST_CHECK(overlay_key(SDLK_b) == OVL_RESUME, "overlay B fecha");
         g_overlay_sel = 0;
@@ -3280,6 +3280,9 @@ int main(int argc, char *argv[])
                     continue;
                 }
             }
+            /* Limita sprites/entidades ao retangulo do mundo. Sem clip, objetos
+             * fora da camera podem invadir as barras e a HUD em widescreen. */
+            SDL_RenderSetClipRect(renderer, &dst);
             if (g_char_count > 0) {
                 int vi;
                 for (vi = 0; vi < VIKING_COUNT; vi++) {
@@ -3304,6 +3307,7 @@ int main(int argc, char *argv[])
                                      vi == g_active ? g_facing : SDL_FLIP_NONE);
                 }
             }
+            SDL_RenderSetClipRect(renderer, NULL);
             if (g_near_box >= 0 && g_message < 0) {
                 LevelObject *o = &info.objects[g_near_box];
                 SDL_Rect r = {dst.x + (o->x - cam_x) * zoom,
