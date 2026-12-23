@@ -25,17 +25,11 @@ Initial root menu contract:
 | Index | Label | Action ID | Notes |
 |---:|---|---:|---|
 | 0 | CONTINUAR | 1 | Close overlay and resume guest |
-| 1 | INVENTARIO | 2 | Hand off to host inventory UI |
-| 2 | TROCAR VIKING | 3 | Cycle active character |
-| 3 | MUSICA | 4 | Toggle music; overlay stays open |
-| 4 | TELA WIDESCREEN | 5 | Toggle presentation policy; overlay stays open |
-| 5 | REINICIAR CHECKPOINT | 6 | Host validates checkpoint support before acting |
-| 6 | VOLTAR AO TITULO | 7 | Host performs the transition |
+| 1 | AUDIO LIGADO/MUDO | 2 | Mute/unmute all runtime PCM (music and sound effects) |
 
-Rust reports intent only. The C/SDL host must validate and execute each action;
-unsupported actions must be disabled or visibly marked rather than pretending
-to work. Checkpoint restart and return-to-title need explicit host lifecycle
-support.
+Only these two actions are exposed until host implementations exist for more
+features. The audio switch is intentionally named AUDIO, not MUSICA, because
+the current SDL callback carries both music and effects.
 
 ## C/Rust boundary
 
