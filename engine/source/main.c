@@ -120,6 +120,17 @@ static int split_tabs(char *line, char **fields, int max)
     return n;
 }
 
+/* Resolve a level by stable manifest name; callers define sequence order. */
+static int find_level_index_by_name(const LevelEntry *levels, int count, const char *name)
+{
+    int i;
+    for (i = 0; i < count; i++) {
+        if (strcmp(levels[i].short_name, name) == 0)
+            return i;
+    }
+    return -1;
+}
+
 static int read_manifest(void)
 {
     int r;
@@ -1989,20 +2000,34 @@ static void overlay_apply(int act, int *done, int *reload, int *current)
     }
 }
 
-/* demo do SNES: telas de cutscene de intro, uma por vez (A avanca) */
+/* Ordem intencional: navio primeiro, prisao depois; nao depende do manifesto. */
 static void play_snes_intro(SDL_Renderer *renderer)
 {
+    static const char *sequence[] = {
+        "cutscene_intro_viking_ship",
+        "cutscene_intro_prison"
+    };
     SDL_Texture *screens[2];
     LevelInfo infos[2];
     int count = 0, i;
 
-    for (i = 0; i < g_level_count && count < 2; i++) {
-        if (strcmp(g_levels[i].short_name, "cutscene_intro_viking_ship") == 0 ||
-            strcmp(g_levels[i].short_name, "cutscene_intro_prison") == 0) {
-            screens[count] = load_level(renderer, i, &infos[count]);
-            count++;
+    for (i = 0; i < 2; i++) {
+        int index = find_level_index_by_name(g_levels, g_level_count, sequence[i]);
+        if (index < 0) {
+            SDL_Log("cutscene SNES ausente: %s", sequence[i]);
+            continue;
         }
+        memset(&infos[count], 0, sizeof(infos[count]));
+        screens[count] = load_level(renderer, index, &infos[count]);
+        if (!screens[count]) {
+            SDL_free(infos[count].attrs);
+            SDL_free(infos[count].objects);
+            SDL_Log("falha ao carregar cutscene SNES: %s", sequence[i]);
+            continue;
+        }
+        count++;
     }
+
     for (i = 0; i < count; i++) {
         Uint32 start = SDL_GetTicks();
         int advance = 0;
@@ -2011,15 +2036,25 @@ static void play_snes_intro(SDL_Renderer *renderer)
             draw_level_screen(renderer, screens[i], &infos[i], -1);
             SDL_RenderPresent(renderer);
             while (SDL_PollEvent(&ev)) {
-                if (ev.type == SDL_KEYDOWN || ev.type == SDL_JOYBUTTONDOWN)
+                if (ev.type == SDL_QUIT) {
+                    SDL_PushEvent(&ev);
                     advance = 1;
+                } else if (ev.type == SDL_KEYDOWN &&
+                           (ev.key.keysym.sym == SDLK_SPACE ||
+                            ev.key.keysym.sym == SDLK_RETURN ||
+                            ev.key.keysym.sym == SDLK_a)) {
+                    advance = 1;
+                } else if (ev.type == SDL_JOYBUTTONDOWN &&
+                           (ev.jbutton.button == 0 || ev.jbutton.button == 10)) {
+                    advance = 1;
+                }
             }
+            /* 5 s e fallback de prototipo, nao duracao SNES validada. */
             if (SDL_GetTicks() - start > 5000)
                 advance = 1;
             SDL_Delay(16);
         }
-        if (screens[i])
-            SDL_DestroyTexture(screens[i]);
+        SDL_DestroyTexture(screens[i]);
         SDL_free(infos[i].attrs);
         SDL_free(infos[i].objects);
     }
@@ -2448,6 +2483,36 @@ static int run_self_test(void)
         g_music_paused = saved_music;
     }
 
+    /* lookup de cutscenes independe da ordem do manifesto */
+    {
+        LevelEntry fixture[2];
+        memset(fixture, 0, sizeof(fixture));
+        snprintf(fixture[0].short_name, sizeof(fixture[0].short_name), "%s", "cutscene_intro_prison");
+        snprintf(fixture[1].short_name, sizeof(fixture[1].short_name), "%s", "cutscene_intro_viking_ship");
+        ST_CHECK(find_level_index_by_name(fixture, 2, "cutscene_intro_viking_ship") == 1,
+                 "ordem SNES localiza navio pelo nome");
+        ST_CHECK(find_level_index_by_name(fixture, 2, "cutscene_intro_prison") == 0,
+                 "ordem SNES localiza prisao pelo nome");
+        ST_CHECK(find_level_index_by_name(fixture, 2, "missing") == -1,
+                 "cutscene ausente retorna indice invalido");
+    }
+
+    /* abertura segue o perfil visual */
+    {
+        LvPresentationProfile saved = g_presentation.profile;
+        int movie, snes;
+
+        g_presentation.profile = LV_PRESENTATION_SNES_ORIGINAL;
+        movie = snes = 0;
+        request_opening(&movie, &snes);
+        ST_CHECK(snes == 1 && movie == 0, "abertura SNES no perfil original");
+        g_presentation.profile = LV_PRESENTATION_SNES_ENHANCED;
+        movie = snes = 0;
+        request_opening(&movie, &snes);
+        ST_CHECK(movie == 1 && snes == 0, "abertura DOS no perfil enhanced");
+        g_presentation.profile = saved;
+    }
+
     /* inventario */
     {
         int saved_active = g_active, saved_keys = g_key_count;
@@ -2744,7 +2809,7 @@ int main(int argc, char *argv[])
                     else {
                         g_title_start = 0;
                         set_state(STATE_TITLE);
-                        want_movie = 1;
+                        request_opening(&want_movie, &want_snes_intro);
                     }
                     break;
                 }
@@ -2853,7 +2918,7 @@ int main(int argc, char *argv[])
                             else {
                                 g_title_start = 0;
                                 set_state(STATE_TITLE);
-                                want_movie = 1;
+                                request_opening(&want_movie, &want_snes_intro);
                             }
                         }
                         break;
@@ -2949,7 +3014,7 @@ int main(int argc, char *argv[])
             else {
                 g_title_start = 0;
                 set_state(STATE_TITLE);
-                want_movie = 1;
+                request_opening(&want_movie, &want_snes_intro);
             }
         }
         if (g_fade_start && SDL_GetTicks() - g_fade_start >= 500) {
