@@ -1869,7 +1869,7 @@ static const char *presentation_profile_name(LvPresentationProfile profile)
 {
     switch (profile) {
     case LV_PRESENTATION_SNES_ENHANCED: return "SNES ENHANCED";
-    case LV_PRESENTATION_HYBRID_3D: return "HYBRID 3D";
+    case LV_PRESENTATION_HYBRID_3D: return "HYBRID 3D PENDENTE";
     case LV_PRESENTATION_SNES_ORIGINAL:
     default: return "SNES ORIGINAL";
     }
