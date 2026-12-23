@@ -24,6 +24,10 @@
 #include "ppu.h"
 #include "rom_identity.h"
 #include "snes.h"
+#ifdef LV2_WITH_RUST_OVERLAY
+#include "lv2_overlay.h"
+#include "lv2_overlay_draw.h"
+#endif
 
 #define RT_ROM_PATH "sdmc:/switch/lost-vikings-2-nx/roms/LostVikings2.sfc"
 #define RT_LOG_PATH "sdmc:/switch/lost-vikings-2-nx/snes_runtime.log"
@@ -57,6 +61,10 @@ static volatile unsigned g_audio_calls;
 static volatile unsigned g_audio_nonzero;
 static volatile unsigned g_audio_frames;
 static volatile unsigned g_audio_peak;
+#ifdef LV2_WITH_RUST_OVERLAY
+static Lv2OverlayState s_overlay;
+static volatile int s_overlay_audio_enabled = 1;
+#endif
 
 /* contrato de áudio do runtime */
 void RtlRenderAudio(int16_t *audio_buffer, int samples, int channels);
@@ -71,6 +79,9 @@ static void sdl_audio_cb(void *userdata, Uint8 *stream, int len)
 
     (void)userdata;
     RtlRenderAudio((int16_t *)stream, len / 4, 2); /* 4 bytes por amostra estereo */
+#ifdef LV2_WITH_RUST_OVERLAY
+    if (!s_overlay_audio_enabled) SDL_memset(stream, 0, (size_t)len);
+#endif
     g_audio_calls++;
     g_audio_frames += (unsigned)(len / 4);
     for (i = 0; i < n; i++) {
@@ -296,7 +307,12 @@ int snes_runtime_run(SDL_Renderer *renderer)
         }
     }
 
+
+#ifdef LV2_WITH_RUST_OVERLAY
+    lv2_overlay_init(&s_overlay);
+#endif
     SDL_Joystick *joy = SDL_JoystickOpen(0);
+    uint16_t previous_mask = 0;
     rt_log("joystick: %s", joy ? SDL_JoystickName(joy) : "nenhum");
 
     for (;;) {
@@ -324,8 +340,31 @@ int snes_runtime_run(SDL_Renderer *renderer)
             if (SDL_JoystickGetButton(joy, 14)) mask |= 0x0080; /* direita */
             if (SDL_JoystickGetButton(joy, 15)) mask |= 0x0020; /* baixo */
         }
+#ifdef LV2_WITH_RUST_OVERLAY
+        {
+            uint16_t pressed = (uint16_t)(mask & (uint16_t)~previous_mask);
+            uint32_t buttons = 0;
+            uint8_t action;
+            if (pressed & 0x0010) buttons |= LV2_OVL_UP;
+            if (pressed & 0x0020) buttons |= LV2_OVL_DOWN;
+            if (pressed & 0x0100) buttons |= LV2_OVL_CONFIRM;
+            if (pressed & 0x0001) buttons |= LV2_OVL_CANCEL;
+            if (pressed & 0x0008) buttons |= LV2_OVL_START;
+            if (buttons) (void)lv2_overlay_input(&s_overlay, buttons);
+            action = lv2_overlay_take_action(&s_overlay);
+            if (action == LV2_OVL_TOGGLE_AUDIO)
+                s_overlay_audio_enabled = lv2_overlay_audio_enabled(&s_overlay);
+            previous_mask = mask;
+            if (lv2_overlay_is_open(&s_overlay)) mask = 0;
+        }
+#else
+        previous_mask = mask;
+#endif
         joypad_set_pad(0, mask);
         g_snes->input1_currentState = mask; /* campo autoritativo do latch */
+#ifdef LV2_WITH_RUST_OVERLAY
+        if (!lv2_overlay_is_open(&s_overlay)) {
+#endif
         PpuBeginDrawing(g_ppu, (uint8_t *)s_pixels, (size_t)RT_FRAME_PITCH, 1);
         PpuSetExtraSpace(g_ppu, RT_EXTRA_SPACE);
         /*
@@ -370,6 +409,9 @@ int snes_runtime_run(SDL_Renderer *renderer)
 
         rt_log_ppu_state(frames, "after");
         kGameInfo.draw_ppu_frame();
+#ifdef LV2_WITH_RUST_OVERLAY
+        }
+#endif
         SDL_UpdateTexture(s_texture, NULL, s_pixels, RT_FRAME_PITCH);
         SDL_RenderClear(renderer);
         {
@@ -392,6 +434,9 @@ int snes_runtime_run(SDL_Renderer *renderer)
                 SDL_RenderCopy(renderer, s_texture, NULL, &dst);
             }
         }
+#ifdef LV2_WITH_RUST_OVERLAY
+        lv2_overlay_draw(renderer, &s_overlay);
+#endif
         SDL_RenderPresent(renderer);
         frames++;
         if (frames % 120 == 0) {
