@@ -10,6 +10,11 @@
  *
  * Default: 342x224 output, with 43 extra columns on each side.
  * Define LV2_SNES_NATIVE_256 to retain the original 256x224 output.
+ *
+ * Background margin policies are opt-in: after BeginFrame, call
+ * Lv2SnesVideoSetRepeatLayers() with the BG bitmask to fill margins by
+ * repeating each selected layer's authentic 256-pixel scanline. Bits 0..3
+ * select BG1..BG4. Keep HUD-bearing layers out of this mask.
  */
 
 #include <stddef.h>
@@ -63,6 +68,26 @@ static inline void Lv2SnesVideoBeginFrame(Ppu *ppu, uint8_t *pixels,
     PpuSetExtraSpace(ppu, 0);
 #else
     PpuSetExtraSpace(ppu, LV2_SNES_WIDE_EXTRA);
+#endif
+}
+
+/*
+ * Selectively fill side margins from an isolated native-width BG scanline.
+ * This avoids sampling unrelated VRAM columns outside the guest tilemap.
+ * PpuSetExtraSpace resets all layer policies, so call this AFTER
+ * Lv2SnesVideoBeginFrame() on every frame. Bit 0=BG1, bit 1=BG2,
+ * bit 2=BG3, bit 3=BG4. A zero mask leaves all layers on native PPU policy.
+ *
+ * Start conservatively with BG1|BG2 (0x03); do not enable all four layers
+ * until confirming which layers carry HUD/status elements in the game.
+ */
+static inline void Lv2SnesVideoSetRepeatLayers(Ppu *ppu, uint8_t bg_mask)
+{
+#ifdef LV2_SNES_NATIVE_256
+    (void)bg_mask;
+    PpuSetWidescreenLayerRepeat(ppu, 0);
+#else
+    PpuSetWidescreenLayerRepeat(ppu, (uint8_t)(bg_mask & 0x0F));
 #endif
 }
 
