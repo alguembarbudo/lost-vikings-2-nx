@@ -51,7 +51,7 @@ void lv2_overlay_draw(SDL_Renderer *r, const Lv2OverlayState *s)
 {
     int w=0,h=0,i, panel_w, panel_h, x,y,scale;
     SDL_Rect rect;
-    static const char *items[3] = {"CONTINUAR","MUSICA","WIDESCREEN"};
+    static const char *items[2] = {"CONTINUAR","AUDIO"};
     char label[24];
     if (!r || !s || !s->open) return;
     SDL_GetRendererOutputSize(r,&w,&h);
@@ -76,7 +76,7 @@ void lv2_overlay_draw(SDL_Renderer *r, const Lv2OverlayState *s)
     SDL_SetRenderDrawColor(r,112,91,56,255);
     SDL_RenderDrawLine(r,x+20,y+20+10*scale,x+panel_w-20,y+20+10*scale);
 
-    for(i=0;i<3;i++) {
+    for(i=0;i<2;i++) {
         int iy=y+48*scale/2+i*42*scale/2;
         if(i==s->selected) {
             SDL_SetRenderDrawColor(r,78,59,31,235);
@@ -89,10 +89,7 @@ void lv2_overlay_draw(SDL_Renderer *r, const Lv2OverlayState *s)
                       i==s->selected?255:205,i==s->selected?218:198,
                       i==s->selected?137:177,255);
         } else if(i==1) {
-            SDL_snprintf(label,sizeof(label),"MUSICA %s",s->music_enabled?"LIGADA":"DESLIGADA");
-            draw_text(r,x+25,iy,label,scale, i==s->selected?255:205, i==s->selected?218:198, i==s->selected?137:177,255);
-        } else {
-            SDL_snprintf(label,sizeof(label),"WIDESCREEN %s",s->widescreen_enabled?"LIGADO":"DESLIGADO");
+            SDL_snprintf(label,sizeof(label),"AUDIO %s",s->audio_enabled?"LIGADO":"MUDO");
             draw_text(r,x+25,iy,label,scale, i==s->selected?255:205, i==s->selected?218:198, i==s->selected?137:177,255);
         }
     }
