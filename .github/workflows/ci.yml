@@ -25,8 +25,8 @@ jobs:
         uses: actions/checkout@v4
       - name: Compile and run presentation tests
         run: |
-          cc -std=c11 -Wall -Wextra -Werror -pedantic \\
-            -Iengine/source engine/source/presentation.c tests/test_presentation.c \\
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -Iengine/source engine/source/presentation.c tests/test_presentation.c \
             -o /tmp/lv2-presentation-test
           /tmp/lv2-presentation-test
 
