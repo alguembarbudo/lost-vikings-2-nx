@@ -3185,6 +3185,9 @@ int main(int argc, char *argv[])
             SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
             SDL_RenderClear(renderer);
             SDL_RenderCopy(renderer, texture, &src, &dst);
+            /* Limita sprites/entidades ao retangulo do mundo. Sem clip, objetos
+             * fora da camera podem invadir as barras e a HUD em widescreen. */
+            SDL_RenderSetClipRect(renderer, &dst);
             {
                 int i;
                 int px = g_vikings[g_active].x + PLAYER_W / 2;
@@ -3280,9 +3283,6 @@ int main(int argc, char *argv[])
                     continue;
                 }
             }
-            /* Limita sprites/entidades ao retangulo do mundo. Sem clip, objetos
-             * fora da camera podem invadir as barras e a HUD em widescreen. */
-            SDL_RenderSetClipRect(renderer, &dst);
             if (g_char_count > 0) {
                 int vi;
                 for (vi = 0; vi < VIKING_COUNT; vi++) {
