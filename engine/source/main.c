@@ -1523,6 +1523,13 @@ static void draw_message(SDL_Renderer *renderer)
 #define STATE_MENU      4
 #define STATE_GAME      5
 
+static int g_state = STATE_COPYRIGHT;
+static Uint32 g_state_start;
+static int g_paused;      /* overlay de pausa durante o jogo */
+static int g_inventory;   /* tela de inventario */
+static int g_overlay_sel;
+static LvPresentationConfig g_presentation;
+
 typedef struct {
     int enabled, level, zoom, settle_frames;
     char position[16], output[96];
@@ -1589,13 +1596,6 @@ static int capture_save_frame(SDL_Renderer *renderer)
     SDL_FreeSurface(surface);
     return ok;
 }
-
-static int g_state = STATE_COPYRIGHT;
-static Uint32 g_state_start;
-static int g_paused;      /* overlay de pausa durante o jogo */
-static int g_inventory;   /* tela de inventario */
-static int g_overlay_sel;
-static LvPresentationConfig g_presentation;
 static SDL_Texture *g_title_texture;
 static LevelInfo g_title_info;
 static SDL_Texture *g_logo_a_texture;
