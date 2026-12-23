@@ -96,6 +96,74 @@ static void rt_log(const char *fmt, ...)
     fclose(f);
 }
 
+/*
+ * PPU register trace for widescreen diagnosis. These are the live guest
+ * register values exposed by Ppu; log only transitions to keep SD I/O low.
+ * BGxSC raw bytes encode tilemap base (bits 2..7) and size (bits 0..1).
+ */
+static void rt_log_ppu_state(unsigned frame, const char *phase)
+{
+    static int initialized;
+    static uint8_t last_mode, last_mosaic, last_setini, last_obsel;
+    static uint8_t last_bgsc[4], last_main[4], last_sub[4];
+    static uint16_t last_bgtiles, last_hscroll[4], last_vscroll[4];
+    unsigned i;
+    int changed = !initialized;
+
+    if (!g_ppu)
+        return;
+    if (initialized) {
+        changed = last_mode != g_ppu->bgmode ||
+                  last_mosaic != g_ppu->mosaic ||
+                  last_setini != g_ppu->setini ||
+                  last_obsel != g_ppu->obsel ||
+                  last_bgtiles != g_ppu->bgTileAdr;
+        for (i = 0; i < 4; i++) {
+            if (last_bgsc[i] != g_ppu->bgXsc[i] ||
+                last_hscroll[i] != g_ppu->hScroll[i] ||
+                last_vscroll[i] != g_ppu->vScroll[i] ||
+                last_main[i] != g_ppu->screenEnabled[0] ||
+                last_sub[i] != g_ppu->screenEnabled[1]) {
+                changed = 1;
+                break;
+            }
+        }
+    }
+    if (!changed)
+        return;
+
+    rt_log("ppu[%u/%s]: mode=%u mosaic=%02X setini=%02X obsel=%02X "
+           "BG12NBA=%04X main=%02X sub=%02X "
+           "BG1SC=%02X scroll=%u,%u BG2SC=%02X scroll=%u,%u "
+           "BG3SC=%02X scroll=%u,%u BG4SC=%02X scroll=%u,%u "
+           "ws(repeat=%02X mirror=%02X extra=%u/%u)",
+           frame, phase, g_ppu->bgmode, g_ppu->mosaic, g_ppu->setini,
+           g_ppu->obsel, g_ppu->bgTileAdr,
+           g_ppu->screenEnabled[0], g_ppu->screenEnabled[1],
+           g_ppu->bgXsc[0], g_ppu->hScroll[0], g_ppu->vScroll[0],
+           g_ppu->bgXsc[1], g_ppu->hScroll[1], g_ppu->vScroll[1],
+           g_ppu->bgXsc[2], g_ppu->hScroll[2], g_ppu->vScroll[2],
+           g_ppu->bgXsc[3], g_ppu->hScroll[3], g_ppu->vScroll[3],
+           g_ppu->wsLayerRepeat, g_ppu->wsLayerMirror,
+           g_ppu->extraLeftCur, g_ppu->extraRightCur);
+
+    initialized = 1;
+    last_mode = g_ppu->bgmode;
+    last_mosaic = g_ppu->mosaic;
+    last_setini = g_ppu->setini;
+    last_obsel = g_ppu->obsel;
+    last_bgtiles = g_ppu->bgTileAdr;
+    for (i = 0; i < 4; i++) {
+        last_bgsc[i] = g_ppu->bgXsc[i];
+        last_hscroll[i] = g_ppu->hScroll[i];
+        last_vscroll[i] = g_ppu->vScroll[i];
+    }
+    for (i = 0; i < 4; i++) {
+        last_main[i] = g_ppu->screenEnabled[0];
+        last_sub[i] = g_ppu->screenEnabled[1];
+    }
+}
+
 int snes_runtime_requested(void)
 {
     FILE *f = fopen("sdmc:/switch/lost-vikings-2-nx/snes_runtime.flag", "r");
@@ -236,6 +304,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
             mask = 0x0008;
         }
         g_snes->input1_currentState = mask; /* campo autoritativo do latch */
+        rt_log_ppu_state(frames, "before");
         PpuBeginDrawing(g_ppu, (uint8_t *)s_pixels, (size_t)RT_FRAME_PITCH, 1);
         PpuSetExtraSpace(g_ppu, RT_EXTRA_SPACE);
         /* Politicas de margem SEMPRE depois de ExtraSpace (ele as reinicializa),
@@ -245,6 +314,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
             g_ppu->wsLayerRepeat = 0x02;
         }
         kGameInfo.run_frame();
+        rt_log_ppu_state(frames, "after");
         if (frames == 212) {
             unsigned b, word = 0;
             unsigned antes = joypad_get_pad(0);
