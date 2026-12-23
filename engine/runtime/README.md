@@ -48,10 +48,9 @@ calibração A/A indicando ruído de 0,1% na média:
 
 **Decisão de build:** manter `-O3` somente nos objetos do runtime SNESRecomp e
 `-O2` no restante do motor. Nesta amostra, a configuração seletiva reduz o
-tempo médio por quadro em aproximadamente 7,9% frente ao `-O1` e 7,9%? Não:
-a comparação correta é 12,0% frente ao `-O1` (23,22 contra 26,40 ms) e 7,9%
-frente ao `-O2` completo (23,22 contra 25,22 ms). O `-O3` global ficou cerca
-de 2,8% mais lento que o `-O3` seletivo.
+tempo médio por quadro em 12,0% frente ao `-O1` (23,22 contra 26,40 ms) e em
+7,9% frente ao `-O2` completo (23,22 contra 25,22 ms). O `-O3` global ficou
+cerca de 2,8% mais lento que o `-O3` seletivo.
 
 O ranking é evidência de benchmark reportada, não resultado reproduzido por
 CI. Como os objetos SNESRecomp são gerados fora deste repositório, a receita
