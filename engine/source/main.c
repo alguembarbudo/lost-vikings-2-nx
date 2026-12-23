@@ -1540,6 +1540,23 @@ static int g_paused;      /* overlay de pausa durante o jogo */
 static int g_inventory;   /* tela de inventario */
 static int g_overlay_sel;
 static LvPresentationConfig g_presentation;
+
+/* Select the opening sequence required by the active visual profile. */
+static void request_opening(int *want_movie, int *want_snes_intro)
+{
+    if (want_movie)
+        *want_movie = 0;
+    if (want_snes_intro)
+        *want_snes_intro = 0;
+
+    if (g_presentation.profile == LV_PRESENTATION_SNES_ORIGINAL) {
+        if (want_snes_intro)
+            *want_snes_intro = 1;
+    } else {
+        if (want_movie)
+            *want_movie = 1;
+    }
+}
 static SDL_Texture *g_title_texture;
 static LevelInfo g_title_info;
 static SDL_Texture *g_logo_a_texture;
@@ -2510,6 +2527,16 @@ static int run_self_test(void)
         movie = snes = 0;
         request_opening(&movie, &snes);
         ST_CHECK(movie == 1 && snes == 0, "abertura DOS no perfil enhanced");
+        g_presentation.profile = LV_PRESENTATION_HYBRID_3D;
+        movie = snes = 0;
+        request_opening(&movie, &snes);
+        ST_CHECK(movie == 1 && snes == 0, "abertura DOS no perfil hybrid");
+        snes = 1;
+        request_opening(NULL, &snes);
+        ST_CHECK(snes == 0, "abertura aceita saida movie nula");
+        movie = 0;
+        request_opening(&movie, NULL);
+        ST_CHECK(movie == 1, "abertura aceita saida SNES nula");
         g_presentation.profile = saved;
     }
 
