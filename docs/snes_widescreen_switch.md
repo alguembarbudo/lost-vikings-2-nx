@@ -198,3 +198,17 @@ The extra columns are sampled using the PPU's actual per-line scroll. This
 reveals already-authored map content; it does not create new map data or make
 the guest camera travel farther. The exact BG ownership, map bounds, and
 scanline bands still need to be recovered from the current LV2 guest state.
+
+
+## Upstream applicability constraint (verified against snapshot 953078c)
+
+The WorldMirrorBand implementation explicitly documents that it applies to
+the **Mode-1 policy-dispatched 4bpp/2bpp paths**, including big-tile and mosaic
+variants, and requires `kPpuRenderFlags_NewRenderer`. Do not assume this
+covers every SNES mode or every BG renderer. The WorldClipBand has its own
+layer/reference constraints and must be checked against the active mode.
+
+This means the first runtime experiment must verify the LV2 scene is actually
+using the supported Mode-1 path and that the runtime passes
+`kPpuRenderFlags_NewRenderer`. If either condition is false, these setters
+may compile and appear configured without affecting the rendered pixels.
