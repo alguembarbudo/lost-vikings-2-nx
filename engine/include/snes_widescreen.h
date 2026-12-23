@@ -108,4 +108,33 @@ static inline void Lv2SnesVideoSetMirrorLayers(Ppu *ppu, uint8_t bg_mask)
 #endif
 }
 
+
+/*
+ * Publish live world margins for a bounded level.
+ *
+ * world_left_px/world_right_px are the number of real world pixels available
+ * immediately before native screen x=0 and after native screen x=255.
+ * The two margins share the full 86-pixel allowance (2 * 43), allowing the
+ * viewport origin to slide at level boundaries instead of wasting half the
+ * expansion as a black bar.
+ *
+ * The caller MUST derive these values from the game's actual camera position
+ * and level pixel width; do not pass guessed values or static 43/43 at edges.
+ * Call after Lv2SnesVideoBeginFrame() every frame.
+ */
+static inline void Lv2SnesVideoSetWorldMargins(Ppu *ppu,
+                                               int world_left_px,
+                                               int world_right_px)
+{
+#ifdef LV2_SNES_NATIVE_256
+    (void)world_left_px;
+    (void)world_right_px;
+    PpuSetWidescreenViewAnchor(ppu, false);
+    PpuSetExtraSideSpace(ppu, 0, 0, 0);
+#else
+    PpuSetWidescreenViewAnchor(ppu, true);
+    PpuSetExtraSideSpace(ppu, world_left_px, world_right_px, 0);
+#endif
+}
+
 #endif /* LV2_SNES_WIDESCREEN_H */
