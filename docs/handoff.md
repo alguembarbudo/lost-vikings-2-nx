@@ -108,3 +108,27 @@ cd engine; make
 ```
 
 O `.nro` gerado roda no emulador Eden (`C:\Emuladores\Switch\eden.exe`).
+
+
+## Direção visual definida (dezembro/2026)
+
+A decisão de produto é **SNES 1:1 como padrão**, atualizado para aproveitar
+o hardware do Switch. Não é um remake que mistura versões por padrão.
+
+- **SNES Original (default):** conteúdo, composição, paletas, sprites,
+  animações, HUD e comportamento fiéis à referência SNES.
+- **SNES Enhanced:** mesma identidade e mesmos assets SNES, com apresentação
+  moderna opcional (saída de alta resolução, composição GPU, escala e
+  widescreen real quando implementado).
+- **Hybrid 3D:** SNES continua como base; elementos 3D/DOS são extras
+  individuais e opcionais, habilitados somente após identificação dos
+  recursos extraídos e de sua correspondência.
+- Perfis não podem alterar física, colisões, hitboxes, scripts ou cadência da
+  simulação. Nenhum asset DOS substitui SNES automaticamente.
+- Instalação/reset de configurações deve sempre voltar a SNES Original.
+- Meta de apresentação: 60 FPS estáveis, sem acelerar a lógica original;
+  720p portátil e 1080p docked como metas de saída, com proporção preservada.
+
+Contrato detalhado e plano em `docs/visual_profiles.md`. Próxima tarefa técnica:
+inventariar as extrações SNES e DOS disponíveis localmente e montar um
+catálogo comparativo de recursos gráficos antes de integrar qualquer 3D.
