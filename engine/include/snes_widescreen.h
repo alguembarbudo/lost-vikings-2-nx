@@ -149,8 +149,11 @@ static inline void Lv2SnesVideoSetWorldMargins(Ppu *ppu,
  * measured from the game's actual map/scroll state. Do not assume all BGs
  * share the same scroll or map width.
  *
- * Call after Lv2SnesVideoBeginFrame() every frame. Requires the new PPU
- * renderer flag. This does not move the guest camera or change game logic.
+ * Call after Lv2SnesVideoBeginFrame() every frame. Requires
+ * kPpuRenderFlags_NewRenderer and currently applies only to the upstream
+ * Mode-1 policy-dispatched 4bpp/2bpp BG paths (including big-tile/mosaic).
+ * It is NOT a universal policy for every SNES video mode. This does not move
+ * the guest camera or change game logic.
  */
 static inline void Lv2SnesVideoSetWorldMirrorBand(
     Ppu *ppu, uint8_t layer, uint8_t y0, uint8_t y1,
