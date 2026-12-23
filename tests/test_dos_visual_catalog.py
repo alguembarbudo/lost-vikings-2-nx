@@ -1,0 +1,78 @@
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.dos_visual_catalog import category, dos_catalog, parse_vb
+
+
+class DosVisualCatalogTests(unittest.TestCase):
+    def test_category_is_case_insensitive(self):
+        self.assertEqual(category(".VB"), "video-fmv")
+        self.assertEqual(category(".LVL"), "level")
+        self.assertEqual(category(".SON"), "audio")
+        self.assertEqual(category(".OBJ"), "other")
+
+    def test_parse_vb_reads_siff_vbhd_fields(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "INTRO.VB"
+            data = bytearray(96)
+            data[:4] = b"SIFF"
+            offset = 12
+            data[offset:offset + 4] = b"VBHD"
+            struct.pack_into("<6HBBH", data, offset + 8,
+                             1, 320, 240, 0, 0, 1205, 8, 0, 22050)
+            path.write_bytes(data)
+
+            self.assertEqual(
+                parse_vb(path),
+                {
+                    "dims": [320, 240],
+                    "frames": 1205,
+                    "audio_rate": 22050,
+                    "format": "SIFF/VBV1",
+                },
+            )
+
+    def test_parse_vb_rejects_missing_or_truncated_header(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "bad.VB"
+            path.write_bytes(b"not a SIFF file")
+            self.assertEqual(parse_vb(path), {})
+
+            data = bytearray(24)
+            data[:4] = b"SIFF"
+            data[12:16] = b"VBHD"
+            path.write_bytes(data)
+            self.assertEqual(parse_vb(path), {})
+
+    def test_catalog_detects_mesh_extension_and_data_magic_but_skips_exe_magic(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "dos"
+            root.mkdir()
+            (root / "mesh.obj").write_bytes(b"vertex data")
+            (root / "container.dat").write_bytes(b"3DS" + bytes(64))
+            (root / "program.exe").write_bytes(b"3DS" + bytes(64))
+            (root / "INTRO.VB").write_bytes(
+                b"SIFF" + bytes(8) + b"VBHD" +
+                struct.pack("<I6HBBH", 16, 1, 320, 240, 0, 0, 100, 8, 0, 22050)
+            )
+
+            catalog = dos_catalog(str(root), None)
+            hits = catalog["mesh_scan"]["mesh_extensions_found"]
+            self.assertEqual(len(hits), 2)
+            self.assertEqual(
+                {item["file"] for item in hits},
+                {"mesh.obj", "container.dat"},
+            )
+            self.assertEqual(catalog["mesh_scan"]["files_scanned"], 2)
+
+            vb = next(item for item in catalog["entries"]
+                      if item.get("file") == "INTRO.VB")
+            self.assertEqual(vb["dims"], [320, 240])
+            self.assertEqual(vb["frames"], 100)
+            self.assertEqual(vb["audio_rate"], 22050)
+
+
+if __name__ == "__main__":
+    unittest.main()
