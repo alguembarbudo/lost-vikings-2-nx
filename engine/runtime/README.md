@@ -33,3 +33,31 @@ SNESRecomp (o jogo original recompilado) no mesmo NRO.
 ## Fallback
 
 Sem o arquivo-sinal o motor roda normalmente (visualizador LVM2).
+
+## Baseline de desempenho (Eden)
+
+Benchmark reportado em 23/12/2026, com 1200 quadros por configuração e
+calibração A/A indicando ruído de 0,1% na média:
+
+| Configuração | ms/quadro | FPS |
+|---|---:|---:|
+| `-O1` | 26,40 | 37,9 |
+| `-O2` completo | 25,22 | 39,6 |
+| **`-O3` somente no runtime SNES (restante em `-O2`)** | **23,22** | **43,1** |
+| `-O3` completo | 23,86 | 41,9 |
+
+**Decisão de build:** manter `-O3` somente nos objetos do runtime SNESRecomp e
+`-O2` no restante do motor. Nesta amostra, a configuração seletiva reduz o
+tempo médio por quadro em aproximadamente 7,9% frente ao `-O1` e 7,9%? Não:
+a comparação correta é 12,0% frente ao `-O1` (23,22 contra 26,40 ms) e 7,9%
+frente ao `-O2` completo (23,22 contra 25,22 ms). O `-O3` global ficou cerca
+de 2,8% mais lento que o `-O3` seletivo.
+
+O ranking é evidência de benchmark reportada, não resultado reproduzido por
+CI. Como os objetos SNESRecomp são gerados fora deste repositório, a receita
+local que os compila deve preservar a seleção de flags por objeto. O Makefile
+do motor, isoladamente, não demonstra quais flags foram usados na geração de
+`LV2_RUNTIME_DIR`.
+
+O próximo vetor de otimização é aumentar a cobertura AOT do código guest para
+reduzir o trabalho do interpretador, em vez de aplicar `-O3` globalmente.
