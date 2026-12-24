@@ -112,6 +112,27 @@ class EntityManifestFormatTests(unittest.TestCase):
             self.assertEqual((missing, level_count, kind_count), ({}, 0, 0))
 
 
+    def test_validate_rejects_level_file_symlink_escape(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "assets"
+            entities = root / "entities"
+            levels = root / "levels"
+            entities.mkdir(parents=True)
+            levels.mkdir()
+            (entities / "entities.txt").write_text("", encoding="ascii")
+            outside = Path(temp) / "outside.lvm2"
+            outside.write_bytes(b"not an LVM2 asset")
+            try:
+                (levels / "escape.lvm2").symlink_to(outside)
+            except (OSError, NotImplementedError):
+                self.skipTest("file symlinks are unavailable on this runner")
+
+            errors, missing, level_count, kind_count = validate(root)
+
+            self.assertTrue(any("unsafe level path" in error for error in errors))
+            self.assertEqual((missing, level_count, kind_count), ({}, 1, 0))
+
+
     def test_rejects_unknown_confidence_and_field_count(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "entities.txt"
