@@ -68,6 +68,39 @@ static void test_bad_header_and_reserved(void)
     assert(lv2_lvm2_parse(NULL, 0, &view) == LV2_LVM2_INVALID_HEADER);
 }
 
+static void put_u16(uint8_t *bytes, size_t offset, uint16_t value)
+{
+    bytes[offset] = (uint8_t)value;
+    bytes[offset + 1] = (uint8_t)(value >> 8);
+}
+
+static void test_renderer_size_limits(void)
+{
+    uint8_t bytes[24] = {0};
+    Lv2Lvm2View view;
+
+    memcpy(bytes, "LVM2", 4);
+    put_u16(bytes, 4, 24000); /* width */
+    put_u16(bytes, 6, 24000); /* height */
+    put_u16(bytes, 8, 8);     /* tile_px */
+    put_u16(bytes, 10, 3000); /* map_w */
+    put_u16(bytes, 12, 3000); /* map_h */
+    bytes[22] = 8;
+    assert(lv2_lvm2_parse(bytes, sizeof(bytes), &view) ==
+           LV2_LVM2_RENDER_SIZE_OVERFLOW);
+
+    memset(bytes, 0, sizeof(bytes));
+    memcpy(bytes, "LVM2", 4);
+    put_u16(bytes, 4, 46341);
+    put_u16(bytes, 6, 46341);
+    put_u16(bytes, 8, 46341);
+    put_u16(bytes, 10, 1);
+    put_u16(bytes, 12, 1);
+    bytes[22] = 8;
+    assert(lv2_lvm2_parse(bytes, sizeof(bytes), &view) ==
+           LV2_LVM2_RENDER_SIZE_OVERFLOW);
+}
+
 static void test_truncation_trailing_and_object_limit(void)
 {
     uint8_t bytes[24 + 3 + 2 + 64 + 2 + 512 * 14 + 1];
@@ -96,6 +129,7 @@ int main(void)
 {
     test_valid_depths_and_offsets();
     test_bad_header_and_reserved();
+    test_renderer_size_limits();
     test_truncation_trailing_and_object_limit();
     puts("LVM2 host tests: OK");
     return 0;
