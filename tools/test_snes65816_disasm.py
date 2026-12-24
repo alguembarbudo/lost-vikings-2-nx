@@ -172,4 +172,6 @@ for opcode, mode, size, operand in (
     assert (ins.op,ins.mode,len(ins.raw),ins.operand)==(
         {0x5D:"EOR",0x5E:"LSR",0x5F:"EOR"}[opcode],mode,size,operand
     ),(hex(opcode),ins.op,ins.mode,len(ins.raw),ins.operand)
+    if opcode == 0x5F:
+        assert ins.target is None, "data long,X operand must not be treated as a control-flow target"
 print("PASS: EOR/LSR abs,X and EOR long,X modes")
