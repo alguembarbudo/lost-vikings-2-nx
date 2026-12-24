@@ -120,6 +120,9 @@ def read_level_kinds(path):
         or height != map_h * tile_px
     ):
         raise ValueError("inconsistent LVM2 dimensions")
+    # Match the runtime's signed-int pixel indexing limit.
+    if width * height > 0x7FFFFFFF:
+        raise ValueError("LVM2 size overflow")
     need = 24 + colors * 3 + map_w * map_h * 2 + bg_w * bg_h * 2
     need += tile_count * tile_px * tile_px
     if len(data) < need + 2:
