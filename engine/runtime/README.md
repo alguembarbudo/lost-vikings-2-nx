@@ -97,6 +97,11 @@ A telemetria leve de desempenho fica ligada por padrão
 - `present`: upload da textura e apresentação SDL;
 - `loop`: tempo total do loop, incluindo eventos/input;
 - `fps`: taxa efetiva da janela medida.
+- a cada intervalo, uma linha `guest` mostra a divisão incremental dos ciclos
+  S-CPU entre interpretador, código AOT e ciclos ociosos/replay, além de
+  instruções interpretadas, tier-downs e ciclos interpretados do SA-1.
+  A leitura usa os contadores sempre ativos do próprio SNESRecomp; não ativa
+  profiling por opcode nem gera arquivos de coverage.
 
 As flags são aplicadas ao compilar o objeto externo `snes_runtime.c`, não
 ao Makefile da engine. Para benchmark limpo, manter `RT_PPU_TRACE=0`;
