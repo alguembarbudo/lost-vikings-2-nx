@@ -72,6 +72,10 @@ bool lv_presentation_camera_view(int output_width, int output_height,
                                  int zoom, LvAspectMode aspect_mode,
                                  int *view_width, int *view_height);
 
+/* Clamp the camera while retaining sprite margins at level edges. */
+int lv_presentation_camera_clamp(int camera, int level_extent, int view_extent,
+                                 int margin_before, int margin_after);
+
 #ifdef __cplusplus
 }
 #endif
