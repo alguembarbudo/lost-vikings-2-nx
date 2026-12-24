@@ -92,6 +92,12 @@
 - Esses resultados comprovam **build/link ARM64 real com devkitA64 + libnx + SDL2** e publicação do NRO. Não comprovam boot, controles, cutscene, áudio ou gameplay no Eden/Switch real; essa rodada ainda depende de execução no alvo.
 - #59 e #60 são PRs de build/integração empilhadas em cadeias diferentes; ambas continuam draft. Nenhuma foi integrada à main.
 
+## 2026-12-24 — Primeira execução Eden das duas versões buildadas
+
+- O usuário reportou que **as duas versões NRO buildadas (#59 LVM2 e #60 SNES-first/Hybrid) executaram no Eden**. Isso fecha o primeiro gate de boot/execução no emulador para ambas as cadeias.
+- Evidência: teste local reportado pelo usuário; não reproduzido por este assistente. Ainda não equivale a validação de gameplay/fidelidade completa nem a Switch físico.
+- O slow motion e a ausência de widescreen foram reportados na execução anterior; não atribuir automaticamente esses sintomas a ambas as versões sem comparação individual.
+
 ## Estado de validação no fim de 2026-12-24
 
 - PRs registradas aqui estão abertas/draft salvo indicação explícita; não assumir merge.
