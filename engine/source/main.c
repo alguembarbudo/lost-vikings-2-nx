@@ -1540,6 +1540,8 @@ static int g_paused;      /* overlay de pausa durante o jogo */
 static int g_inventory;   /* tela de inventario */
 static int g_overlay_sel;
 static LvPresentationConfig g_presentation;
+/* Prevent self-tests from persisting temporary presentation settings. */
+static int g_presentation_no_persist;
 
 /* Select the opening sequence required by the active visual profile. */
 static void request_opening(int *want_movie, int *want_snes_intro)
@@ -1930,7 +1932,10 @@ static void presentation_load(void)
 
 static void presentation_save(void)
 {
-    FILE *file = fopen(VIDEO_CONFIG_PATH, "w");
+    FILE *file;
+    if (g_presentation_no_persist)
+        return;
+    file = fopen(VIDEO_CONFIG_PATH, "w");
     if (!file)
         return;
     fprintf(file, "%u %d %d %d %d %d\n",
@@ -2513,20 +2518,21 @@ static int run_self_test(void)
         overlay_apply(OVL_MUSIC, &done, &reload, &cur);
         ST_CHECK(g_music_paused != saved_music, "overlay alterna MUSICA");
         {
-            LvPresentationProfile saved_profile = g_presentation.profile;
-            LvScaleMode saved_scale = g_presentation.scale;
+            LvPresentationConfig saved_presentation = g_presentation;
+            int saved_no_persist = g_presentation_no_persist;
+            g_presentation_no_persist = 1;
             presentation_cycle_profile();
-            ST_CHECK(g_presentation.profile != saved_profile,
+            ST_CHECK(g_presentation.profile != saved_presentation.profile,
                      "overlay troca perfil de video");
             presentation_toggle_scale();
-            ST_CHECK(g_presentation.scale != saved_scale,
+            ST_CHECK(g_presentation.scale != saved_presentation.scale,
                      "overlay troca escala de video");
             presentation_reset();
             ST_CHECK(g_presentation.profile == LV_PRESENTATION_SNES_ORIGINAL &&
                      g_presentation.scale == LV_SCALE_INTEGER,
                      "overlay restaura video SNES Original");
-            g_presentation.profile = saved_profile;
-            g_presentation.scale = saved_scale;
+            g_presentation = saved_presentation;
+            g_presentation_no_persist = saved_no_persist;
         }
         ST_CHECK(done == 0, "overlay nao sai do jogo");
         g_pause_on_menu = saved_pause;
