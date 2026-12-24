@@ -5,6 +5,10 @@
 #define LV2_LVM2_MAX_OBJECTS 512u
 #define LV2_LVM2_OBJECT_BYTES 14u
 
+#ifndef LV2_LVM2_ALLOCATION_LIMIT
+#define LV2_LVM2_ALLOCATION_LIMIT SIZE_MAX
+#endif
+
 static uint16_t read_u16(const uint8_t *data, size_t offset)
 {
     return (uint16_t)((uint16_t)data[offset] |
@@ -26,7 +30,7 @@ static int add_product(size_t *total, size_t left, size_t right)
 
 static int product_fits(size_t left, size_t right)
 {
-    return left == 0 || right <= SIZE_MAX / left;
+    return left == 0 || right <= LV2_LVM2_ALLOCATION_LIMIT / left;
 }
 
 Lv2Lvm2Result lv2_lvm2_parse(const uint8_t *data, size_t size,
