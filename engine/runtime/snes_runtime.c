@@ -69,6 +69,9 @@
 #ifndef RT_PERF_INTERVAL
 #define RT_PERF_INTERVAL 120
 #endif
+#if RT_PERF_INTERVAL < 1
+#error RT_PERF_INTERVAL must be positive
+#endif
 #define RT_FRAME_H 224
 #define RT_FRAME_PITCH (RT_FRAME_W * (int)sizeof(uint32_t))
 #define RT_FRAME_BYTES (RT_FRAME_W * RT_FRAME_H * (int)sizeof(uint32_t))
