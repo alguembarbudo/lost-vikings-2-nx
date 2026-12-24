@@ -68,13 +68,13 @@
 ### Áudio SDL e telemetria
 - [PR #35](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/35) corrige pico absoluto de amostras e contagem de callbacks não-zero; promove para int32 antes de negar INT16_MIN. Telemetria apenas, PCM/rate/channels/bridge inalterados.
 - [PR #36](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/36) sincroniza contadores e mute do callback com SDL_LockAudioDevice, copia snapshot antes de logar e fecha audio device/joystick/textura no teardown. Host CI verde; Eden continua necessário.
-- [PR #46](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/46) adiciona marcadores antes/depois de SDL_OpenAudioDevice, RtlSetAudioOutputRate e SDL_PauseAudioDevice para localizar fase de startup; diagnóstico não prova áudio saudável por si só.
+- [PR #46](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/46) adiciona marcadores antes/depois de SDL_OpenAudioDevice, RtlSetAudioOutputRate e SDL_PauseAudioDevice; também zera telemetria na reentrada, remove log imediatamente apagado e inicializa estado de mute antes de liberar callback. Push e PR CI #51586852191/#51586863686 5/5; diagnóstico não prova áudio saudável por si só e runtime Switch ainda precisa devkitA64/Eden.
 
 ### Formatos e validação de loaders
 - [PR #56](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/56) consolida a segurança do renderer LVM2: área de pixels limitada a `INT_MAX` por causa dos índices `int`, alocações checadas contra `size_t`, pixels não transparentes verificados contra a paleta, offsets do parser reutilizados no renderer e cálculos de tilemap em `size_t`. CI #51586158747 7/7, incluindo parser C nativo/limite 32-bit simulado, Python Linux/Windows e `main-syntax`. #55 está supersedido; não integrar ambos.
 - [PR #49](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/49) endurece validator Python LVM2: bpp 4/8, reserved zero, dimensões/paleta, tabela de objetos exata, truncamento/trailing e máximo 512 objetos. CI host 5/5.
 - [PR #50](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/50) adiciona parser C LVM2 puro, sem SDL, antes da alocação/renderização; nível inválido passa a ser rejeitado em vez de carregar silenciosamente sem objetos. Testes C host; CI 6/6.
-- [PR #52](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/52) alinha o reader de kinds ao contrato LVM2: tabela completa, limite `INT_MAX` e índices de tile contra paleta. CI anterior 5/5; nova rodada após a checagem de paleta ainda pendente no último estado consultado.
+- [PR #52](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/52) alinha o reader de kinds ao contrato LVM2: tabela completa, limite `INT_MAX` e índices de tile contra paleta. Push e PR CI #51586557170/#51586564162 5/5.
 - [PR #53](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/53) valida LSP2/LFT2/TXT2 antes de consumir payload; também limita `height * frames` de LSP2 para caber no `int` da dimensão SDL. CI #51586317193 8/8, incluindo `engine-assets-host` e `main-syntax`.
 - [PR #55](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/55) foi uma implementação paralela de limites de LVM2/paleta. A checagem de paleta foi portada para #56; #55 está marcado supersedida e não deve ser integrada junto com #56.
 - [PR #51](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/51) corrige métrica de comparação widescreen: delta por canal RGB, não só luminância, para não ignorar diferenças saturadas pequenas. CI 6/6; métrica não substitui revisão visual.
@@ -88,7 +88,7 @@
 
 - PRs registradas aqui estão abertas/draft salvo indicação explícita; não assumir merge.
 - CI host verde em #14/#53/#55 conforme runs citados nos PRs; vários outros PRs reportam seus próprios runs host verdes. Ver o PR/workflow para head exato.
-- Heads atuais auditados: #53 8/8, #56 7/7, #57 6/6; #52 recebeu nova checagem de paleta e sua CI ainda estava rodando no último registro. #55 e #31 permanecem abertos como referências supersedidas, sem merge.
+- Heads atuais auditados: #46 5/5, #52 5/5, #53 8/8, #56 7/7, #57 6/6; push e pull_request verdes nos heads consultados. #55 e #31 permanecem abertos como referências supersedidas, sem merge.
 - devkitA64/NRO/Eden seguem sem validação nesta rodada. A simulação de teto `size_t` 32-bit no #56 é apenas teste de portabilidade; o Switch devkitA64 é AArch64/LP64. O limite relevante do renderer no alvo é o índice `int` assinado, não um `size_t` de 32 bits.
 - **CI host ≠ build devkitA64 ≠ NRO no Eden ≠ fidelidade de gameplay.** Manter esses níveis de evidência separados.
 - Capturas BMP/framedump, ROM, assets SNES/DOS, WAV, binários e análise bruta permanecem locais/privados; o repo público contém código, testes, documentação e manifestos de metadados permitidos.
