@@ -75,11 +75,25 @@ def validate_content(root, strict_entities=False):
         windows_rel = PureWindowsPath(filename)
         if (
             not filename
+            or not posix_rel.parts
             or "\\" in filename
             or posix_rel.is_absolute()
             or windows_rel.is_absolute()
             or windows_rel.drive
             or windows_rel.root
+            or any(
+                ord(char) < 32 or char in '<>:"|?*'
+                for part in posix_rel.parts
+                for char in part
+            )
+            or any(part.endswith((".", " ")) for part in posix_rel.parts)
+            or any(
+                part.split(".", 1)[0].upper()
+                in {"CON", "PRN", "AUX", "NUL",
+                    *(f"COM{i}" for i in range(1, 10)),
+                    *(f"LPT{i}" for i in range(1, 10))}
+                for part in posix_rel.parts
+            )
             or ".." in posix_rel.parts
             or ".." in windows_rel.parts
         ):
