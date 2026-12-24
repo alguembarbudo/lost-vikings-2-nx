@@ -90,8 +90,9 @@ def dos_catalog(dos, extract):
     entries = []
     summary = {}
     exts = {}
-    mesh_hits = []
+    mesh_hits = {}
     scanned = 0
+    file_errors = []
 
     def add(e):
         entries.append(e)
@@ -105,58 +106,98 @@ def dos_catalog(dos, extract):
     for path in sorted(files):
         rel = os.path.relpath(path, dos).replace("\\", "/")
         ext = os.path.splitext(path)[1].lower()
-        size = os.path.getsize(path)
+        try:
+            size = os.path.getsize(path)
+        except OSError as exc:
+            size = 0
+            file_errors.append("%s: stat: %s" % (rel, exc))
         e = exts.setdefault(ext or "(sem ext)", {"count": 0, "bytes": 0})
         e["count"] += 1
         e["bytes"] += size
         if ext in MESH_EXT:
-            mesh_hits.append({"file": rel, "why": "extensao de malha 3D"})
+            mesh_hits.setdefault(rel, []).append("extensao de malha 3D")
         if ext not in SKIP_MAGIC_EXT and size < 64 * 1024 * 1024:
-            scanned += 1
-            with open(path, "rb") as f:
-                head = f.read(64)
-            for magic, label in MESH_MAGIC:
-                if head.startswith(magic):
-                    mesh_hits.append({"file": rel, "why": "magic %s (%s)" % (magic, label)})
+            try:
+                with open(path, "rb") as f:
+                    head = f.read(64)
+                scanned += 1
+                for magic, label in MESH_MAGIC:
+                    if head.startswith(magic):
+                        mesh_hits.setdefault(rel, []).append(
+                            "magic %s (%s)" % (magic.decode("ascii"), label)
+                        )
+            except OSError as exc:
+                file_errors.append("%s: magic scan: %s" % (rel, exc))
         cat = category(ext)
         if cat in ("video-fmv", "level", "image") or rel.endswith(("DATA.DAT", "STUBBY.DAT")):
             info = {"id": "dos.%s.%s" % (cat, rel.replace("/", ".").replace(" ", "_")),
                     "origin": "dos", "category": cat, "status": "available",
-                    "file": rel, "bytes": size, "sha1_12": sha1_short(path),
+                    "file": rel, "bytes": size, "sha1_12": None,
                     "extension": ext}
+            try:
+                info["sha1_12"] = sha1_short(path)
+            except OSError as exc:
+                info["read_error"] = "sha1: %s" % exc
+                file_errors.append("%s: sha1: %s" % (rel, exc))
             if ext == ".vb":
-                info.update(parse_vb(path))
+                try:
+                    info.update(parse_vb(path))
+                except OSError as exc:
+                    info["read_error"] = (info.get("read_error", "") + "; VB header: %s" % exc).strip("; ")
+                    file_errors.append("%s: VB header: %s" % (rel, exc))
             add(info)
 
     # .LVL: diretorio nomeado (MAPD/MOBD/CPLC/BOXD/RECD)
     lvl_chunks = {}
     lvl_count = 0
     lvl_dos_win = {}
+    lvl_errors = []
+    lvl_files = {}
+    for sub in ("DOS", "WIN95"):
+        folder = os.path.join(dos, sub)
+        if not os.path.isdir(folder):
+            continue
+        try:
+            names = sorted(n for n in os.listdir(folder) if n.lower().endswith(".lvl"))
+        except OSError as exc:
+            lvl_errors.append("%s/: %s" % (sub, exc))
+            continue
+        lvl_files[sub] = names
+        lvl_count += len(names)
+
     try:
         da = load_dos_audio()
-        for sub in ("DOS", "WIN95"):
+    except Exception as exc:  # preserva o restante do catalogo se o parser nao carregar
+        da = None
+        lvl_errors.append("parser .LVL: %s" % exc)
+
+    if da:
+        for sub, names in lvl_files.items():
             folder = os.path.join(dos, sub)
-            if not os.path.isdir(folder):
-                continue
-            for name in sorted(os.listdir(folder)):
-                if not name.lower().endswith(".lvl"):
+            for name in names:
+                try:
+                    with open(os.path.join(folder, name), "rb") as f:
+                        info = da.parse_lvl(f.read())
+                except Exception as exc:  # um arquivo ruim nao deve esconder os niveis seguintes
+                    lvl_errors.append("%s/%s: %s" % (sub, name, exc))
                     continue
-                lvl_count += 1
-                info = da.parse_lvl(open(os.path.join(folder, name), "rb").read())
                 for cid in info["chunks"]:
                     lvl_chunks[cid] = lvl_chunks.get(cid, 0) + 1
-        dos_dir = os.path.join(dos, "DOS")
-        win_dir = os.path.join(dos, "WIN95")
-        if os.path.isdir(dos_dir) and os.path.isdir(win_dir):
-            names = sorted(n for n in os.listdir(dos_dir) if n.lower().endswith(".lvl"))
-            same_names = names == sorted(n for n in os.listdir(win_dir) if n.lower().endswith(".lvl"))
+
+    dos_dir = os.path.join(dos, "DOS")
+    win_dir = os.path.join(dos, "WIN95")
+    if "DOS" in lvl_files and "WIN95" in lvl_files:
+        try:
+            names = lvl_files["DOS"]
+            same_names = names == lvl_files["WIN95"]
             identical = sum(1 for n in names
                             if os.path.isfile(os.path.join(win_dir, n)) and
                             sha1_short(os.path.join(dos_dir, n)) == sha1_short(os.path.join(win_dir, n)))
             lvl_dos_win = {"same_names": same_names, "compared": len(names),
                            "identical": identical}
-    except Exception as exc:  # nao falha o catalogo inteiro por causa do parser
-        lvl_chunks = {"erro": str(exc)}
+        except OSError as exc:
+            lvl_errors.append("comparacao DOS/WIN95: %s" % exc)
+    lvl_error = "; ".join(lvl_errors) if lvl_errors else None
 
     # extracao de midia (WAV por pasta + sheets PNG do FMV)
     if extract and os.path.isdir(extract):
@@ -184,13 +225,23 @@ def dos_catalog(dos, extract):
         "origin": "dos",
         "entries": entries,
         "summary": summary,
+        "file_errors": file_errors,
         "extensions": dict(sorted(exts.items(), key=lambda kv: -kv[1]["count"])),
-        "mesh_scan": {"mesh_extensions_found": mesh_hits, "files_scanned": scanned,
+        "mesh_scan": {"mesh_extensions_found": [
+                          {"file": name, "why": "; ".join(reasons)}
+                          for name, reasons in sorted(mesh_hits.items())
+                      ], "files_scanned": scanned,
                       "verdict": "nenhuma geometria 3D identificada" if not mesh_hits
                       else "possivel geometria 3D: revisar"},
         "levels": {"count": lvl_count, "chunk_presence": lvl_chunks,
-                   "dos_vs_win95": lvl_dos_win},
+                   "dos_vs_win95": lvl_dos_win, "error": lvl_error},
     }
+
+
+def write_json(cat, path):
+    """Write the catalog JSON and close the file deterministically."""
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(cat, f, indent=1, ensure_ascii=False)
 
 
 def write_markdown(cat, path):
@@ -206,6 +257,8 @@ def write_markdown(cat, path):
               "- Presenca de blocos: " + ", ".join(
                   "%s=%d" % (k, v) for k, v in sorted(cat["levels"]["chunk_presence"].items())),
               "- DOS vs WIN95: %s." % json.dumps(cat["levels"]["dos_vs_win95"]),
+              "- Erro ao ler .LVL: %s." % (cat["levels"].get("error") or "nenhum"),
+              "- Erros isolados de arquivo: %d." % len(cat.get("file_errors", [])),
               "", "## Entradas visuais", "",
               "| ID | Categoria | Formato | Dimensoes | Frames | Arquivo | sha1(12) |",
               "| --- | --- | --- | --- | ---: | --- | --- |"]
@@ -218,7 +271,8 @@ def write_markdown(cat, path):
               "| Ext | Arquivos | MB |", "| --- | ---: | ---: |"]
     for ext, v in cat["extensions"].items():
         lines.append("| `%s` | %d | %.1f |" % (ext, v["count"], v["bytes"] / 1048576))
-    open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 def main():
@@ -232,7 +286,7 @@ def main():
         sys.exit("instalacao DOS nao encontrada: %s" % args.dos)
     cat = dos_catalog(args.dos, args.extract)
     os.makedirs(os.path.dirname(os.path.abspath(args.json)), exist_ok=True)
-    json.dump(cat, open(args.json, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    write_json(cat, args.json)
     write_markdown(cat, args.md)
     print("catalogo DOS: %d entradas, 3D=%s -> %s / %s" % (
         len(cat["entries"]), cat["mesh_scan"]["verdict"], args.json, args.md))
