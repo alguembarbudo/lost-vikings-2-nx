@@ -103,6 +103,15 @@ class EngineFormatTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "too many LVM2 objects"):
                 read_level_kinds(path)
 
+    def test_entity_manifest_lvm2_reader_rejects_invalid_palette_index(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "test.lvm2"
+            data = bytearray(self._minimal_lvm2())
+            data[24 + 3 + 2] = 1
+            path.write_bytes(data)
+            with self.assertRaisesRegex(ValueError, "invalid LVM2 tile palette index"):
+                read_level_kinds(path)
+
     def test_entity_manifest_lvm2_reader_rejects_renderer_index_overflow(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "test.lvm2"
