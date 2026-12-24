@@ -49,7 +49,12 @@ def validate_lvm2(data):
 def validate_lsp2(data):
     if len(data) < 12 or data[:4] != b"LSP2":
         return "invalid LSP2 header"
-    width, height, frames, _reserved = struct.unpack_from("<4H", data, 4)
+    width, height, frames, reserved = struct.unpack_from("<4H", data, 4)
+    if reserved != 0:
+        return "invalid LSP2 reserved word"
+    # Runtime passes height * frames to SDL_CreateTexture as a signed int.
+    if height * frames > 0x7FFFFFFF:
+        return "inconsistent or truncated LSP2 payload"
     need = 12 + width * height * frames * 4
     if not width or not height or not frames or len(data) != need:
         return "inconsistent or truncated LSP2 payload"
@@ -59,9 +64,11 @@ def validate_lsp2(data):
 def validate_lft2(data):
     if len(data) < 12 or data[:4] != b"LFT2":
         return "invalid LFT2 header"
-    width, height, glyphs, _reserved = struct.unpack_from("<4H", data, 4)
+    width, height, glyphs, reserved = struct.unpack_from("<4H", data, 4)
+    if reserved != 0:
+        return "invalid LFT2 reserved word"
     need = 12 + width * height * glyphs * 4
-    if not width or not height or not glyphs or len(data) != need:
+    if width != 8 or height != 8 or not glyphs or len(data) != need:
         return "inconsistent or truncated LFT2 payload"
     return None
 
@@ -101,7 +108,7 @@ def self_test():
     assert validate_lvm2(lvm) is None
     lsp = b"LSP2" + struct.pack("<4H", 2, 2, 1, 0) + bytes(16)
     assert validate_lsp2(lsp) is None
-    lft = b"LFT2" + struct.pack("<4H", 2, 2, 1, 0) + bytes(16)
+    lft = b"LFT2" + struct.pack("<4H", 8, 8, 1, 0) + bytes(8 * 8 * 4)
     assert validate_lft2(lft) is None
     txt = b"TXT2" + struct.pack("<H", 1) + struct.pack("<HhhH", 7, 8, 9, 3) + b"abc"
     assert validate_txt2(txt) is None

@@ -28,6 +28,7 @@
 #include "physics.h"
 #include "abilities.h"
 #include "lvm2_format.h"
+#include "engine_asset_format.h"
 
 #define SCREEN_W 1280
 #define SCREEN_H 720
@@ -701,6 +702,7 @@ static void load_sprites(SDL_Renderer *renderer)
         size_t size = 0;
         Uint8 *data;
         Uint16 fw, fh, fc;
+        Lv2EngineAssetResult asset_result;
         SpriteStrip *s = &g_chars[g_char_count];
 
         if (strlen(g_root) + strlen("/assets/sprites/") + strlen(g_sprite_names[i]) >= sizeof(path))
@@ -709,17 +711,16 @@ static void load_sprites(SDL_Renderer *renderer)
         data = (Uint8 *)SDL_LoadFile(path, &size);
         if (!data)
             continue;
-        if (size < 12 || memcmp(data, "LSP2", 4) != 0) {
+        asset_result = lv2_engine_validate_lsp2((const uint8_t *)data, size);
+        if (asset_result != LV2_ENGINE_ASSET_OK) {
+            SDL_Log("sprite %s invalido: %s", g_sprite_names[i],
+                    lv2_engine_asset_result_string(asset_result));
             SDL_free(data);
             continue;
         }
         fw = rd16(data + 4);
         fh = rd16(data + 6);
         fc = rd16(data + 8);
-        if (fw == 0 || fh == 0 || fc == 0 || size < 12 + (size_t)fw * fh * 4 * fc) {
-            SDL_free(data);
-            continue;
-        }
         s->texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888,
                                        SDL_TEXTUREACCESS_STATIC, fw, fh * fc);
         if (s->texture) {
@@ -1205,19 +1206,22 @@ static void load_font(SDL_Renderer *renderer)
     size_t size = 0;
     Uint8 *data;
     Uint16 fw, fh, count;
+    Lv2EngineAssetResult asset_result;
 
     snprintf(path, sizeof(path), "%s/assets/font.lft2", g_root);
     data = (Uint8 *)SDL_LoadFile(path, &size);
     if (!data)
         return;
-    if (size < 12 || memcmp(data, "LFT2", 4) != 0) {
+    asset_result = lv2_engine_validate_lft2((const uint8_t *)data, size);
+    if (asset_result != LV2_ENGINE_ASSET_OK) {
+        SDL_Log("fonte invalida: %s", lv2_engine_asset_result_string(asset_result));
         SDL_free(data);
         return;
     }
     fw = rd16(data + 4);
     fh = rd16(data + 6);
     count = rd16(data + 8);
-    if (fw == 8 && fh == 8 && count > 0 && size >= 12 + (size_t)fw * fh * 4 * count) {
+    if (fw == 8 && fh == 8 && count > 0) {
         g_font = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888,
                                    SDL_TEXTUREACCESS_STATIC, fw * count, fh);
         if (g_font) {
@@ -1292,38 +1296,52 @@ static void load_texts(void)
     Uint8 *data;
     int count, i;
     size_t off;
+    Lv2EngineAssetResult asset_result;
 
     snprintf(path, sizeof(path), "%s/assets/texts.txt2", g_root);
     data = (Uint8 *)SDL_LoadFile(path, &size);
     if (!data)
         return;
-    if (size < 6 || memcmp(data, "TXT2", 4) != 0) {
+    asset_result = lv2_engine_validate_txt2((const uint8_t *)data, size);
+    if (asset_result != LV2_ENGINE_ASSET_OK) {
+        SDL_Log("textos invalidos: %s", lv2_engine_asset_result_string(asset_result));
         SDL_free(data);
         return;
     }
     count = rd16(data + 4);
-    g_texts = SDL_calloc(count, sizeof(GameText));
+    if (count == 0) {
+        SDL_free(data);
+        return;
+    }
+    g_texts = SDL_calloc((size_t)count, sizeof(GameText));
     if (!g_texts) {
         SDL_free(data);
         return;
     }
     off = 6;
-    for (i = 0; i < count && off + 8 <= size; i++) {
+    for (i = 0; i < count; i++) {
         int idx = rd16(data + off);
         int bw = (Sint16)rd16(data + off + 2);
         int bh = (Sint16)rd16(data + off + 4);
         int len = rd16(data + off + 6);
         off += 8;
-        if (off + len > size)
-            break;
         g_texts[i].index = idx;
         g_texts[i].box_w = bw;
         g_texts[i].box_h = bh;
         g_texts[i].text = SDL_malloc(len + 1);
-        if (g_texts[i].text) {
-            memcpy(g_texts[i].text, data + off, len);
-            g_texts[i].text[len] = '\0';
+        if (!g_texts[i].text) {
+            int j;
+            for (j = 0; j < g_text_count; j++)
+                SDL_free(g_texts[j].text);
+            SDL_free(g_texts);
+            g_texts = NULL;
+            g_text_count = 0;
+            SDL_free(data);
+            SDL_Log("sem memoria para texto %d", i);
+            return;
         }
+        memcpy(g_texts[i].text, data + off, len);
+        g_texts[i].text[len] = '\0';
         off += len;
         g_text_count++;
     }
