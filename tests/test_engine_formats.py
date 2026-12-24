@@ -101,6 +101,38 @@ class EngineFormatTests(unittest.TestCase):
             errors, warnings, levels, formats = validate_content(root, strict_entities=True)
             self.assertEqual((errors, warnings, levels, formats), ([], [], 1, 1))
 
+    def test_content_smoke_rejects_nonportable_and_traversal_level_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "entities").mkdir()
+            (root / "levels").mkdir()
+            (root / "entities" / "entities.txt").write_text("# empty manifest\n", encoding="ascii")
+            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\0\0"
+            payload = bytes(3) + bytes(2) + bytes(64)
+            (root / "levels" / "test.lvm2").write_bytes(header + payload + struct.pack("<H", 0))
+            (root / "levels.txt").write_text(
+                "# id\tshort\tname\tfile\twidth\theight\tnext\n"
+                "1\tbackslash\tBackslash\t..\\evil.lvm2\t8\t8\t1\n"
+                "2\tdrive\tDrive\tC:\\temp\\evil.lvm2\t8\t8\t2\n"
+                "3\tdrive-slash\tDrive slash\tC:/temp/evil.lvm2\t8\t8\t3\n"
+                "4\tparent\tParent\tlevels/../evil.lvm2\t8\t8\t4\n"
+                "5\tvalid\tValid\tlevels/test.lvm2\t8\t8\t5\n"
+                "6\tads\tADS\tlevels/test.lvm2:stream\t8\t8\t6\n"
+                "7\treserved\tReserved\tlevels/NUL.lvm2\t8\t8\t7\n"
+                "8\tbad-char\tBad char\tlevels/bad?.lvm2\t8\t8\t8\n"
+                "9\tdot\tDot\t.\t8\t8\t9\n"
+                "10\ttrailing\tTrailing\tlevels/name.lvm2.\t8\t8\t10\n",
+                encoding="utf-8",
+            )
+
+            errors, warnings, levels, formats = validate_content(root)
+            unsafe = [error for error in errors if "unsafe level path" in error]
+
+            self.assertEqual(len(unsafe), 9)
+            self.assertEqual((warnings, levels, formats), ([], 10, 1))
+            self.assertEqual(errors, unsafe)
+
+
     def test_content_smoke_rejects_duplicate_level_file(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

@@ -3,7 +3,7 @@
 import argparse
 import struct
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 # When invoked as ``python tools/content_smoke.py``, Python puts ``tools/``
 # rather than the repository root on sys.path.  Add the root so the same CLI
@@ -70,10 +70,36 @@ def validate_content(root, strict_entities=False):
     by_id = {row["id"]: row for row in rows}
     referenced = set()
     for row in rows:
-        rel = Path(row["file"])
-        if rel.is_absolute() or ".." in rel.parts:
-            errors.append(f"levels.txt:{row['line']}: unsafe level path {row['file']}")
+        filename = row["file"]
+        posix_rel = PurePosixPath(filename.replace("\\", "/"))
+        windows_rel = PureWindowsPath(filename)
+        if (
+            not filename
+            or not posix_rel.parts
+            or "\\" in filename
+            or posix_rel.is_absolute()
+            or windows_rel.is_absolute()
+            or windows_rel.drive
+            or windows_rel.root
+            or any(
+                ord(char) < 32 or char in '<>:"|?*'
+                for part in posix_rel.parts
+                for char in part
+            )
+            or any(part.endswith((".", " ")) for part in posix_rel.parts)
+            or any(
+                part.split(".", 1)[0].upper()
+                in {"CON", "PRN", "AUX", "NUL",
+                    *(f"COM{i}" for i in range(1, 10)),
+                    *(f"LPT{i}" for i in range(1, 10))}
+                for part in posix_rel.parts
+            )
+            or ".." in posix_rel.parts
+            or ".." in windows_rel.parts
+        ):
+            errors.append(f"levels.txt:{row['line']}: unsafe level path {filename}")
             continue
+        rel = Path(filename)
         if rel.as_posix() in referenced:
             errors.append(f"levels.txt:{row['line']}: duplicate level file {row['file']}")
         referenced.add(rel.as_posix())
