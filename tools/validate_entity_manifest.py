@@ -133,8 +133,15 @@ def validate(root, strict=False):
 
     manifest, manifest_errors = read_manifest(manifest_path)
     errors.extend(manifest_errors)
+    entities_root = (root / "entities").resolve()
     for kind, row in manifest.items():
-        sprite_path = root / "entities" / row["file"]
+        relative = PurePosixPath(row["file"])
+        try:
+            sprite_path = entities_root.joinpath(*relative.parts).resolve()
+            sprite_path.relative_to(entities_root)
+        except (OSError, RuntimeError, ValueError):
+            errors.append(f"kind {kind}: unsafe sprite path {row['file']!r}")
+            continue
         expected = row["width"] * row["height"] * 4
         if not sprite_path.is_file():
             errors.append(f"kind {kind}: missing sprite {sprite_path.name}")
