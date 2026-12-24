@@ -234,7 +234,10 @@ int snes_runtime_run(SDL_Renderer *renderer)
     Snes *snes;
     unsigned frames = 0;
 
-    rt_log("entrou: runtime solicitado");
+    g_audio_calls = 0;
+    g_audio_nonzero = 0;
+    g_audio_frames = 0;
+    g_audio_peak = 0;
     remove(RT_LOG_PATH);
     rt_log("entrou: runtime solicitado");
     rt_log("video: modo %s, framebuffer=%dx%d pitch=%d bytes buffer=%d bytes extra=%d/side",
@@ -307,6 +310,12 @@ int snes_runtime_run(SDL_Renderer *renderer)
     joypad_set_connected(0, 1);
     joypad_set_connected(1, 1);
 
+#ifdef LV2_WITH_RUST_OVERLAY
+    /* Initialize mute state before the audio callback can start. */
+    lv2_overlay_init(&s_overlay);
+    s_overlay_audio_enabled = lv2_overlay_audio_enabled(&s_overlay);
+#endif
+
     {
         SDL_AudioSpec want, have;
         SDL_zero(want);
@@ -315,20 +324,25 @@ int snes_runtime_run(SDL_Renderer *renderer)
         want.channels = 2;
         want.samples = 1024;
         want.callback = sdl_audio_cb;
+        rt_log("audio startup: antes SDL_OpenAudioDevice");
         s_audio_device = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
         if (s_audio_device) {
+            rt_log("audio startup: SDL_OpenAudioDevice ok (device=%u freq=%d channels=%d)",
+                   (unsigned)s_audio_device, have.freq, have.channels);
+            rt_log("audio startup: antes RtlSetAudioOutputRate");
             RtlSetAudioOutputRate(have.freq);
+            rt_log("audio startup: RtlSetAudioOutputRate ok");
+            rt_log("audio startup: antes SDL_PauseAudioDevice");
             SDL_PauseAudioDevice(s_audio_device, 0);
+            rt_log("audio startup: SDL_PauseAudioDevice ok");
             rt_log("audio: %d Hz %d canais", have.freq, have.channels);
         } else {
+            rt_log("audio startup: SDL_OpenAudioDevice falhou (%s)", SDL_GetError());
             rt_log("audio: falha (%s)", SDL_GetError());
         }
     }
 
 
-#ifdef LV2_WITH_RUST_OVERLAY
-    lv2_overlay_init(&s_overlay);
-#endif
     SDL_Joystick *joy = SDL_JoystickOpen(0);
 #ifdef LV2_WITH_RUST_OVERLAY
     uint16_t previous_mask = 0;
