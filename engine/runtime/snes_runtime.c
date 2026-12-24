@@ -54,6 +54,14 @@
 #ifndef RT_PPU_TRACE
 #define RT_PPU_TRACE 0
 #endif
+/*
+ * With RT_PPU_TRACE=1, only video mode/layer-map changes are logged by
+ * default. Add -DRT_PPU_TRACE_SCROLL=1 for scroll-change logging too; that
+ * can produce one SD write per moving frame and is for short captures only.
+ */
+#ifndef RT_PPU_TRACE_SCROLL
+#define RT_PPU_TRACE_SCROLL 0
+#endif
 /* Lightweight stage timing: one summary line per interval, not per frame. */
 #ifndef RT_PERF_TRACE
 #define RT_PERF_TRACE 1
@@ -164,9 +172,12 @@ static void rt_log_ppu_state(unsigned frame, const char *phase)
                   last_main != g_ppu->screenEnabled[0] ||
                   last_sub != g_ppu->screenEnabled[1];
         for (i = 0; i < 4; i++) {
-            if (last_bgsc[i] != g_ppu->bgXsc[i] ||
-                last_hscroll[i] != g_ppu->hScroll[i] ||
-                last_vscroll[i] != g_ppu->vScroll[i]) {
+            if (last_bgsc[i] != g_ppu->bgXsc[i]
+#if RT_PPU_TRACE_SCROLL
+                || last_hscroll[i] != g_ppu->hScroll[i]
+                || last_vscroll[i] != g_ppu->vScroll[i]
+#endif
+               ) {
                 changed = 1;
                 break;
             }
@@ -278,8 +289,8 @@ int snes_runtime_run(SDL_Renderer *renderer)
            RT_EXTRA_SPACE);
     rt_log("widescreen: BG layer mask=0x%02X (compile-time selectable)",
            (unsigned)RT_WIDESCREEN_LAYER_MASK);
-    rt_log("telemetry: ppu_trace=%d perf_trace=%d interval=%d",
-           RT_PPU_TRACE, RT_PERF_TRACE, RT_PERF_INTERVAL);
+    rt_log("telemetry: ppu_trace=%d ppu_trace_scroll=%d perf_trace=%d interval=%d",
+           RT_PPU_TRACE, RT_PPU_TRACE_SCROLL, RT_PERF_TRACE, RT_PERF_INTERVAL);
     s_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                                  SDL_TEXTUREACCESS_STREAMING, RT_FRAME_W, RT_FRAME_H);
     if (!s_texture) {
