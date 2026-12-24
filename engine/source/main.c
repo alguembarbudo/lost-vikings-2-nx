@@ -270,8 +270,17 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
 
     texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                                 SDL_TEXTUREACCESS_STATIC, width, height);
-    if (texture)
-        SDL_UpdateTexture(texture, NULL, img, width * 4);
+    if (!texture) {
+        SDL_Log("SDL_CreateTexture do nivel: %s", SDL_GetError());
+        SDL_free(img);
+        return NULL;
+    }
+    if (SDL_UpdateTexture(texture, NULL, img, width * 4) < 0) {
+        SDL_Log("SDL_UpdateTexture do nivel: %s", SDL_GetError());
+        SDL_DestroyTexture(texture);
+        SDL_free(img);
+        return NULL;
+    }
     SDL_free(img);
     info->width = width;
     info->height = height;
