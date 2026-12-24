@@ -75,7 +75,8 @@ static void sdl_audio_cb(void *userdata, Uint8 *stream, int len)
     int i;
     int16_t *s = (int16_t *)stream;
     int n = len / 2;
-    int16_t peak = 0;
+    uint32_t peak = 0;
+    int callback_nonzero = 0;
 
     (void)userdata;
     RtlRenderAudio((int16_t *)stream, len / 4, 2); /* 4 bytes por amostra estereo */
@@ -85,16 +86,19 @@ static void sdl_audio_cb(void *userdata, Uint8 *stream, int len)
     g_audio_calls++;
     g_audio_frames += (unsigned)(len / 4);
     for (i = 0; i < n; i++) {
-        int16_t v = s[i] < 0 ? (int16_t)-s[i] : s[i];
-        if (v > peak)
-            peak = v;
-        if (s[i]) {
-            g_audio_nonzero++;
-            break;
-        }
+        /* Promote before negation: abs(INT16_MIN) is 32768, not representable
+         * in int16_t, so negating it in the narrow type is undefined. */
+        int32_t sample = s[i];
+        uint32_t magnitude = sample < 0 ? (uint32_t)-sample : (uint32_t)sample;
+        if (magnitude > peak)
+            peak = magnitude;
+        if (sample)
+            callback_nonzero = 1;
     }
-    if ((unsigned)peak > g_audio_peak)
-        g_audio_peak = (unsigned)peak;
+    if (callback_nonzero)
+        g_audio_nonzero++;
+    if (peak > g_audio_peak)
+        g_audio_peak = peak;
 }
 
 static void rt_log(const char *fmt, ...)
