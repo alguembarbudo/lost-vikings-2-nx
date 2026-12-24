@@ -1033,21 +1033,6 @@ static int g_active;
 
 /* Limita a camera ao nivel, avancando margin_lo/margin_hi nas extremidades
  * para nao cortar a silhueta dos sprites. Nao mexe em posicao logica. */
-static int camera_clamp(int cam, int level, int view, int margin_lo, int margin_hi)
-{
-    int fits = level <= view;
-    int lo = fits ? 0 : -margin_lo;
-    int hi = level - view + (fits ? 0 : margin_hi);
-
-    if (hi < lo)
-        hi = lo;
-    if (cam < lo)
-        cam = lo;
-    if (cam > hi)
-        cam = hi;
-    return cam;
-}
-
 /* highest (smallest y) walkable surface in a pixel column between y0 and y1 */
 static int highest_surface(LevelInfo *lv, int px, int y0, int y1)
 {
@@ -2534,17 +2519,19 @@ static int run_self_test(void)
 
     /* margem da camera nas extremidades (silhueta inteira) */
     {
-        ST_CHECK(camera_clamp(-100, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) == -CAM_MARGIN_X,
-                 "camera avanca a margem na esquerda");
-        ST_CHECK(camera_clamp(1000, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) ==
+        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(-100, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) ==
+                 -CAM_MARGIN_X, "camera avanca a margem na esquerda");
+        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(1000, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) ==
                  512 - 426 + CAM_MARGIN_X, "camera avanca a margem na direita");
-        ST_CHECK(camera_clamp(50, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) == 50,
+        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(50, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) == 50,
                  "camera nao mexe no meio");
-        ST_CHECK(camera_clamp(-5, 512, 512, CAM_MARGIN_X, CAM_MARGIN_X) == 0,
-                 "camera sem margem quando o nivel cabe");
-        ST_CHECK(camera_clamp(-100, 224, 200, CAM_MARGIN_TOP, 0) == -CAM_MARGIN_TOP,
-                 "camera avanca a margem no topo");
-        ST_CHECK(camera_clamp(1000, 224, 200, CAM_MARGIN_TOP, 0) == 224 - 200,
+        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(-5, 512, 512, CAM_MARGIN_X, CAM_MARGIN_X) == -5,
+                 "camera preserva silhueta quando mapa e viewport coincidem");
+        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(0, 512, 640, CAM_MARGIN_X, CAM_MARGIN_X) == -64,
+                 "camera centraliza mapa menor que viewport widescreen");
+        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(-100, 224, 200, CAM_MARGIN_TOP, 0) ==
+                 -CAM_MARGIN_TOP, "camera avanca a margem no topo");
+        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(1000, 224, 200, CAM_MARGIN_TOP, 0) == 224 - 200,
                  "camera nao avanca embaixo");
     }
 
@@ -3187,14 +3174,10 @@ int main(int argc, char *argv[])
                 view_w = SCREEN_W / zoom;
                 view_h = SCREEN_H / zoom;
             }
-            if (view_w > info.width)
-                view_w = info.width;
-            if (view_h > info.height)
-                view_h = info.height;
             cam_x = g_vikings[g_active].x + PLAYER_W / 2 - view_w / 2;
             cam_y = g_vikings[g_active].y + PLAYER_H / 2 - view_h / 2;
-            cam_x = camera_clamp(cam_x, info.width, view_w, CAM_MARGIN_X, CAM_MARGIN_X);
-            cam_y = camera_clamp(cam_y, info.height, view_h, CAM_MARGIN_TOP, 0);
+            cam_x = lv_presentation_camera_clamp(cam_x, info.width, view_w, CAM_MARGIN_X, CAM_MARGIN_X);
+            cam_y = lv_presentation_camera_clamp(cam_y, info.height, view_h, CAM_MARGIN_TOP, 0);
 
             /* O mundo desenhado e a interseccao da camera com o nivel: a
              * margem nas extremidades fica preta, mas os sprites continuam
