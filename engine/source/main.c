@@ -2525,9 +2525,14 @@ static int run_self_test(void)
         request_opening(&movie, &snes);
         ST_CHECK(snes == 1 && movie == 0, "abertura SNES no perfil original");
         g_presentation.profile = LV_PRESENTATION_SNES_ENHANCED;
+        g_presentation.dos_visuals_enabled = false;
         movie = snes = 0;
         request_opening(&movie, &snes);
         ST_CHECK(snes == 1 && movie == 0, "enhanced preserva abertura SNES");
+        g_presentation.dos_visuals_enabled = true;
+        movie = snes = 0;
+        request_opening(&movie, &snes);
+        ST_CHECK(snes == 1 && movie == 0, "enhanced ignora opt-in DOS");
         g_presentation.profile = LV_PRESENTATION_HYBRID_3D;
         g_presentation.dos_visuals_enabled = false;
         movie = snes = 0;
