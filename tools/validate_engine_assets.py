@@ -105,7 +105,7 @@ def self_test():
     assert validate_lvm2(lvm) is None
     lsp = b"LSP2" + struct.pack("<4H", 2, 2, 1, 0) + bytes(16)
     assert validate_lsp2(lsp) is None
-    lft = b"LFT2" + struct.pack("<4H", 2, 2, 1, 0) + bytes(16)
+    lft = b"LFT2" + struct.pack("<4H", 8, 8, 1, 0) + bytes(8 * 8 * 4)
     assert validate_lft2(lft) is None
     txt = b"TXT2" + struct.pack("<H", 1) + struct.pack("<HhhH", 7, 8, 9, 3) + b"abc"
     assert validate_txt2(txt) is None
