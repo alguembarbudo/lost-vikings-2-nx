@@ -33,6 +33,11 @@ def sha1_short(path, limit=None):
     return h.hexdigest()[:12]
 
 
+def load_json(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
 def png_size(path):
     with open(path, "rb") as f:
         head = f.read(24)
@@ -187,7 +192,7 @@ def snes_catalog(snes, engine):
     # 2. graficos convertidos (gfx/index.json e a fonte das dimensoes)
     gfx_json = os.path.join(snes, "gfx", "index.json")
     if os.path.isfile(gfx_json):
-        data = json.load(open(gfx_json))
+        data = load_json(gfx_json)
         for a in data.get("assets", []):
             add(entry("snes.gfx.%03d" % a["index"], "gfx", fmt="%dbpp" % a.get("bpp", 4),
                       status="converted", dims=a.get("frame_px"),
@@ -198,7 +203,7 @@ def snes_catalog(snes, engine):
     # 3. niveis convertidos
     lv_json = os.path.join(snes, "levels", "index.json")
     if os.path.isfile(lv_json):
-        data = json.load(open(lv_json))
+        data = load_json(lv_json)
         for l in data.get("levels", []):
             ldir = safe_asset_path(os.path.join(snes, "levels"), l["dir"])
             prev = os.path.join(ldir, "preview.png")
@@ -236,14 +241,14 @@ def snes_catalog(snes, engine):
     if os.path.isdir(pal_dir):
         for fn in sorted(f for f in os.listdir(pal_dir) if f.endswith(".json")):
             path = os.path.join(pal_dir, fn)
-            data = json.load(open(path))
+            data = load_json(path)
             add(entry("snes.palette." + fn[:-5], "palette", path, snes, "json",
                       "converted", colors=len(data.get("colors_rgb", []))))
 
     # 6. textos (so metadados/hash: o conteudo dos textos e do jogo)
     txt_json = os.path.join(snes, "text", "texts.json")
     if os.path.isfile(txt_json):
-        data = json.load(open(txt_json))
+        data = load_json(txt_json)
         for t in data.get("entries", []):
             text = t.get("text", "")
             add(entry("snes.text.%03d" % t["index"], "text", fmt="txt",
@@ -287,34 +292,37 @@ def snes_catalog(snes, engine):
                       "engine-ready", frames=info.get("frames")))
         hud_txt = os.path.join(engine, "hud", "hud.txt")
         if os.path.isfile(hud_txt):
-            for line in open(hud_txt):
-                line = line.strip()
-                if not line or line.startswith("#"):
-                    continue
-                name, w, h, fn = line.split()[:4]
-                path = safe_asset_path(os.path.join(engine, "hud"), fn)
-                if os.path.isfile(path):
-                    add(entry("engine.hud." + name, "engine/hud", path, engine,
-                              "RGBA8888", "engine-ready", dims=(int(w), int(h))))
+            with open(hud_txt, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith("#"):
+                        continue
+                    name, w, h, fn = line.split()[:4]
+                    path = safe_asset_path(os.path.join(engine, "hud"), fn)
+                    if os.path.isfile(path):
+                        add(entry("engine.hud." + name, "engine/hud", path, engine,
+                                  "RGBA8888", "engine-ready", dims=(int(w), int(h))))
         ent_txt = os.path.join(engine, "entities", "entities.txt")
         if os.path.isfile(ent_txt):
-            kinds = [l.split("\t")[0] for l in open(ent_txt)
-                     if l.strip() and not l.startswith("#")]
+            with open(ent_txt, "r", encoding="utf-8") as f:
+                kinds = [line.split("\t")[0] for line in f
+                         if line.strip() and not line.startswith("#")]
             add(entry("engine.entities", "engine/entities", ent_txt, engine, "manifest",
                       "engine-ready", frames=len(kinds), sha1=True))
         ui_txt = os.path.join(engine, "ui", "ui.txt")
         if os.path.isfile(ui_txt):
-            for line in open(ui_txt):
-                line = line.strip()
-                if not line or line.startswith("#"):
-                    continue
-                parts = line.split("\t")
-                if len(parts) >= 4:
-                    path = safe_asset_path(os.path.join(engine, "ui"), parts[1])
-                    if os.path.isfile(path):
-                        add(entry("engine.ui." + parts[0], "engine/ui", path, engine,
-                                  "RGBA8888", "engine-ready",
-                                  dims=(int(parts[2]), int(parts[3]))))
+            with open(ui_txt, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith("#"):
+                        continue
+                    parts = line.split("\t")
+                    if len(parts) >= 4:
+                        path = safe_asset_path(os.path.join(engine, "ui"), parts[1])
+                        if os.path.isfile(path):
+                            add(entry("engine.ui." + parts[0], "engine/ui", path, engine,
+                                      "RGBA8888", "engine-ready",
+                                      dims=(int(parts[2]), int(parts[3]))))
 
     return {"version": CATALOG_VERSION, "origin": "snes", "entries": entries,
             "summary": summary}
@@ -338,7 +346,8 @@ def write_markdown(catalog, path, title):
         lines.append("| `%s` | %s | %s | %s | %s | %s | %s |" % (
             e["id"], e.get("status", ""), e.get("format", ""), dims,
             e.get("frames", ""), e.get("file", ""), e.get("sha1_12", "")))
-    open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 def main():
@@ -355,7 +364,8 @@ def main():
         cat = snes_catalog(args.snes, args.engine)
         title = "Catalogo visual SNES"
     os.makedirs(os.path.dirname(os.path.abspath(args.json)), exist_ok=True)
-    json.dump(cat, open(args.json, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    with open(args.json, "w", encoding="utf-8") as f:
+        json.dump(cat, f, indent=1, ensure_ascii=False)
     write_markdown(cat, args.md, title)
     print("catalogo %s: %d entradas -> %s / %s" % (
         args.origin, len(cat["entries"]), args.json, args.md))
