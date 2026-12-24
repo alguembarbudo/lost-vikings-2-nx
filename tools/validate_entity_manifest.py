@@ -164,7 +164,13 @@ def validate(root, strict=False):
     for level_path in sorted(levels_dir.glob("*.lvm2")):
         level_count += 1
         try:
-            kinds = read_level_kinds(level_path)
+            resolved_level = level_path.resolve()
+            resolved_level.relative_to(levels_dir)
+        except (OSError, RuntimeError, ValueError):
+            errors.append(f"unsafe level path: {level_path.name}")
+            continue
+        try:
+            kinds = read_level_kinds(resolved_level)
         except ValueError as exc:
             errors.append(f"{level_path}: {exc}")
             continue
