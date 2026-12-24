@@ -140,6 +140,7 @@ for opcode, mode, operand in (
 print("PASS: cross-checked TRB dp/abs and STA/STZ abs,X opcode modes")
 
 
+# In row $40, JMP/EOR/LSR use absolute addressing; only $4F is long.
 # Cross-check the $40/$50/$60/$70 JMP-family matrix against WDC Table 5-4:
 # $4C JMP abs, $5C JML long, $6C JMP (abs), $7C JMP (abs,X).
 for opcode, op, mode, size, operand in (
