@@ -1,5 +1,6 @@
 #include "lvm2_format.h"
 
+#include <limits.h>
 #include <string.h>
 
 #define LV2_LVM2_MAX_OBJECTS 512u
@@ -11,14 +12,19 @@ static uint16_t read_u16(const uint8_t *data, size_t offset)
                       ((uint16_t)data[offset + 1] << 8));
 }
 
+static int multiply_size(size_t left, size_t right, size_t *result)
+{
+    if (left != 0 && right > SIZE_MAX / left)
+        return 0;
+    *result = left * right;
+    return 1;
+}
+
 static int add_product(size_t *total, size_t left, size_t right)
 {
     size_t amount;
 
-    if (left != 0 && right > SIZE_MAX / left)
-        return 0;
-    amount = left * right;
-    if (amount > SIZE_MAX - *total)
+    if (!multiply_size(left, right, &amount) || amount > SIZE_MAX - *total)
         return 0;
     *total += amount;
     return 1;
@@ -30,6 +36,8 @@ Lv2Lvm2Result lv2_lvm2_parse(const uint8_t *data, size_t size,
     Lv2Lvm2View parsed;
     size_t need = 24;
     size_t tile_area;
+    size_t image_pixels;
+    size_t image_bytes;
 
     if (!data || !view || size < 24 || memcmp(data, "LVM2", 4) != 0)
         return LV2_LVM2_INVALID_HEADER;
@@ -57,6 +65,19 @@ Lv2Lvm2Result lv2_lvm2_parse(const uint8_t *data, size_t size,
         parsed.height != (uint32_t)parsed.map_h * parsed.tile_px)
         return LV2_LVM2_INCONSISTENT_DIMENSIONS;
 
+    /*
+     * The renderer stores the composed image as uint32_t pixels, while its
+     * inner-loop offsets and tile stride are signed int. Reject dimensions
+     * that would overflow either calculation before main.c allocates or
+     * indexes the image buffer.
+     */
+    tile_area = (size_t)parsed.tile_px * parsed.tile_px;
+    if (tile_area > (size_t)INT_MAX ||
+        !multiply_size(parsed.width, parsed.height, &image_pixels) ||
+        !multiply_size(image_pixels, sizeof(uint32_t), &image_bytes) ||
+        image_bytes > (size_t)INT_MAX)
+        return LV2_LVM2_RENDER_SIZE_OVERFLOW;
+
     parsed.palette_offset = 24;
     if (!add_product(&need, parsed.colors, 3))
         return LV2_LVM2_SIZE_OVERFLOW;
@@ -70,7 +91,6 @@ Lv2Lvm2Result lv2_lvm2_parse(const uint8_t *data, size_t size,
         return LV2_LVM2_SIZE_OVERFLOW;
 
     parsed.tiles_offset = need;
-    tile_area = (size_t)parsed.tile_px * parsed.tile_px;
     if (!add_product(&need, parsed.tile_count, tile_area))
         return LV2_LVM2_SIZE_OVERFLOW;
 
@@ -108,6 +128,7 @@ const char *lv2_lvm2_result_string(Lv2Lvm2Result result)
     case LV2_LVM2_INVALID_BPP: return "invalid LVM2 bpp";
     case LV2_LVM2_INVALID_RESERVED: return "invalid LVM2 reserved byte";
     case LV2_LVM2_INCONSISTENT_DIMENSIONS: return "inconsistent LVM2 dimensions";
+    case LV2_LVM2_RENDER_SIZE_OVERFLOW: return "LVM2 render size overflow";
     case LV2_LVM2_SIZE_OVERFLOW: return "LVM2 size overflow";
     case LV2_LVM2_TRUNCATED_PAYLOAD: return "truncated LVM2 payload";
     case LV2_LVM2_TOO_MANY_OBJECTS: return "too many LVM2 objects";
