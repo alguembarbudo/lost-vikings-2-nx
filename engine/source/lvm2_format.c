@@ -99,6 +99,14 @@ Lv2Lvm2Result lv2_lvm2_parse(const uint8_t *data, size_t size,
     if (!add_product(&need, parsed.tile_count, tile_area))
         return LV2_LVM2_SIZE_OVERFLOW;
 
+    {
+        size_t i;
+        for (i = parsed.tiles_offset; i < need; i++) {
+            if (data[i] != 0 && data[i] >= parsed.colors)
+                return LV2_LVM2_INVALID_PALETTE_INDEX;
+        }
+    }
+
     parsed.object_count_offset = need;
     if (need > SIZE_MAX - 2)
         return LV2_LVM2_SIZE_OVERFLOW;
@@ -132,6 +140,7 @@ const char *lv2_lvm2_result_string(Lv2Lvm2Result result)
     case LV2_LVM2_INVALID_HEADER: return "invalid LVM2 header";
     case LV2_LVM2_INVALID_BPP: return "invalid LVM2 bpp";
     case LV2_LVM2_INVALID_RESERVED: return "invalid LVM2 reserved byte";
+    case LV2_LVM2_INVALID_PALETTE_INDEX: return "invalid LVM2 tile palette index";
     case LV2_LVM2_INCONSISTENT_DIMENSIONS: return "inconsistent LVM2 dimensions";
     case LV2_LVM2_SIZE_OVERFLOW: return "LVM2 size overflow";
     case LV2_LVM2_TRUNCATED_PAYLOAD: return "truncated LVM2 payload";
