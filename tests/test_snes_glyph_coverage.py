@@ -9,18 +9,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _c_char_literals(source):
     match = re.search(
-        r"static const char GLYPH_TO_CHAR\\[\\] = \\{(.*?)\\};",
+        r"static const char GLYPH_TO_CHAR\[\] = \{(.*?)\};",
         source,
         re.DOTALL,
     )
     if not match:
         raise AssertionError("GLYPH_TO_CHAR table not found in engine/source/main.c")
-    tokens = re.findall(r"'(?:\\\\x[0-9A-Fa-f]{2}|\\\\.|[^'\\\\])'", match.group(1))
+    tokens = re.findall(r"'(?:\\x[0-9A-Fa-f]{2}|\\.|[^'\\])'", match.group(1))
     return [ast.literal_eval(token) for token in tokens]
 
 
 def _text_charset(source):
-    match = re.search(r'allowed = set\\(("(?:\\\\.|[^"\\\\])*")\\)', source)
+    match = re.search(r'allowed = set\(("(?:\\.|[^"\\])*")\)', source)
     if not match:
         raise AssertionError("text converter allowed-character set not found")
     return set(ast.literal_eval(match.group(1)))
