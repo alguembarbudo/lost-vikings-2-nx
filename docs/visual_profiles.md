@@ -55,13 +55,29 @@ A tela de vídeo deve expor, no mínimo:
 - Proporção: Original / Widescreen (quando a expansão real estiver pronta).
 - Escala: inteira / ajustar à tela.
 - Filtro: Nenhum (padrão) / opções futuras.
-- Elementos DOS/3D: desligados por padrão e configuráveis apenas quando
-  houver recursos mapeados.
+- Abertura DOS (Hybrid): desligada por padrão; a FMV DOS só é selecionada com
+  opt-in explícito no perfil Hybrid. No estado atual, este controle afeta a
+  abertura; a camada de arte DOS durante o gameplay ainda não está integrada.
 - HUD: SNES Original (padrão); alternativas futuras explicitamente opcionais.
 - Restaurar padrão: retorna ao perfil SNES Original e desativa extras.
 
 Opções ainda não implementadas devem aparecer como indisponíveis ou permanecer
 fora do menu; não devem ser exibidas como se já funcionassem.
+
+
+## Estado atual do controle DOS no runtime
+
+O item do menu de pausa é chamado **Abertura DOS** para refletir exatamente o
+comportamento já conectado. A opção é persistida em `video.cfg`, mas a escolha
+da sequência é feita durante a inicialização, antes de entrar no jogo. Portanto,
+depois de alterar o controle no menu, é necessário sair e abrir o aplicativo
+novamente para aplicar a mudança à próxima abertura.
+
+Atualmente o opt-in seleciona apenas a FMV DOS de abertura no perfil Hybrid. Ele
+ainda não substitui tiles, sprites, animações ou cenários durante as fases. Esses
+elementos devem continuar SNES até que cada recurso DOS seja identificado,
+integrado e validado individualmente. Original e Enhanced sempre mantêm a
+abertura SNES, independentemente de um valor antigo salvo no arquivo.
 
 ## Arquitetura-alvo
 
