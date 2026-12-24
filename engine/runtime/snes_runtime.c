@@ -57,6 +57,7 @@ extern Ppu *g_ppu;
 /* The allocation, SDL texture width, PPU pitch and upload pitch must agree. */
 static uint32_t s_pixels[RT_FRAME_W * RT_FRAME_H];
 static SDL_Texture *s_texture;
+static SDL_AudioDeviceID s_audio_device;
 static volatile unsigned g_audio_calls;
 static volatile unsigned g_audio_nonzero;
 static volatile unsigned g_audio_frames;
@@ -113,6 +114,14 @@ static void rt_log(const char *fmt, ...)
     va_end(ap);
     fputc('\n', f);
     fclose(f);
+}
+
+static void rt_destroy_texture(void)
+{
+    if (s_texture) {
+        SDL_DestroyTexture(s_texture);
+        s_texture = NULL;
+    }
 }
 
 /*
@@ -248,12 +257,14 @@ int snes_runtime_run(SDL_Renderer *renderer)
     f = fopen(RT_ROM_PATH, "rb");
     if (!f) {
         rt_log("ROM encontrada: NAO (%s)", RT_ROM_PATH);
+        rt_destroy_texture();
         return 1;
     }
     if (fseek(f, 0, SEEK_END) != 0 || (size = ftell(f)) <= 0 ||
         size > 8L * 1024 * 1024 || fseek(f, 0, SEEK_SET) != 0) {
         rt_log("ROM encontrada: tamanho invalido");
         fclose(f);
+        rt_destroy_texture();
         return 1;
     }
     buf = (unsigned char *)malloc((size_t)size);
@@ -261,6 +272,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
         rt_log("ROM encontrada: falha de leitura");
         free(buf);
         fclose(f);
+        rt_destroy_texture();
         return 1;
     }
     fclose(f);
@@ -274,6 +286,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
     if (verdict != kSnesRom_Ok) {
         rt_log("identidade validada: NAO (verdict %d) %s", verdict, explain);
         free(buf);
+        rt_destroy_texture();
         return 1;
     }
     rt_log("identidade validada: crc32=%s", facts.crc32_hex);
@@ -285,6 +298,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
     if (!snes) {
         rt_log("SnesInit: falhou");
         free(buf);
+        rt_destroy_texture();
         return 1;
     }
     rt_log("SnesInit: ok");
@@ -296,15 +310,15 @@ int snes_runtime_run(SDL_Renderer *renderer)
     {
         SDL_AudioSpec want, have;
         SDL_zero(want);
-        want.freq = 32000; /* taxa nativa do S-DSP: evita reamostragem */
+        want.freq = 32000; /* host target; audio bridge resamples from native 32040 Hz */
         want.format = AUDIO_S16SYS;
         want.channels = 2;
         want.samples = 1024;
         want.callback = sdl_audio_cb;
-        SDL_AudioDeviceID dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
-        if (dev) {
+        s_audio_device = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+        if (s_audio_device) {
             RtlSetAudioOutputRate(have.freq);
-            SDL_PauseAudioDevice(dev, 0);
+            SDL_PauseAudioDevice(s_audio_device, 0);
             rt_log("audio: %d Hz %d canais", have.freq, have.channels);
         } else {
             rt_log("audio: falha (%s)", SDL_GetError());
@@ -359,8 +373,12 @@ int snes_runtime_run(SDL_Renderer *renderer)
             if (pressed & 0x0008) buttons |= LV2_OVL_START;
             if (buttons) (void)lv2_overlay_input(&s_overlay, buttons);
             action = lv2_overlay_take_action(&s_overlay);
-            if (action == LV2_OVL_TOGGLE_AUDIO)
-                s_overlay_audio_enabled = lv2_overlay_audio_enabled(&s_overlay);
+            if (action == LV2_OVL_TOGGLE_AUDIO) {
+                int enabled = lv2_overlay_audio_enabled(&s_overlay);
+                if (s_audio_device) SDL_LockAudioDevice(s_audio_device);
+                s_overlay_audio_enabled = enabled;
+                if (s_audio_device) SDL_UnlockAudioDevice(s_audio_device);
+            }
             previous_mask = mask;
             if (overlay_was_open || lv2_overlay_is_open(&s_overlay)) mask = 0;
         }
@@ -446,13 +464,28 @@ int snes_runtime_run(SDL_Renderer *renderer)
         frames++;
         if (frames % 120 == 0) {
             char stats[192];
+            unsigned audio_calls, audio_nonzero, audio_frames, audio_peak;
             extern int RtlAudioDeliveryStatsJson(char *out, size_t capacity);
+            /* SDL_LockAudioDevice serializes this snapshot with the callback. */
+            if (s_audio_device) SDL_LockAudioDevice(s_audio_device);
+            audio_calls = g_audio_calls;
+            audio_nonzero = g_audio_nonzero;
+            audio_frames = g_audio_frames;
+            audio_peak = g_audio_peak;
+            if (s_audio_device) SDL_UnlockAudioDevice(s_audio_device);
             stats[0] = '\0';
             RtlAudioDeliveryStatsJson(stats, sizeof(stats));
             rt_log("quadro %u apresentado | audio: calls=%u nao-silenciosas=%u frames=%u pico=%u | %s",
-                   frames, g_audio_calls, g_audio_nonzero, g_audio_frames, g_audio_peak, stats);
+                   frames, audio_calls, audio_nonzero, audio_frames, audio_peak, stats);
         }
     }
+    /* Stop the callback before returning to the host runtime. */
+    if (s_audio_device) {
+        SDL_CloseAudioDevice(s_audio_device);
+        s_audio_device = 0;
+    }
+    if (joy) SDL_JoystickClose(joy);
+    rt_destroy_texture();
     rt_log("fim: %u quadros", frames);
     return 0;
 }
