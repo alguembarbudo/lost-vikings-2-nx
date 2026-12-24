@@ -2056,6 +2056,7 @@ static void play_snes_intro(SDL_Renderer *renderer)
                 if (ev.type == SDL_QUIT) {
                     SDL_PushEvent(&ev);
                     advance = 1;
+                    break; /* Do not re-poll the event we just re-queued. */
                 } else if (ev.type == SDL_KEYDOWN &&
                            (ev.key.keysym.sym == SDLK_SPACE ||
                             ev.key.keysym.sym == SDLK_RETURN ||
