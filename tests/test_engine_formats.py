@@ -24,8 +24,51 @@ class EngineFormatTests(unittest.TestCase):
         self.assertIsNotNone(validate_lft2(b"LFT2" + struct.pack("<4H", 2, 2, 1, 0)))
 
     def test_lvm2_rejects_inconsistent_dimensions(self):
-        data = b"LVM2" + struct.pack("<9H", 9, 8, 8, 1, 1, 1, 1, 0, 0) + b"\0\0"
+        data = b"LVM2" + struct.pack("<9H", 9, 8, 8, 1, 1, 1, 1, 0, 0) + b"\x08\x00"
         self.assertEqual(validate_lvm2(data), "inconsistent LVM2 dimensions")
+
+    @staticmethod
+    def _minimal_lvm2(bpp=8, reserved=0, objects=0, object_data=b"", trailing=b""):
+        return (
+            b"LVM2"
+            + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0)
+            + bytes((bpp, reserved))
+            + bytes(3)  # one RGB palette entry
+            + bytes(2)  # one foreground map entry
+            + bytes(64)  # one 8x8 tile
+            + struct.pack("<H", objects)
+            + object_data
+            + trailing
+        )
+
+    def test_lvm2_accepts_both_supported_bpp_values(self):
+        for bpp in (4, 8):
+            with self.subTest(bpp=bpp):
+                self.assertIsNone(validate_lvm2(self._minimal_lvm2(bpp=bpp)))
+
+    def test_lvm2_rejects_unsupported_bpp_and_reserved_byte(self):
+        self.assertEqual(
+            validate_lvm2(self._minimal_lvm2(bpp=0)),
+            "invalid LVM2 bpp",
+        )
+        self.assertEqual(
+            validate_lvm2(self._minimal_lvm2(bpp=2)),
+            "invalid LVM2 bpp",
+        )
+        self.assertEqual(
+            validate_lvm2(self._minimal_lvm2(reserved=1)),
+            "invalid LVM2 reserved byte",
+        )
+
+    def test_lvm2_rejects_truncated_object_table_and_trailing_bytes(self):
+        self.assertEqual(
+            validate_lvm2(self._minimal_lvm2(objects=1)),
+            "truncated LVM2 object table",
+        )
+        self.assertEqual(
+            validate_lvm2(self._minimal_lvm2(trailing=b"\x00")),
+            "unexpected trailing LVM2 data",
+        )
 
     def test_txt2_rejects_trailing_bytes(self):
         data = b"TXT2" + struct.pack("<H", 0) + b"unexpected"
@@ -67,7 +110,7 @@ class EngineFormatTests(unittest.TestCase):
             )
             (root / "entities" / "007.rgba").write_bytes(bytes(4))
             # Minimal valid LVM2 with one 8x8 tile and one object of kind 7.
-            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\0\0"
+            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\x08\x00"
             payload = bytes(3) + bytes(2) + bytes(64)
             obj = struct.pack("<hhhhHHH", 4, 4, 1, 1, 7, 32, 0)
             (root / "levels" / "test.lvm2").write_bytes(header + payload + struct.pack("<H", 1) + obj)
@@ -86,7 +129,7 @@ class EngineFormatTests(unittest.TestCase):
                 encoding="ascii",
             )
             (root / "entities" / "007.rgba").write_bytes(bytes(4))
-            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\0\0"
+            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\x08\x00"
             payload = bytes(3) + bytes(2) + bytes(64)
             obj = struct.pack("<hhhhHHH", 4, 4, 1, 1, 7, 32, 0)
             level = root / "levels" / "test.lvm2"
@@ -112,7 +155,7 @@ class EngineFormatTests(unittest.TestCase):
                 encoding="ascii",
             )
             (root / "entities" / "007.rgba").write_bytes(bytes(4))
-            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\0\0"
+            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\x08\x00"
             payload = bytes(3) + bytes(2) + bytes(64)
             obj = struct.pack("<hhhhHHH", 4, 4, 1, 1, 7, 32, 0)
             (root / "levels" / "test.lvm2").write_bytes(header + payload + struct.pack("<H", 1) + obj)
