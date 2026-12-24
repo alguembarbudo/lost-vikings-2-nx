@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.dos_visual_catalog import category, dos_catalog, parse_vb, write_markdown
+from tools.dos_visual_catalog import category, dos_catalog, parse_vb, write_json, write_markdown
 
 
 class DosVisualCatalogTests(unittest.TestCase):
@@ -76,6 +76,19 @@ class DosVisualCatalogTests(unittest.TestCase):
             self.assertEqual(vb["dims"], [320, 240])
             self.assertEqual(vb["frames"], 100)
             self.assertEqual(vb["audio_rate"], 22050)
+
+    def test_json_writer_round_trips_unicode_catalog_and_closes_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "nested" / "catalog.json"
+            path.parent.mkdir()
+            catalog = {"title": "nível — dragão", "entries": [{"id": "dos.ação"}]}
+
+            write_json(catalog, str(path))
+
+            raw = path.read_text(encoding="utf-8")
+            self.assertIn("nível — dragão", raw)
+            self.assertEqual(json.loads(raw), catalog)
+
 
     def test_malformed_lvl_does_not_hide_valid_levels_after_it(self):
         with tempfile.TemporaryDirectory() as temp:
