@@ -16,6 +16,7 @@
  */
 
 #include <ctype.h>
+#include <limits.h>
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1757,7 +1758,8 @@ static void movie_audio_start(const Uint8 *pcm, size_t len, int rate)
     SDL_AudioCVT cvt;
     int needed;
 
-    if (!g_audio || !pcm || !len)
+    /* SDL_AudioCVT stores source and converted lengths in signed ints. */
+    if (!g_audio || !pcm || !len || len > (size_t)INT_MAX)
         return;
     needed = SDL_BuildAudioCVT(&cvt, AUDIO_U8, 1, rate, AUDIO_S16SYS, 1, g_audio_rate);
     if (needed < 0)
@@ -1767,12 +1769,14 @@ static void movie_audio_start(const Uint8 *pcm, size_t len, int rate)
     if (!cvt.buf)
         return;
     memcpy(cvt.buf, pcm, len);
-    if (needed)
-        SDL_ConvertAudio(&cvt);
+    if (needed && (SDL_ConvertAudio(&cvt) < 0 || cvt.len_cvt < 0)) {
+        SDL_free(cvt.buf);
+        return;
+    }
     SDL_LockAudioDevice(g_audio);
     SDL_free(g_movie.pcm);
     g_movie.pcm = cvt.buf;
-    g_movie.len = needed ? cvt.len_cvt : (Uint32)len;
+    g_movie.len = needed ? (Uint32)cvt.len_cvt : (Uint32)len;
     g_movie_pos = 0;
     g_movie_active = 1;
     SDL_UnlockAudioDevice(g_audio);
@@ -2790,7 +2794,7 @@ int main(int argc, char *argv[])
     SDL_Joystick *joy;
     SDL_Event event;
     SDL_Texture *texture = NULL;
-    LevelInfo info = {0, 0};
+    LevelInfo info = {0};
     int current = 0;
     int zoom = 2;
     int cam_x = 0, cam_y = 0;
