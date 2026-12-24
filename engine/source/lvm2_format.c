@@ -24,6 +24,11 @@ static int add_product(size_t *total, size_t left, size_t right)
     return 1;
 }
 
+static int product_fits(size_t left, size_t right)
+{
+    return left == 0 || right <= SIZE_MAX / left;
+}
+
 Lv2Lvm2Result lv2_lvm2_parse(const uint8_t *data, size_t size,
                              Lv2Lvm2View *view)
 {
@@ -56,6 +61,15 @@ Lv2Lvm2Result lv2_lvm2_parse(const uint8_t *data, size_t size,
         parsed.width != (uint32_t)parsed.map_w * parsed.tile_px ||
         parsed.height != (uint32_t)parsed.map_h * parsed.tile_px)
         return LV2_LVM2_INCONSISTENT_DIMENSIONS;
+
+    /*
+     * build_level_texture() allocates one RGBA32 image and one uint16_t
+     * attribute per map cell. Check those byte counts here so a valid-looking
+     * header cannot wrap either allocation size on 32-bit Switch builds.
+     */
+    if (!product_fits((size_t)parsed.width * parsed.height, sizeof(uint32_t)) ||
+        !product_fits((size_t)parsed.map_w * parsed.map_h, sizeof(uint16_t)))
+        return LV2_LVM2_SIZE_OVERFLOW;
 
     parsed.palette_offset = 24;
     if (!add_product(&need, parsed.colors, 3))
