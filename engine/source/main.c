@@ -2489,6 +2489,22 @@ static int run_self_test(void)
     {
         int done = 0, reload = 0, cur = 0;
         int saved_pause = g_pause_on_menu, saved_paused = g_paused, saved_music = g_music_paused;
+        int saved_sel = g_overlay_sel;
+
+        g_overlay_sel = 7;
+        ST_CHECK(overlay_key(SDLK_a) == OVL_DOS_VISUALS,
+                 "overlay seleciona opcao ABERTURA DOS");
+        g_overlay_sel = 8;
+        ST_CHECK(overlay_key(SDLK_a) == OVL_SCALE,
+                 "overlay mantem ESCALA apos ABERTURA DOS");
+        g_overlay_sel = 9;
+        ST_CHECK(overlay_key(SDLK_a) == OVL_DEFAULTS,
+                 "overlay mantem RESTAURAR VIDEO apos ESCALA");
+        g_overlay_sel = 10;
+        ST_CHECK(overlay_key(SDLK_a) == OVL_QUIT,
+                 "overlay mantem SAIR no ultimo item");
+        g_overlay_sel = saved_sel;
+
         g_paused = 1;
         overlay_apply(OVL_RESUME, &done, &reload, &cur);
         ST_CHECK(g_paused == 0, "overlay CONTINUAR despausa");
