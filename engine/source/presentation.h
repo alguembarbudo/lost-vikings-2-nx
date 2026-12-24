@@ -28,6 +28,11 @@ typedef enum {
     LV_FILTER_LINEAR = 1
 } LvFilterMode;
 
+typedef enum {
+    LV_OPENING_SNES = 0,
+    LV_OPENING_DOS_FMV = 1
+} LvOpeningMode;
+
 typedef struct {
     unsigned int version;
     LvPresentationProfile profile;
@@ -52,6 +57,9 @@ void lv_presentation_config_sanitize(LvPresentationConfig *config);
 
 /* DOS-derived visual assets are only eligible in Hybrid and when enabled. */
 bool lv_presentation_allows_dos_visuals(const LvPresentationConfig *config);
+
+/* DOS FMV is used only when Hybrid visuals are explicitly enabled. */
+LvOpeningMode lv_presentation_opening_mode(const LvPresentationConfig *config);
 
 /* SNES Original always forces nearest-neighbor sampling. */
 LvFilterMode lv_presentation_effective_filter(

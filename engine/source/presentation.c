@@ -45,6 +45,13 @@ bool lv_presentation_allows_dos_visuals(const LvPresentationConfig *config)
            config->dos_visuals_enabled;
 }
 
+LvOpeningMode lv_presentation_opening_mode(const LvPresentationConfig *config)
+{
+    return lv_presentation_allows_dos_visuals(config)
+               ? LV_OPENING_DOS_FMV
+               : LV_OPENING_SNES;
+}
+
 LvFilterMode lv_presentation_effective_filter(
     const LvPresentationConfig *config)
 {

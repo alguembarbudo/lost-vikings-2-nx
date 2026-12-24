@@ -30,7 +30,8 @@ retorna a **SNES Original**.
    dependem do perfil visual.
 2. **SNES é a fonte de verdade.** Assets DOS não substituem automaticamente
    recursos SNES. Cada substituição exige identificação, comparação e opção
-   explícita.
+   explícita. A abertura SNES permanece padrão em Original e Enhanced; Hybrid
+   só usa FMV DOS quando o toggle de conteúdo DOS está explicitamente ligado.
 3. **Sem 3D inventado.** Só habilitar modelos/elementos 3D quando os arquivos
    extraídos e sua semântica estiverem identificados. Não converter sprites em
    modelos falsos nem afirmar que o DOS contém um recurso sem evidência.
