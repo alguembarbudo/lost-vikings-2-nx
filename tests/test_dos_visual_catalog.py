@@ -121,6 +121,9 @@ class DosVisualCatalogTests(unittest.TestCase):
             self.assertEqual(good_entry["dims"], [320, 240])
             self.assertEqual(good_entry["frames"], 100)
             self.assertEqual(len(catalog["file_errors"]), 2)
+            report = Path(temp) / "catalog.md"
+            write_markdown(catalog, str(report))
+            self.assertIn("Erros isolados de arquivo: 2.", report.read_text(encoding="utf-8"))
 
     def test_malformed_lvl_does_not_hide_valid_levels_after_it(self):
         with tempfile.TemporaryDirectory() as temp:
