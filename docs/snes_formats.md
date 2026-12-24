@@ -117,6 +117,7 @@ Antes de compor a imagem, o parser C valida o arquivo completo:
 - a área em pixels não pode exceder `INT_MAX`, pois os offsets e limites dos
   loops do renderer ainda usam `int` assinado;
 - os tamanhos dos buffers RGBA32 e dos atributos precisam caber em `size_t`;
+- cada pixel de tile não transparente deve referenciar uma entrada existente da paleta;
 - a seção final de objetos é obrigatória, tem `u16` de contagem, no máximo 512
   entradas de 14 bytes, e não pode ter truncamento nem bytes sobrando.
 
