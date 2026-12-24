@@ -68,6 +68,19 @@ def read_manifest(path):
             or posix_path.is_absolute()
             or windows_path.is_absolute()
             or bool(windows_path.drive)
+            or any(
+                ord(char) < 32 or char in '<>:"|?*'
+                for part in posix_path.parts
+                for char in part
+            )
+            or any(part.endswith((".", " ")) for part in posix_path.parts)
+            or any(
+                part.split(".", 1)[0].upper()
+                in {"CON", "PRN", "AUX", "NUL",
+                    *(f"COM{i}" for i in range(1, 10)),
+                    *(f"LPT{i}" for i in range(1, 10))}
+                for part in posix_path.parts
+            )
             or ".." in posix_path.parts
             or ".." in windows_path.parts
         ):
