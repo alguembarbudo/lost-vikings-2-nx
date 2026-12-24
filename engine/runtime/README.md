@@ -85,9 +85,11 @@ reduzir o trabalho do interpretador, em vez de aplicar `-O3` globalmente.
 O trace detalhado dos registradores PPU é **opt-in**:
 - padrão: `RT_PPU_TRACE=0`, sem leituras/comparações e gravações do trace no loop;
 - diagnóstico curto: recompilar o objeto externo `snes_runtime.o` com
-  `-DRT_PPU_TRACE=1`;
-- não usar o trace PPU ligado para medir FPS: alterações de scroll podem
-  gerar escrita no SD em praticamente todo quadro.
+  `-DRT_PPU_TRACE=1`; por padrão, isso registra mudanças de modo/mapa sem
+  escrever uma linha a cada alteração de scroll;
+- diagnóstico de scroll: adicionar também `-DRT_PPU_TRACE_SCROLL=1`, somente
+  para capturas curtas; scroll contínuo pode gerar escrita no SD a cada quadro;
+- não usar trace PPU/scroll ligado para medir FPS.
 
 A telemetria leve de desempenho fica ligada por padrão
 (`RT_PERF_TRACE=1`) e grava uma linha por 120 quadros com médias por quadro:
