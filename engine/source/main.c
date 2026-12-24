@@ -2519,19 +2519,19 @@ static int run_self_test(void)
 
     /* margem da camera nas extremidades (silhueta inteira) */
     {
-        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(-100, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) ==
+        ST_CHECK(lv_presentation_camera_clamp(-100, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) ==
                  -CAM_MARGIN_X, "camera avanca a margem na esquerda");
-        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(1000, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) ==
+        ST_CHECK(lv_presentation_camera_clamp(1000, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) ==
                  512 - 426 + CAM_MARGIN_X, "camera avanca a margem na direita");
-        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(50, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) == 50,
+        ST_CHECK(lv_presentation_camera_clamp(50, 512, 426, CAM_MARGIN_X, CAM_MARGIN_X) == 50,
                  "camera nao mexe no meio");
-        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(-5, 512, 512, CAM_MARGIN_X, CAM_MARGIN_X) == -5,
+        ST_CHECK(lv_presentation_camera_clamp(-5, 512, 512, CAM_MARGIN_X, CAM_MARGIN_X) == -5,
                  "camera preserva silhueta quando mapa e viewport coincidem");
-        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(0, 512, 640, CAM_MARGIN_X, CAM_MARGIN_X) == -64,
+        ST_CHECK(lv_presentation_camera_clamp(0, 512, 640, CAM_MARGIN_X, CAM_MARGIN_X) == -64,
                  "camera centraliza mapa menor que viewport widescreen");
-        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(-100, 224, 200, CAM_MARGIN_TOP, 0) ==
+        ST_CHECK(lv_presentation_camera_clamp(-100, 224, 200, CAM_MARGIN_TOP, 0) ==
                  -CAM_MARGIN_TOP, "camera avanca a margem no topo");
-        ST_CHECK(lv_presentation_lv_presentation_camera_clamp(1000, 224, 200, CAM_MARGIN_TOP, 0) == 224 - 200,
+        ST_CHECK(lv_presentation_camera_clamp(1000, 224, 200, CAM_MARGIN_TOP, 0) == 224 - 200,
                  "camera nao avanca embaixo");
     }
 
