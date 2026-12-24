@@ -140,19 +140,23 @@ for opcode, mode, operand in (
 print("PASS: cross-checked TRB dp/abs and STA/STZ abs,X opcode modes")
 
 
+# In row $40, JMP/EOR/LSR use absolute addressing; only $4F is long.
 # Cross-check the $40/$50/$60/$70 JMP-family matrix against WDC Table 5-4:
-// $4C JMP abs, $5C JML long, $6C JMP (abs), $7C JMP (abs,X).
-for opcode, mode, size, operand in (
-    (0x4C, "abs", 3, "$9032"),
-    (0x5C, "long", 4, "$12:9032"),
-    (0x6C, "absind", 3, "($9032)"),
-    (0x7C, "absxind", 3, "($9032,X)"),
+# $4C JMP abs, $5C JML long, $6C JMP (abs), $7C JMP (abs,X).
+for opcode, op, mode, size, operand in (
+    (0x4C, "JMP", "abs", 3, "$9032"),
+    (0x4D, "EOR", "abs", 3, "$9032"),
+    (0x4E, "LSR", "abs", 3, "$9032"),
+    (0x4F, "EOR", "long", 4, "$12:9032"),
+    (0x5C, "JML", "long", 4, "$12:9032"),
+    (0x6C, "JMP", "absind", 3, "($9032)"),
+    (0x7C, "JMP", "absxind", 3, "($9032,X)"),
 ):
     image=bytearray(0x8000); image[0]=opcode
     image[1:4]=bytes([0x32,0x90,0x12])
     ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
     assert (ins.op,ins.mode,len(ins.raw),ins.operand)==(
-        "JMP" if opcode!=0x5C else "JML",mode,size,operand
+        op,mode,size,operand
     ),(hex(opcode),ins.op,ins.mode,len(ins.raw),ins.operand)
 print("PASS: JMP/JML absolute, long, indirect, and indexed-indirect modes")
 
@@ -168,4 +172,29 @@ for opcode, mode, size, operand in (
     assert (ins.op,ins.mode,len(ins.raw),ins.operand)==(
         {0x5D:"EOR",0x5E:"LSR",0x5F:"EOR"}[opcode],mode,size,operand
     ),(hex(opcode),ins.op,ins.mode,len(ins.raw),ins.operand)
+    if opcode in (0x5D,0x5E,0x5F):
+        assert ins.target is None, "data addressing operand must not be treated as a control-flow target"
+
+# Long absolute data access must not create CFG targets; JML/JSL do.
+for opcode, op, mode, target in (
+    (0x4F, "EOR", "long", None),
+    (0x22, "JSL", "long", (0x12,0x9032)),
+    (0x5C, "JML", "long", (0x12,0x9032)),
+):
+    image=bytearray(0x8000); image[0]=opcode
+    image[1:4]=bytes([0x32,0x90,0x12])
+    ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+    assert (ins.op,ins.mode,ins.target)==(op,mode,target),(
+        hex(opcode),ins.op,ins.mode,ins.target
+    )
+print("PASS: only long JML/JSL create absolute long control-flow targets")
+
+# PER uses a relative displacement to push a computed address, not branch.
+image=bytearray(0x8000); image[0]=0x62
+image[1:3]=bytes([0x32,0x90])
+ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+assert (ins.op,ins.mode,ins.target,ins.flow)==("PER","rel16",None,"next"),(
+    ins.op,ins.mode,ins.target,ins.flow
+)
+print("PASS: PER rel16 operand is not a control-flow target")
 print("PASS: EOR/LSR abs,X and EOR long,X modes")

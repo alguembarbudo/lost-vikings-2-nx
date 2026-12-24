@@ -29,7 +29,7 @@ sig indx sig sr dp dp dp indl imp immM acc imp abs abs abs long
 rel8 indy ind sry dp dpx dpx indly imp absy acc imp abs absx absx longx
 abs indx long sr dp dp dp indl imp immM acc imp abs abs abs long
 rel8 indy ind sry dpx dpx dpx indly imp absy acc imp absx absx absx longx
-imp indx sig sr block dp dp indl imp immM acc imp long absx absx longx
+imp indx sig sr block dp dp indl imp immM acc imp abs abs abs long
 rel8 indy ind sry block dpx dpx indly imp absy imp imp long absx absx longx
 imp indx rel16 sr dp dp dp indl imp immM acc imp absind abs abs long
 rel8 indy ind sry dpx dpx dpx indly imp absy imp imp absxind absx absx longx
@@ -82,10 +82,13 @@ def decode(rom,bank,pc,state):
     if mode in ("rel8","rel16"):
         bits=8 if mode=="rel8" else 16; disp=val-(1<<bits) if val&(1<<(bits-1)) else val
         dest=(pc+size+disp)&0xFFFF; operand="$%04X (%+d)"%(dest,disp)
-        if dest>=0x8000: target=(bank,dest)
+        if op in ("BRA","BRL","BCC","BCS","BEQ","BMI","BNE","BPL","BVC","BVS") and dest>=0x8000:
+            target=(bank,dest)
     elif mode in ("long","longx"):
-        operand="$%02X:%04X"%(tail[2],val&0xFFFF)
-        if val&0xFFFF>=0x8000: target=(tail[2],val&0xFFFF)
+        suffix=",X" if mode=="longx" else ""
+        operand="$%02X:%04X%s"%(tail[2],val&0xFFFF,suffix)
+        if op in ("JML","JSL") and mode=="long" and val&0xFFFF>=0x8000:
+            target=(tail[2],val&0xFFFF)
     elif mode=="block": operand="$%02X,$%02X"%(tail[1],tail[0])
     elif mode=="sig": operand="#$%02X"%val
     elif mode=="imp": operand=""
@@ -98,7 +101,8 @@ def decode(rom,bank,pc,state):
         else:
             suffix={"absx":",X","absy":",Y"}.get(mode,"")
             operand="$%04X%s"%(val,suffix)
-        if mode=="abs" and val>=0x8000: target=(bank,val)
+        if op in ("JMP","JSR") and mode=="abs" and val>=0x8000:
+            target=(bank,val)
     else:
         formats={"dp":"$%02X","dpx":"$%02X,X","dpy":"$%02X,Y",
                  "indx":"($%02X,X)","indy":"($%02X),Y","ind":"($%02X)",
