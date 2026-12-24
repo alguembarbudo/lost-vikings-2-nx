@@ -16,6 +16,7 @@
  */
 
 #include <ctype.h>
+#include <limits.h>
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -257,8 +258,17 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
 
     texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                                 SDL_TEXTUREACCESS_STATIC, width, height);
-    if (texture)
-        SDL_UpdateTexture(texture, NULL, img, width * 4);
+    if (!texture) {
+        SDL_Log("SDL_CreateTexture do nivel: %s", SDL_GetError());
+        SDL_free(img);
+        return NULL;
+    }
+    if (SDL_UpdateTexture(texture, NULL, img, width * 4) < 0) {
+        SDL_Log("SDL_UpdateTexture do nivel: %s", SDL_GetError());
+        SDL_DestroyTexture(texture);
+        SDL_free(img);
+        return NULL;
+    }
     SDL_free(img);
     info->width = width;
     info->height = height;
@@ -1719,7 +1729,8 @@ static void movie_audio_start(const Uint8 *pcm, size_t len, int rate)
     SDL_AudioCVT cvt;
     int needed;
 
-    if (!g_audio || !pcm || !len)
+    /* SDL_AudioCVT stores source and converted lengths in signed ints. */
+    if (!g_audio || !pcm || !len || len > (size_t)INT_MAX)
         return;
     needed = SDL_BuildAudioCVT(&cvt, AUDIO_U8, 1, rate, AUDIO_S16SYS, 1, g_audio_rate);
     if (needed < 0)
@@ -1729,12 +1740,14 @@ static void movie_audio_start(const Uint8 *pcm, size_t len, int rate)
     if (!cvt.buf)
         return;
     memcpy(cvt.buf, pcm, len);
-    if (needed)
-        SDL_ConvertAudio(&cvt);
+    if (needed && (SDL_ConvertAudio(&cvt) < 0 || cvt.len_cvt < 0)) {
+        SDL_free(cvt.buf);
+        return;
+    }
     SDL_LockAudioDevice(g_audio);
     SDL_free(g_movie.pcm);
     g_movie.pcm = cvt.buf;
-    g_movie.len = needed ? cvt.len_cvt : (Uint32)len;
+    g_movie.len = needed ? (Uint32)cvt.len_cvt : (Uint32)len;
     g_movie_pos = 0;
     g_movie_active = 1;
     SDL_UnlockAudioDevice(g_audio);
@@ -2545,7 +2558,7 @@ int main(int argc, char *argv[])
     SDL_Joystick *joy;
     SDL_Event event;
     SDL_Texture *texture = NULL;
-    LevelInfo info = {0, 0};
+    LevelInfo info = {0};
     int current = 0;
     int zoom = 2;
     int cam_x = 0, cam_y = 0;
@@ -2995,16 +3008,17 @@ int main(int argc, char *argv[])
                 int i;
                 int px = g_vikings[g_active].x + PLAYER_W / 2;
                 int py = g_vikings[g_active].y + PLAYER_H / 2;
-                int best = 40 * 40;
+                uint64_t best = UINT64_C(1600);
                 g_near_box = -1;
                 for (i = 0; i < g_entity_count; i++) {
                     Entity *e = &g_entities[i];
-                    int ddx, ddy, dist;
+                    int ddx, ddy;
+                    uint64_t dist;
                     if (!e->active || (e->text_pos < 0 && !entity_is_key(e)))
                         continue;
                     ddx = e->def.x - px; /* x,y são o centro do objeto */
                     ddy = e->def.y - py;
-                    dist = ddx * ddx + ddy * ddy;
+                    dist = lv_physics_distance_squared(ddx, ddy);
                     if (dist < best) {
                         best = dist;
                         g_near_box = i;
@@ -3114,7 +3128,7 @@ int main(int argc, char *argv[])
                     for (j = 0; j < drawn; j++) { /* evita empilhar no mesmo ponto */
                         int dx = drawn_x[j] - e->def.x;
                         int dy = drawn_y[j] - e->def.y;
-                        if (dx * dx + dy * dy < 16) {
+                        if (lv_physics_distance_squared(dx, dy) < UINT64_C(16)) {
                             dup = 1;
                             break;
                         }
