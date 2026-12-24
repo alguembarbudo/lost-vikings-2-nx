@@ -9,7 +9,7 @@ diagnostics into a failing exit status for release/content gates.
 """
 import argparse
 import struct
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 
 ROLES = {
@@ -57,8 +57,20 @@ def read_manifest(path):
             errors.append(f"{path}:{line_no}: unknown role {role!r}")
         if confidence not in {"high", "low"}:
             errors.append(f"{path}:{line_no}: unknown confidence {confidence!r}")
-        sprite_path = Path(filename)
-        if sprite_path.is_absolute() or ".." in sprite_path.parts:
+        # The manifest must be portable across POSIX and Windows hosts.
+        # Backslashes and drive-qualified paths otherwise bypass Path.parts on
+        # POSIX but become separators/absolute paths when consumed on Windows.
+        posix_path = PurePosixPath(filename)
+        windows_path = PureWindowsPath(filename)
+        if (
+            not filename
+            or "\\" in filename
+            or posix_path.is_absolute()
+            or windows_path.is_absolute()
+            or bool(windows_path.drive)
+            or ".." in posix_path.parts
+            or ".." in windows_path.parts
+        ):
             errors.append(f"{path}:{line_no}: unsafe sprite path {filename!r}")
         rows[kind] = {
             "file": filename,
