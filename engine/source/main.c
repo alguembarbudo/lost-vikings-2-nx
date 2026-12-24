@@ -705,9 +705,12 @@ static void load_sprites(SDL_Renderer *renderer)
         Uint16 fw, fh, fc;
         SpriteStrip *s = &g_chars[g_char_count];
 
-        if (strlen(g_root) + strlen("/assets/sprites/") + strlen(g_sprite_names[i]) >= sizeof(path))
+        if (SDL_strlcpy(path, g_root, sizeof(path)) >= sizeof(path) ||
+            SDL_strlcat(path, "/assets/sprites/", sizeof(path)) >= sizeof(path) ||
+            SDL_strlcat(path, g_sprite_names[i], sizeof(path)) >= sizeof(path)) {
+            SDL_Log("caminho de sprite excede o limite: %s", g_sprite_names[i]);
             continue;
-        snprintf(path, sizeof(path), "%s/assets/sprites/%s", g_root, g_sprite_names[i]);
+        }
         data = (Uint8 *)SDL_LoadFile(path, &size);
         if (!data)
             continue;
@@ -1780,7 +1783,7 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
     Uint32 *argb;
     SDL_Rect dst, src_rect;
     Uint32 start, elapsed = 0;
-    int scale, w, h, was_paused;
+    int w, h, was_paused;
 
     SDL_Log("filme: %s", path);
     if (!vb_open(&movie, path)) {
@@ -2352,7 +2355,6 @@ static int run_self_test(void)
         int saved_active = g_active, saved_keys = g_key_count;
         int saved_count[VIKING_COUNT];
         int saved_kinds[VIKING_COUNT][4];
-        int i;
 
         memcpy(saved_count, g_inv_count, sizeof(saved_count));
         memcpy(saved_kinds, g_inv_kinds, sizeof(saved_kinds));
