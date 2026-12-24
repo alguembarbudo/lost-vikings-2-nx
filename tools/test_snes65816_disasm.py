@@ -188,4 +188,13 @@ for opcode, op, mode, target in (
         hex(opcode),ins.op,ins.mode,ins.target
     )
 print("PASS: only long JML/JSL create absolute long control-flow targets")
+
+# PER uses a relative displacement to push a computed address, not branch.
+image=bytearray(0x8000); image[0]=0x62
+image[1:3]=bytes([0x32,0x90])
+ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+assert (ins.op,ins.mode,ins.target,ins.flow)==("PER","rel16",None,"next"),(
+    ins.op,ins.mode,ins.target,ins.flow
+)
+print("PASS: PER rel16 operand is not a control-flow target")
 print("PASS: EOR/LSR abs,X and EOR long,X modes")
