@@ -47,6 +47,27 @@ static void test_profile_gates(void)
     assert(!lv_presentation_allows_dos_visuals(&config));
 }
 
+static void test_opening_mode_keeps_dos_opt_in(void)
+{
+    LvPresentationConfig config;
+
+    lv_presentation_config_defaults(&config);
+    assert(lv_presentation_opening_mode(&config) == LV_OPENING_SNES);
+
+    config.profile = LV_PRESENTATION_SNES_ENHANCED;
+    config.dos_visuals_enabled = true; /* stale/invalid for this profile */
+    assert(lv_presentation_opening_mode(&config) == LV_OPENING_SNES);
+
+    config.profile = LV_PRESENTATION_HYBRID_3D;
+    config.dos_visuals_enabled = false;
+    assert(lv_presentation_opening_mode(&config) == LV_OPENING_SNES);
+
+    config.dos_visuals_enabled = true;
+    assert(lv_presentation_opening_mode(&config) == LV_OPENING_DOS_FMV);
+
+    assert(lv_presentation_opening_mode(NULL) == LV_OPENING_SNES);
+}
+
 static void test_integer_viewport(void)
 {
     LvViewport viewport;
@@ -111,6 +132,7 @@ int main(void)
 {
     test_defaults_and_sanitize();
     test_profile_gates();
+    test_opening_mode_keeps_dos_opt_in();
     test_integer_viewport();
     test_aspect_fit_and_small_output();
     test_invalid_dimensions();
