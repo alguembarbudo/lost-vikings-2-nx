@@ -84,8 +84,10 @@ def decode(rom,bank,pc,state):
         dest=(pc+size+disp)&0xFFFF; operand="$%04X (%+d)"%(dest,disp)
         if dest>=0x8000: target=(bank,dest)
     elif mode in ("long","longx"):
-        operand="$%02X:%04X"%(tail[2],val&0xFFFF)
-        if val&0xFFFF>=0x8000: target=(tail[2],val&0xFFFF)
+        suffix=",X" if mode=="longx" else ""
+        operand="$%02X:%04X%s"%(tail[2],val&0xFFFF,suffix)
+        if mode=="long" and val&0xFFFF>=0x8000:
+            target=(tail[2],val&0xFFFF)
     elif mode=="block": operand="$%02X,$%02X"%(tail[1],tail[0])
     elif mode=="sig": operand="#$%02X"%val
     elif mode=="imp": operand=""
