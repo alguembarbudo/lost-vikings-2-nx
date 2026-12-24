@@ -8,14 +8,12 @@ Port 1:1 de **The Lost Vikings 2** (Interplay/Beam Software) para o
 **Nintendo Switch**, com motor próprio em **SDL2 + libnx**.
 
 - Repositório: https://github.com/alguembarbudo/lost-vikings-2-nx
-- Cópia de trabalho: `C:\Users\dias\AppData\Local\Temp\lvnx-lv2-port\repo`
+- Cópia de trabalho: `<pasta do repo>`
 
 ## Fontes de dados (do usuário, nunca commitadas)
 
-- ROM SNES: `E:\Games\Blizzard Arcade Collection\assets\roms\SNES\LostVikings2.bin`
-  (MD5 `12853ccf...`; difere da USA validada `6808b453...` só no tileset do
-  logo da Interplay - todo o resto é idêntico).
-- Instalação DOS: `C:\Users\dias\Downloads\LV2iso`.
+- ROM SNES: `<caminho da ROM>` (nunca commitada; identidade validada localmente).
+- Instalação DOS: `<pasta da instalação DOS>`.
 
 ## Ferramentas do repo
 
@@ -85,13 +83,13 @@ Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
 
 ## Como compilar/rodar
 
-DevkitPro com devkitA64, libnx e SDL2 (já instalados nesta máquina):
+DevkitPro com devkitA64, libnx e SDL2 instalados localmente:
 
 ```powershell
-$env:DEVKITPRO = "C:/devkitPro"
-$env:DEVKITA64 = "C:/devkitPro/devkitA64"
-$env:PATH = "C:\devkitPro\devkitA64\bin;C:\devkitPro\tools\bin;C:\devkitPro\portlibs\switch\bin;C:\devkitPro\msys2\usr\bin;" + $env:PATH
+$env:DEVKITPRO = "<caminho do DevkitPro>"
+$env:DEVKITA64 = "$env:DEVKITPRO/devkitA64"
+$env:PATH = "$env:DEVKITA64/bin;$env:DEVKITPRO/tools/bin;$env:DEVKITPRO/portlibs/switch/bin;$env:DEVKITPRO/msys2/usr/bin;" + $env:PATH
 cd engine; make
 ```
 
-O `.nro` gerado roda no emulador Eden (`C:\Emuladores\Switch\eden.exe`).
+O `.nro` gerado roda no emulador Eden (`<caminho do emulador Eden>`).
