@@ -117,7 +117,9 @@ def dos_catalog(dos, extract):
                 head = f.read(64)
             for magic, label in MESH_MAGIC:
                 if head.startswith(magic):
-                    mesh_hits.setdefault(rel, []).append("magic %s (%s)" % (magic, label))
+                    mesh_hits.setdefault(rel, []).append(
+                        "magic %s (%s)" % (magic.decode("ascii"), label)
+                    )
         cat = category(ext)
         if cat in ("video-fmv", "level", "image") or rel.endswith(("DATA.DAT", "STUBBY.DAT")):
             info = {"id": "dos.%s.%s" % (cat, rel.replace("/", ".").replace(" ", "_")),
@@ -244,7 +246,8 @@ def write_markdown(cat, path):
               "| Ext | Arquivos | MB |", "| --- | ---: | ---: |"]
     for ext, v in cat["extensions"].items():
         lines.append("| `%s` | %d | %.1f |" % (ext, v["count"], v["bytes"] / 1048576))
-    open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 def main():
