@@ -90,7 +90,7 @@ def dos_catalog(dos, extract):
     entries = []
     summary = {}
     exts = {}
-    mesh_hits = []
+    mesh_hits = {}
     scanned = 0
 
     def add(e):
@@ -110,14 +110,14 @@ def dos_catalog(dos, extract):
         e["count"] += 1
         e["bytes"] += size
         if ext in MESH_EXT:
-            mesh_hits.append({"file": rel, "why": "extensao de malha 3D"})
+            mesh_hits.setdefault(rel, []).append("extensao de malha 3D")
         if ext not in SKIP_MAGIC_EXT and size < 64 * 1024 * 1024:
             scanned += 1
             with open(path, "rb") as f:
                 head = f.read(64)
             for magic, label in MESH_MAGIC:
                 if head.startswith(magic):
-                    mesh_hits.append({"file": rel, "why": "magic %s (%s)" % (magic, label)})
+                    mesh_hits.setdefault(rel, []).append("magic %s (%s)" % (magic, label))
         cat = category(ext)
         if cat in ("video-fmv", "level", "image") or rel.endswith(("DATA.DAT", "STUBBY.DAT")):
             info = {"id": "dos.%s.%s" % (cat, rel.replace("/", ".").replace(" ", "_")),
@@ -207,7 +207,10 @@ def dos_catalog(dos, extract):
         "entries": entries,
         "summary": summary,
         "extensions": dict(sorted(exts.items(), key=lambda kv: -kv[1]["count"])),
-        "mesh_scan": {"mesh_extensions_found": mesh_hits, "files_scanned": scanned,
+        "mesh_scan": {"mesh_extensions_found": [
+                          {"file": name, "why": "; ".join(reasons)}
+                          for name, reasons in sorted(mesh_hits.items())
+                      ], "files_scanned": scanned,
                       "verdict": "nenhuma geometria 3D identificada" if not mesh_hits
                       else "possivel geometria 3D: revisar"},
         "levels": {"count": lvl_count, "chunk_presence": lvl_chunks,
