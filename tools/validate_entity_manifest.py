@@ -64,6 +64,7 @@ def read_manifest(path):
         windows_path = PureWindowsPath(filename)
         if (
             not filename
+            or not posix_path.parts
             or "\\" in filename
             or posix_path.is_absolute()
             or windows_path.is_absolute()
