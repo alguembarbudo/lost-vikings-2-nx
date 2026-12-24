@@ -54,8 +54,12 @@ apenas conversão de formato.
    47 tipos de objeto usados nos níveis (1718 objetos, campo `f6`), 28 não têm
    sprite/papel no manifesto; 14 deles já foram identificados como especiais
    (spawns de viking, InfoBox, opções YES/NO, senha, continue/game over).
-5. **Cobertura de glifos não conferida.** Há 478 textos e 80 glifos na fonte;
-   falta um teste que prove que todo caractere usado nos textos existe.
+5. **Cobertura do alfabeto de glifos testada estaticamente.** O teste
+   `tests/test_snes_glyph_coverage.py` compara o conjunto aceito por
+   `tools/snes_convert.py` com a tabela `GLYPH_TO_CHAR` real do runtime:
+   todos os 49 caracteres permitidos estão mapeados nos 80 glifos. A CI não
+   lê a ROM nem os textos extraídos; a extração local continua rejeitando bytes
+   fora do conjunto permitido.
 6. **Papéis das paletas.** 63 paletas convertidas, mas só parte tem papel
    nomeado (sprite de cada personagem, HUD, água etc.).
 7. **Layout do HUD é inferido.** Retrato 32x24 e item 16x16 batem com os

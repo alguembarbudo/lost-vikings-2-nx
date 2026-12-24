@@ -35,9 +35,13 @@ def sha1_short(path, limit=None):
 def png_size(path):
     with open(path, "rb") as f:
         head = f.read(24)
-    if head[:8] != b"\x89PNG\r\n\x1a\n":
+    if (len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or
+            struct.unpack(">I", head[8:12])[0] != 13 or head[12:16] != b"IHDR"):
         return None
-    return struct.unpack(">II", head[16:24])
+    width, height = struct.unpack(">II", head[16:24])
+    if width == 0 or height == 0:
+        return None
+    return width, height
 
 
 def rel(root, path):
