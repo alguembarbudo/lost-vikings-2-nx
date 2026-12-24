@@ -171,7 +171,6 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     const Uint8 *pal, *fg, *bg, *tiles;
     Lv2Lvm2View lvm2_view;
     Lv2Lvm2Result lvm2_result;
-    size_t need;
     Uint32 palette[256];
     Uint32 *img;
     SDL_Texture *texture;
@@ -198,7 +197,6 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
         SDL_Log("LVM2 com cabecalho incoerente");
         return NULL;
     }
-    need = lvm2_view.object_count_offset;
     pal = data + 24;
     fg = pal + ncolors * 3;
     bg = fg + map_w * map_h * 2;
