@@ -2,6 +2,9 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from tools import dos_visual_catalog as catalog_module
 
 from tools.dos_visual_catalog import category, dos_catalog, parse_vb, write_markdown
 
@@ -76,6 +79,48 @@ class DosVisualCatalogTests(unittest.TestCase):
             self.assertEqual(vb["dims"], [320, 240])
             self.assertEqual(vb["frames"], 100)
             self.assertEqual(vb["audio_rate"], 22050)
+
+    def test_single_file_io_errors_are_reported_without_aborting_catalog(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "dos"
+            root.mkdir()
+            bad = root / "A_BAD.VB"
+            good = root / "Z_GOOD.VB"
+            bad.write_bytes(b"unreadable SIFF")
+            data = bytearray(96)
+            data[:4] = b"SIFF"
+            data[12:16] = b"VBHD"
+            struct.pack_into("<6HBBH", data, 20,
+                             1, 320, 240, 0, 0, 100, 8, 0, 22050)
+            good.write_bytes(data)
+
+            real_sha1 = catalog_module.sha1_short
+            real_parse_vb = catalog_module.parse_vb
+
+            def fail_hash(path):
+                if Path(path).name == "A_BAD.VB":
+                    raise OSError("simulated hash read failure")
+                return real_sha1(path)
+
+            def fail_vb(path):
+                if Path(path).name == "A_BAD.VB":
+                    raise OSError("simulated VB header read failure")
+                return real_parse_vb(path)
+
+            with patch.object(catalog_module, "sha1_short", side_effect=fail_hash), \\
+                 patch.object(catalog_module, "parse_vb", side_effect=fail_vb):
+                catalog = dos_catalog(str(root), None)
+
+            self.assertEqual(len(catalog["entries"]), 2)
+            bad_entry = next(item for item in catalog["entries"]
+                             if item["file"] == "A_BAD.VB")
+            good_entry = next(item for item in catalog["entries"]
+                              if item["file"] == "Z_GOOD.VB")
+            self.assertIn("sha1:", bad_entry["read_error"])
+            self.assertIn("VB header:", bad_entry["read_error"])
+            self.assertEqual(good_entry["dims"], [320, 240])
+            self.assertEqual(good_entry["frames"], 100)
+            self.assertEqual(len(catalog["file_errors"]), 2)
 
     def test_malformed_lvl_does_not_hide_valid_levels_after_it(self):
         with tempfile.TemporaryDirectory() as temp:
