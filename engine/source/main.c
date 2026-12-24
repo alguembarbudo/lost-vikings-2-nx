@@ -1553,7 +1553,7 @@ static void request_opening(int *want_movie, int *want_snes_intro)
      * SNES Enhanced keeps the original SNES content. DOS FMV is eligible only
      * when the player explicitly enables DOS visuals in the Hybrid profile.
      */
-    if (lv_presentation_allows_dos_visuals(&g_presentation)) {
+    if (lv_presentation_opening_mode(&g_presentation) == LV_OPENING_DOS_FMV) {
         if (want_movie)
             *want_movie = 1;
     } else {
