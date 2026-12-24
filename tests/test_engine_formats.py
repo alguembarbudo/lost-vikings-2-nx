@@ -41,6 +41,11 @@ class EngineFormatTests(unittest.TestCase):
             + trailing
         )
 
+    def test_lvm2_accepts_both_supported_bpp_values(self):
+        for bpp in (4, 8):
+            with self.subTest(bpp=bpp):
+                self.assertIsNone(validate_lvm2(self._minimal_lvm2(bpp=bpp)))
+
     def test_lvm2_rejects_unsupported_bpp_and_reserved_byte(self):
         self.assertEqual(
             validate_lvm2(self._minimal_lvm2(bpp=0)),
