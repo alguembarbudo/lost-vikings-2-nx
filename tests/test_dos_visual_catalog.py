@@ -1,3 +1,4 @@
+import json
 import struct
 import tempfile
 import unittest
@@ -124,6 +125,18 @@ class DosVisualCatalogTests(unittest.TestCase):
             report = Path(temp) / "catalog.md"
             write_markdown(catalog, str(report))
             self.assertIn("Erros isolados de arquivo: 2.", report.read_text(encoding="utf-8"))
+
+    def test_json_writer_round_trips_unicode_catalog_and_closes_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "nested" / "catalog.json"
+            path.parent.mkdir()
+            catalog = {"title": "nível — dragão", "entries": [{"id": "dos.ação"}]}
+
+            catalog_module.write_json(catalog, str(path))
+
+            raw = path.read_text(encoding="utf-8")
+            self.assertIn("nível — dragão", raw)
+            self.assertEqual(json.loads(raw), catalog)
 
     def test_malformed_lvl_does_not_hide_valid_levels_after_it(self):
         with tempfile.TemporaryDirectory() as temp:
