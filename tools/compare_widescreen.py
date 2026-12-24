@@ -25,7 +25,16 @@ def compare(original_path: Path, widescreen_path: Path, prefix: Path) -> dict:
         for value, count in enumerate(histogram[channel * 256:(channel + 1) * 256])
     )
     channel_samples = original.width * original.height * 3
-    changed = difference.convert("L").point(lambda value: 255 if value > 8 else 0)
+    # Count a pixel when any RGB channel exceeds the threshold. Converting
+    # to luminance first can hide saturated single-channel differences.
+    channel_masks = [
+        channel.point(lambda value: 255 if value > 8 else 0)
+        for channel in difference.split()
+    ]
+    changed = ImageChops.lighter(
+        ImageChops.lighter(channel_masks[0], channel_masks[1]),
+        channel_masks[2],
+    )
     changed_pixels = sum(changed.histogram()[1:])
     bbox = changed.getbbox()
 
