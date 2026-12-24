@@ -136,3 +136,30 @@ bool lv_presentation_camera_view(int output_width, int output_height,
     *view_height = height;
     return true;
 }
+
+
+int lv_presentation_camera_clamp(int camera, int level_extent, int view_extent,
+                                 int margin_before, int margin_after)
+{
+    int gap, max_margin, lower, upper;
+
+    if (level_extent <= 0 || view_extent <= 0 ||
+        margin_before < 0 || margin_after < 0)
+        return 0;
+
+    gap = view_extent - level_extent;
+    max_margin = margin_before > margin_after ? margin_before : margin_after;
+    if ((long long)gap >= 2LL * max_margin)
+        return (level_extent - view_extent) / 2;
+
+    lower = -margin_before;
+    upper = level_extent - view_extent + margin_after;
+    if (upper < lower)
+        upper = lower;
+
+    if (camera < lower)
+        camera = lower;
+    if (camera > upper)
+        camera = upper;
+    return camera;
+}
