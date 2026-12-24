@@ -55,6 +55,30 @@ class EntityManifestFormatTests(unittest.TestCase):
             self.assertEqual(len(unsafe), 8)
             self.assertFalse(any("valid.rgba" in error for error in errors))
 
+    def test_validate_rejects_sprite_symlink_escape(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "assets"
+            entities = root / "entities"
+            levels = root / "levels"
+            entities.mkdir(parents=True)
+            levels.mkdir()
+            outside = Path(temp) / "outside.rgba"
+            outside.write_bytes(bytes(4))
+            try:
+                (entities / "escape.rgba").symlink_to(outside)
+            except (OSError, NotImplementedError):
+                self.skipTest("file symlinks are unavailable on this runner")
+
+            (entities / "entities.txt").write_text(
+                "7\\tescape.rgba\\t1\\t1\\titem\\n",
+                encoding="ascii",
+            )
+            errors, missing, level_count, kind_count = validate(root)
+
+            self.assertTrue(any("unsafe sprite path" in error for error in errors))
+            self.assertEqual((missing, level_count, kind_count), ({}, 0, 0))
+
+
     def test_rejects_unknown_confidence_and_field_count(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "entities.txt"
