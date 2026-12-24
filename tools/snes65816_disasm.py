@@ -82,7 +82,8 @@ def decode(rom,bank,pc,state):
     if mode in ("rel8","rel16"):
         bits=8 if mode=="rel8" else 16; disp=val-(1<<bits) if val&(1<<(bits-1)) else val
         dest=(pc+size+disp)&0xFFFF; operand="$%04X (%+d)"%(dest,disp)
-        if dest>=0x8000: target=(bank,dest)
+        if op in ("BRA","BRL","BCC","BCS","BEQ","BMI","BNE","BPL","BVC","BVS") and dest>=0x8000:
+            target=(bank,dest)
     elif mode in ("long","longx"):
         suffix=",X" if mode=="longx" else ""
         operand="$%02X:%04X%s"%(tail[2],val&0xFFFF,suffix)
