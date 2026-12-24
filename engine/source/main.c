@@ -197,10 +197,11 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
         SDL_Log("LVM2 com cabecalho incoerente");
         return NULL;
     }
-    pal = data + 24;
-    fg = pal + ncolors * 3;
-    bg = fg + (size_t)map_w * map_h * 2u;
-    tiles = bg + (size_t)bg_w * bg_h * 2u;
+    /* Use only offsets already checked by the LVM2 parser. */
+    pal = data + lvm2_view.palette_offset;
+    fg = data + lvm2_view.foreground_offset;
+    bg = data + lvm2_view.background_offset;
+    tiles = data + lvm2_view.tiles_offset;
     for (x = 0; x < ncolors; x++)
         palette[x] = 0xFF000000u | ((Uint32)pal[x * 3] << 16) |
                      ((Uint32)pal[x * 3 + 1] << 8) | pal[x * 3 + 2];
