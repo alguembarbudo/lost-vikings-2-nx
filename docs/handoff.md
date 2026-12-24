@@ -5,92 +5,90 @@ Resumo do estado do port para outra pessoa/IA continuar.
 ## Objetivo
 
 Port 1:1 de **The Lost Vikings 2** (Interplay/Beam Software) para o
-**Nintendo Switch**, com motor prÃ³prio em **SDL2 + libnx**.
+**Nintendo Switch**, com motor próprio em **SDL2 + libnx**.
 
-- RepositÃ³rio: https://github.com/alguembarbudo/lost-vikings-2-nx
-- CÃ³pia de trabalho: `<pasta do repo>`
+- Repositório: https://github.com/alguembarbudo/lost-vikings-2-nx
+- Cópia de trabalho: `<pasta do repo>`
 
-## Fontes de dados (do usuÃ¡rio, nunca commitadas)
+## Fontes de dados (do usuário, nunca commitadas)
 
-- ROM SNES: `<caminho da ROM>`
-  (difere da USA validada sÃ³ no tileset do
-  logo da Interplay - todo o resto Ã© idÃªntico).
-- InstalaÃ§Ã£o DOS: `<pasta da instalaÃ§Ã£o DOS>`.
+- ROM SNES: `<caminho da ROM>` (nunca commitada; identidade validada localmente).
+- Instalação DOS: `<pasta da instalação DOS>`. 
 
 ## Ferramentas do repo
 
 - `tools/lv2_assets.py` - leitura da ROM: TOC PAK em `0x58000`, base LoROM
-  `0x8B8000`, 341 assets, tabela de nomes, descompressÃ£o RLE/LZ (janela 4 KiB).
-- `tools/snes_convert.py` - extrai/converte: 47 nÃ­veis, 131 gfx, 453 frames
+  `0x8B8000`, 341 assets, tabela de nomes, descompressão RLE/LZ (janela 4 KiB).
+- `tools/snes_convert.py` - extrai/converte: 47 níveis, 131 gfx, 453 frames
   de personagem, 478 textos, 63 paletas; exporta assets do motor (`LVM2`,
   `LSP2`, `LFT2`, `TXT2`).
-- `tools/dos_audio.py` - valida/extrai a mÃ­dia DOS: 15 mÃºsicas (SIFF/`SOUN`),
+- `tools/dos_audio.py` - valida/extrai a mídia DOS: 15 músicas (SIFF/`SOUN`),
   725 falas WAV, 35 bancos `SLV` (1852 amostras nomeadas), 10 FMVs `VB`
-  (vÃ­deo VBV1 decodificado, 5084 quadros), `TRAILER.SFA` (MVE), `DATA.DAT`
-  e o diretÃ³rio dos 35 `LVL`.
+  (vídeo VBV1 decodificado, 5084 quadros), `TRAILER.SFA` (MVE), `DATA.DAT`
+  e o diretório dos 35 `LVL`.
 - `tools/deploy_eden.ps1` - copia o NRO + assets para o SD do Eden.
 - `engine/` - motor em C (SDL2 + libnx), Makefile do devkitA64.
 
 ## Motor (estado atual)
 
-- Tela inicial (arte do menu, tÃ­tulo na fonte do jogo, PRESS START).
+- Tela inicial (arte do menu, título na fonte do jogo, PRESS START).
 - Intro em FMV (decodificador VBV1 em C, validado hash a hash contra o Python).
-- 47 nÃ­veis SNES desenhados a partir de tiles + tilemaps (`LVM2`).
-- TrÃªs vikings controlÃ¡veis (`LSP2`) com gravidade, pulo e colisÃ£o (chÃ£o e
-  rampas pelos atributos do tilemap), troca de viking ativo, cÃ¢mera e zoom.
-- ProgressÃ£o pela ordem do jogo (`next_level`), mensagens dos objetos com
-  texto (`TXT2`), mÃºsica DOS em loop e mixer de 8 vozes de SFX.
-- Log de execuÃ§Ã£o em `sdmc:/switch/lost-vikings-2-nx/engine.log`.
+- 47 níveis SNES desenhados a partir de tiles + tilemaps (`LVM2`).
+- Três vikings controláveis (`LSP2`) com gravidade, pulo e colisão (chão e
+  rampas pelos atributos do tilemap), troca de viking ativo, câmera e zoom.
+- Progressão pela ordem do jogo (`next_level`), mensagens dos objetos com
+  texto (`TXT2`), música DOS em loop e mixer de 8 vozes de SFX.
+- Log de execução em `sdmc:/switch/lost-vikings-2-nx/engine.log`.
 
 Assets no SD do Eden (`sdmc:/switch/lost-vikings-2-nx/assets/`): `levels/`,
 `sprites/`, `music/`, `sfx/`, `fmv/`, `font.lft2`, `levels.txt`, `texts.txt2`.
 
 ## Formatos documentados em `docs/`
 
-- `snes_formats.md`: PAK, RLE/LZ, paletas, nÃ­veis, `LVM2`, `LSP2`, `LFT2`,
-  `TXT2`, objetos e colisÃ£o.
+- `snes_formats.md`: PAK, RLE/LZ, paletas, níveis, `LVM2`, `LSP2`, `LFT2`,
+  `TXT2`, objetos e colisão.
 - `dos_audio.md`: `SON`, `WAV`, `SLV`, `VB`, MVE, `DATA.DAT`, `LVL`.
-- `reverse_engineering.md`: dossiÃª das entidades.
+- `reverse_engineering.md`: dossiê das entidades.
 
 ## Descobertas-chave sobre entidades
 
-- Lista de objetos no def do nÃ­vel:
+- Lista de objetos no def do nível:
   `[x i16, y i16, w, h, f5, f6, f7]`, terminada em `x = -1`.
 - `f6` = tipo de entidade (47 valores distintos em 1718 objetos).
-- `f5` = Ã­ndice na tabela de textos para objetos conversÃ¡veis; nos spawns de
-  viking Ã© o slot (0..2).
+- `f5` = índice na tabela de textos para objetos conversáveis; nos spawns de
+  viking é o slot (0..2).
 - `f7` = slot/subtipo ou flags.
-- Tipos identificados: 2087/2093/2095 = spawns dos trÃªs vikings;
+- Tipos identificados: 2087/2093/2095 = spawns dos três vikings;
   2091 = Scorch; 2153 = Fang; 2096 = tela de senha; 2080/2081/2083 =
-  continue/game over; 2089/2091/2153/2155/2157/2159 = opÃ§Ãµes YES/NO;
+  continue/game over; 2089/2091/2153/2155/2157/2159 = opções YES/NO;
   2071 = cutscene; 36 = InfoBox (dica).
-- ColisÃ£o: `attr = v >> 10` no tilemap - `0x01` chÃ£o plano, `0x30..0x35`
-  rampas; `0x10`, `0x03`, `0x20`, `0x0C` ainda sem semÃ¢ntica.
+- Colisão: `attr = v >> 10` no tilemap - `0x01` chão plano, `0x30..0x35`
+  rampas; `0x10`, `0x03`, `0x20`, `0x0C` ainda sem semântica.
 
 ## Bloqueios
 
 - **Comportamento das entidades** (inimigos, itens, portas): precisa do
-  cÃ³digo original - desassemblar a ROM (65816) ou o `LOSTV.EXE` (x86).
-  JÃ¡ falharam: correlaÃ§Ã£o com grÃ¡ficos prÃ©-carregados, atributos de colisÃ£o,
+  código original - desassemblar a ROM (65816) ou o `LOSTV.EXE` (x86).
+  Já falharam: correlação com gráficos pré-carregados, atributos de colisão,
   tabelas indexadas na ROM, strings dos EXEs.
-- **HUD**: o arranjo dos retratos nÃ£o sai dos assets (estÃ¡ no cÃ³digo).
+- **HUD**: o arranjo dos retratos não sai dos assets (está no código).
 - **Senha**: algoritmo desconhecido.
 
-## PrÃ³ximos passos sugeridos
+## Próximos passos sugeridos
 
 1. Desassemblar o despacho de objetos e mapear tipo -> comportamento.
 2. Com isso: inimigos, itens, portas, objetivos e habilidades por viking.
-3. Mapear os 35 nÃ­veis DOS (`DOS/*.LVL`) com as fases SNES.
-4. Codificar Ã¡udio em ADPCM para o port.
+3. Mapear os 35 níveis DOS (`DOS/*.LVL`) com as fases SNES.
+4. Codificar áudio em ADPCM para o port.
 
 ## Como compilar/rodar
 
-DevkitPro com devkitA64, libnx e SDL2 (jÃ¡ instalados nesta mÃ¡quina):
+DevkitPro com devkitA64, libnx e SDL2 instalados localmente:
 
 ```powershell
-$env:DEVKITPRO = "C:/devkitPro"
-$env:DEVKITA64 = "C:/devkitPro/devkitA64"
-$env:PATH = "C:\devkitPro\devkitA64\bin;C:\devkitPro\tools\bin;C:\devkitPro\portlibs\switch\bin;C:\devkitPro\msys2\usr\bin;" + $env:PATH
+$env:DEVKITPRO = "<caminho do DevkitPro>"
+$env:DEVKITA64 = "$env:DEVKITPRO/devkitA64"
+$env:PATH = "$env:DEVKITA64/bin;$env:DEVKITPRO/tools/bin;$env:DEVKITPRO/portlibs/switch/bin;$env:DEVKITPRO/msys2/usr/bin;" + $env:PATH
 cd engine; make
 ```
 
