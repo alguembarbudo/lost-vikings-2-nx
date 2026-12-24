@@ -9,7 +9,7 @@ diagnostics into a failing exit status for release/content gates.
 """
 import argparse
 import struct
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 
 ROLES = {
@@ -30,10 +30,16 @@ def read_manifest(path):
         if not raw or raw.startswith("#"):
             continue
         fields = raw.split("\t")
-        if len(fields) != 5:
-            errors.append(f"{path}:{line_no}: expected 5 tab-separated fields")
+        if len(fields) == 5:
+            kind_text, filename, width_text, height_text, role = fields
+            confidence = "high"  # legacy manifest format
+        elif len(fields) == 6:
+            kind_text, filename, width_text, height_text, role, confidence = fields
+        else:
+            errors.append(
+                f"{path}:{line_no}: expected 5 legacy or 6 current tab-separated fields"
+            )
             continue
-        kind_text, filename, width_text, height_text, role = fields
         try:
             kind = int(kind_text)
             width = int(width_text)
@@ -49,14 +55,44 @@ def read_manifest(path):
             errors.append(f"{path}:{line_no}: non-positive dimensions for kind {kind}")
         if role not in ROLES:
             errors.append(f"{path}:{line_no}: unknown role {role!r}")
-        sprite_path = Path(filename)
-        if sprite_path.is_absolute() or ".." in sprite_path.parts:
+        if confidence not in {"high", "low"}:
+            errors.append(f"{path}:{line_no}: unknown confidence {confidence!r}")
+        # The manifest must be portable across POSIX and Windows hosts.
+        # Backslashes and drive-qualified paths otherwise bypass Path.parts on
+        # POSIX but become separators/absolute paths when consumed on Windows.
+        posix_path = PurePosixPath(filename)
+        windows_path = PureWindowsPath(filename)
+        if (
+            not filename
+            or not posix_path.parts
+            or "\\" in filename
+            or posix_path.is_absolute()
+            or windows_path.is_absolute()
+            or bool(windows_path.drive)
+            or any(
+                ord(char) < 32 or char in '<>:"|?*'
+                for part in posix_path.parts
+                for char in part
+            )
+            or any(part.endswith((".", " ")) for part in posix_path.parts)
+            or any(
+                part.split(".", 1)[0].upper()
+                in {"CON", "PRN", "AUX", "NUL",
+                    *(f"COM{i}" for i in range(1, 10)),
+                    *(f"LPT{i}" for i in range(1, 10))}
+                for part in posix_path.parts
+            )
+            or ".." in posix_path.parts
+            or ".." in windows_path.parts
+        ):
             errors.append(f"{path}:{line_no}: unsafe sprite path {filename!r}")
+            continue
         rows[kind] = {
             "file": filename,
             "width": width,
             "height": height,
             "role": role,
+            "confidence": confidence,
             "line": line_no,
         }
     return rows, errors
@@ -85,11 +121,23 @@ def read_level_kinds(path):
 
 def validate(root, strict=False):
     """Return ``(errors, missing, level_count, kind_count)`` for an asset root."""
-    root = Path(root)
-    manifest_path = root / "entities" / "entities.txt"
-    levels_dir = root / "levels"
+    root = Path(root).resolve()
     errors = []
     missing = {}
+    try:
+        entities_root = (root / "entities").resolve()
+        entities_root.relative_to(root)
+        levels_dir = (root / "levels").resolve()
+        levels_dir.relative_to(root)
+    except (OSError, RuntimeError, ValueError):
+        return ["entities/ or levels/ directory escapes asset root"], {}, 0, 0
+
+    manifest_path = entities_root / "entities.txt"
+    try:
+        manifest_path.resolve().relative_to(entities_root)
+    except (OSError, RuntimeError, ValueError):
+        return [f"manifest path escapes entities directory: {manifest_path}"], {}, 0, 0
+
     if not manifest_path.is_file():
         return [f"missing manifest: {manifest_path}"], {}, 0, 0
     if not levels_dir.is_dir():
@@ -98,7 +146,13 @@ def validate(root, strict=False):
     manifest, manifest_errors = read_manifest(manifest_path)
     errors.extend(manifest_errors)
     for kind, row in manifest.items():
-        sprite_path = root / "entities" / row["file"]
+        relative = PurePosixPath(row["file"])
+        try:
+            sprite_path = entities_root.joinpath(*relative.parts).resolve()
+            sprite_path.relative_to(entities_root)
+        except (OSError, RuntimeError, ValueError):
+            errors.append(f"kind {kind}: unsafe sprite path {row['file']!r}")
+            continue
         expected = row["width"] * row["height"] * 4
         if not sprite_path.is_file():
             errors.append(f"kind {kind}: missing sprite {sprite_path.name}")
@@ -110,7 +164,13 @@ def validate(root, strict=False):
     for level_path in sorted(levels_dir.glob("*.lvm2")):
         level_count += 1
         try:
-            kinds = read_level_kinds(level_path)
+            resolved_level = level_path.resolve()
+            resolved_level.relative_to(levels_dir)
+        except (OSError, RuntimeError, ValueError):
+            errors.append(f"unsafe level path: {level_path.name}")
+            continue
+        try:
+            kinds = read_level_kinds(resolved_level)
         except ValueError as exc:
             errors.append(f"{level_path}: {exc}")
             continue
