@@ -86,7 +86,7 @@ class EntityManifestFormatTests(unittest.TestCase):
             outside = Path(temp) / "outside"
             outside.mkdir()
             (outside / "entities.txt").write_text(
-                "7\\titem.rgba\\t1\\t1\\titem\\n", encoding="ascii"
+                "7\titem.rgba\t1\t1\titem\n", encoding="ascii"
             )
             (outside / "item.rgba").write_bytes(bytes(4))
 
