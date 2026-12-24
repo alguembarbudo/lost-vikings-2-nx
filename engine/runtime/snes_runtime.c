@@ -116,6 +116,14 @@ static void rt_log(const char *fmt, ...)
     fclose(f);
 }
 
+static void rt_destroy_texture(void)
+{
+    if (s_texture) {
+        SDL_DestroyTexture(s_texture);
+        s_texture = NULL;
+    }
+}
+
 /*
  * PPU register trace for widescreen diagnosis. These are the live guest
  * register values exposed by Ppu; log only transitions to keep SD I/O low.
@@ -249,12 +257,14 @@ int snes_runtime_run(SDL_Renderer *renderer)
     f = fopen(RT_ROM_PATH, "rb");
     if (!f) {
         rt_log("ROM encontrada: NAO (%s)", RT_ROM_PATH);
+        rt_destroy_texture();
         return 1;
     }
     if (fseek(f, 0, SEEK_END) != 0 || (size = ftell(f)) <= 0 ||
         size > 8L * 1024 * 1024 || fseek(f, 0, SEEK_SET) != 0) {
         rt_log("ROM encontrada: tamanho invalido");
         fclose(f);
+        rt_destroy_texture();
         return 1;
     }
     buf = (unsigned char *)malloc((size_t)size);
@@ -262,6 +272,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
         rt_log("ROM encontrada: falha de leitura");
         free(buf);
         fclose(f);
+        rt_destroy_texture();
         return 1;
     }
     fclose(f);
@@ -275,6 +286,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
     if (verdict != kSnesRom_Ok) {
         rt_log("identidade validada: NAO (verdict %d) %s", verdict, explain);
         free(buf);
+        rt_destroy_texture();
         return 1;
     }
     rt_log("identidade validada: crc32=%s", facts.crc32_hex);
@@ -286,6 +298,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
     if (!snes) {
         rt_log("SnesInit: falhou");
         free(buf);
+        rt_destroy_texture();
         return 1;
     }
     rt_log("SnesInit: ok");
@@ -472,10 +485,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
         s_audio_device = 0;
     }
     if (joy) SDL_JoystickClose(joy);
-    if (s_texture) {
-        SDL_DestroyTexture(s_texture);
-        s_texture = NULL;
-    }
+    rt_destroy_texture();
     rt_log("fim: %u quadros", frames);
     return 0;
 }
