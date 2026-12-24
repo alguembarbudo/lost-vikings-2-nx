@@ -33,10 +33,12 @@ def validate_lvm2(data):
         return "inconsistent LVM2 dimensions"
     if tile_px * tile_px > 0x7FFFFFFF or width * height * 4 > 0x7FFFFFFF:
         return "LVM2 render size overflow"
-    need = 24 + colors * 3 + map_w * map_h * 2 + bg_w * bg_h * 2
-    need += tile_count * tile_px * tile_px
+    tiles_offset = 24 + colors * 3 + map_w * map_h * 2 + bg_w * bg_h * 2
+    need = tiles_offset + tile_count * tile_px * tile_px
     if len(data) < need + 2:
         return "truncated LVM2 payload"
+    if any(pixel and pixel >= colors for pixel in data[tiles_offset:need]):
+        return "invalid LVM2 tile palette index"
     objects = _u16(data, need)
     if objects > 512:
         return "too many LVM2 objects"
