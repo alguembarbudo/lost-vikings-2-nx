@@ -59,8 +59,9 @@
 - [PR #29](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/29) seleciona cutscenes SNES para Original, nomeia a ordem navio→prisão e evita textura nula; timeout de 5s é fallback de protótipo, não duração SNES comprovada.
 - [PR #30](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/30) restaura helper `request_opening` removido, que era chamado em cinco lugares/self-test; CI host passou, mas o arquivo main.c precisa build devkit.
 - [PR #43](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/43) e [PR #47](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/47) fixam a regra final: Original/Enhanced usam abertura SNES; Hybrid também usa SNES se DOS toggle off; FMV DOS só em Hybrid com `dos_visuals_enabled=true`. #47 CI host 6/6.
-- [PR #48](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/48) expõe o toggle DOS/3D no pause overlay, habilitado apenas em Hybrid; CI host 6/6, UI do NRO/Eden ainda precisa ser exercitada.
-- [PR #31](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/31) evita que self-test de apresentação sobrescreva `video.cfg`: suprime persistência durante teste e restaura a configuração inteira.
+- [PR #57](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/57) renomeia o toggle para **ABERTURA DOS**, informa que exige reinício, documenta que só a abertura muda neste estágio e protege o self-test para não sobrescrever `video.cfg`; adiciona testes do mapeamento dos itens do menu. CI #51585638218 6/6. #31 fica supersedido como implementação separada.
+- [PR #48](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/48) expõe o toggle no pause overlay, habilitado apenas em Hybrid; a auditoria posterior confirmou que o flag atualmente seleciona apenas a abertura, não os assets de gameplay.
+- [PR #31](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/31) propôs proteção contra persistência durante self-test; a mesma proteção foi portada e ampliada no #57 para a cadeia atual do menu. #31 fica como referência supersedida; não integrar os dois sem reconciliar `main.c`.
 - [PR #42](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/42) impede loop infinito de SDL_QUIT durante intro SNES ao reenfileirar evento e continuar drenando fila; CI host 6/6.
 - [PR #44](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/44) preserva SDL_QUIT durante FMV DOS, diferenciando fechamento do app de skip da cena; CI host 6/6.
 
@@ -70,11 +71,12 @@
 - [PR #46](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/46) adiciona marcadores antes/depois de SDL_OpenAudioDevice, RtlSetAudioOutputRate e SDL_PauseAudioDevice para localizar fase de startup; diagnóstico não prova áudio saudável por si só.
 
 ### Formatos e validação de loaders
+- [PR #56](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/56) consolida a segurança do renderer LVM2: área de pixels limitada a `INT_MAX` por causa dos índices `int`, alocações checadas contra `size_t`, pixels não transparentes verificados contra a paleta, offsets do parser reutilizados no renderer e cálculos de tilemap em `size_t`. CI #51586158747 7/7, incluindo parser C nativo/limite 32-bit simulado, Python Linux/Windows e `main-syntax`. #55 está supersedido; não integrar ambos.
 - [PR #49](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/49) endurece validator Python LVM2: bpp 4/8, reserved zero, dimensões/paleta, tabela de objetos exata, truncamento/trailing e máximo 512 objetos. CI host 5/5.
 - [PR #50](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/50) adiciona parser C LVM2 puro, sem SDL, antes da alocação/renderização; nível inválido passa a ser rejeitado em vez de carregar silenciosamente sem objetos. Testes C host; CI 6/6.
-- [PR #52](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/52) alinha o reader de kinds ao contrato LVM2 completo; CI 5/5.
-- [PR #53](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/53) valida LSP2/LFT2/TXT2 antes de consumir payload e rejeita headers/payload truncados ou trailing bytes; CI #381 7/7.
-- [PR #55](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/55) endurece LVM2 para renderer ARM32: multiplicações checadas, limite INT_MAX do buffer composto/stride, valida índices de pixels contra a paleta e corrige check de dimensões em Uint32. Testes C/Python cobrem overflow e palette out-of-range; CI #397 6/6.
+- [PR #52](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/52) alinha o reader de kinds ao contrato LVM2: tabela completa, limite `INT_MAX` e índices de tile contra paleta. CI anterior 5/5; nova rodada após a checagem de paleta ainda pendente no último estado consultado.
+- [PR #53](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/53) valida LSP2/LFT2/TXT2 antes de consumir payload; também limita `height * frames` de LSP2 para caber no `int` da dimensão SDL. CI #51586317193 8/8, incluindo `engine-assets-host` e `main-syntax`.
+- [PR #55](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/55) foi uma implementação paralela de limites de LVM2/paleta. A checagem de paleta foi portada para #56; #55 está marcado supersedida e não deve ser integrada junto com #56.
 - [PR #51](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/51) corrige métrica de comparação widescreen: delta por canal RGB, não só luminância, para não ignorar diferenças saturadas pequenas. CI 6/6; métrica não substitui revisão visual.
 
 ### Higiene de documentação pública
@@ -86,6 +88,8 @@
 
 - PRs registradas aqui estão abertas/draft salvo indicação explícita; não assumir merge.
 - CI host verde em #14/#53/#55 conforme runs citados nos PRs; vários outros PRs reportam seus próprios runs host verdes. Ver o PR/workflow para head exato.
+- Heads atuais auditados: #53 8/8, #56 7/7, #57 6/6; #52 recebeu nova checagem de paleta e sua CI ainda estava rodando no último registro. #55 e #31 permanecem abertos como referências supersedidas, sem merge.
+- devkitA64/NRO/Eden seguem sem validação nesta rodada. A simulação de teto `size_t` 32-bit no #56 é apenas teste de portabilidade; o Switch devkitA64 é AArch64/LP64. O limite relevante do renderer no alvo é o índice `int` assinado, não um `size_t` de 32 bits.
 - **CI host ≠ build devkitA64 ≠ NRO no Eden ≠ fidelidade de gameplay.** Manter esses níveis de evidência separados.
 - Capturas BMP/framedump, ROM, assets SNES/DOS, WAV, binários e análise bruta permanecem locais/privados; o repo público contém código, testes, documentação e manifestos de metadados permitidos.
 - Widescreen ainda precisa da validação visual Eden em cena jogável com scroll real; a captura do attract demo não prova expansão de câmera.
