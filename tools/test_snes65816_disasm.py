@@ -140,6 +140,7 @@ for opcode, mode, operand in (
 print("PASS: cross-checked TRB dp/abs and STA/STZ abs,X opcode modes")
 
 
+# In row $40, JMP/EOR/LSR use absolute addressing; only $4F is long.
 # Cross-check the $40/$50/$60/$70 JMP-family matrix against WDC Table 5-4:
 # $4C JMP abs, $5C JML long, $6C JMP (abs), $7C JMP (abs,X).
 for opcode, op, mode, size, operand in (
@@ -171,4 +172,6 @@ for opcode, mode, size, operand in (
     assert (ins.op,ins.mode,len(ins.raw),ins.operand)==(
         {0x5D:"EOR",0x5E:"LSR",0x5F:"EOR"}[opcode],mode,size,operand
     ),(hex(opcode),ins.op,ins.mode,len(ins.raw),ins.operand)
+    if opcode == 0x5F:
+        assert ins.target is None, "data long,X operand must not be treated as a control-flow target"
 print("PASS: EOR/LSR abs,X and EOR long,X modes")
