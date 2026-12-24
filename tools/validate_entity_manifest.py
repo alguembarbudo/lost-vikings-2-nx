@@ -99,24 +99,40 @@ def read_manifest(path):
 
 
 def read_level_kinds(path):
-    """Return the unique ``kind`` values from an LVM2 object table."""
+    """Return the unique kinds from a complete LVM2 object table."""
     data = path.read_bytes()
     if len(data) < 24 or data[:4] != b"LVM2":
         raise ValueError("invalid LVM2 header")
     width, height, tile_px, map_w, map_h, tile_count, colors, bg_w, bg_h = struct.unpack_from(
         "<9H", data, 4
     )
-    if not tile_px or width != map_w * tile_px or height != map_h * tile_px:
+    bpp, reserved = data[22], data[23]
+    if bpp not in (4, 8):
+        raise ValueError("invalid LVM2 bpp")
+    if reserved != 0:
+        raise ValueError("invalid LVM2 reserved byte")
+    if (
+        colors > 256
+        or not tile_px
+        or not map_w
+        or not map_h
+        or width != map_w * tile_px
+        or height != map_h * tile_px
+    ):
         raise ValueError("inconsistent LVM2 dimensions")
     need = 24 + colors * 3 + map_w * map_h * 2 + bg_w * bg_h * 2
     need += tile_count * tile_px * tile_px
     if len(data) < need + 2:
         raise ValueError("truncated LVM2 payload")
     count = _u16(data, need)
+    if count > 512:
+        raise ValueError("too many LVM2 objects")
     table_end = need + 2 + count * 14
     if len(data) < table_end:
         raise ValueError("truncated LVM2 object table")
-    return { _u16(data, need + 2 + index * 14 + 8) for index in range(count) }
+    if len(data) > table_end:
+        raise ValueError("unexpected trailing LVM2 data")
+    return {_u16(data, need + 2 + index * 14 + 8) for index in range(count)}
 
 
 def validate(root, strict=False):
