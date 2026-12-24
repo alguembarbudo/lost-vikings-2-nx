@@ -28,19 +28,24 @@ static void test_lsp2(void)
     put_u16(data, 10, 0);
     put_u16(data, 4, 0);
     assert(lv2_engine_validate_lsp2(data, sizeof(data) - 1) == LV2_ENGINE_ASSET_INVALID_DIMENSIONS);
+    put_u16(data, 4, 1);
+    put_u16(data, 6, UINT16_MAX);
+    put_u16(data, 8, UINT16_MAX);
+    assert(lv2_engine_validate_lsp2(data, sizeof(data) - 1) == LV2_ENGINE_ASSET_INVALID_DIMENSIONS);
     assert(lv2_engine_validate_lsp2(NULL, 0) == LV2_ENGINE_ASSET_INVALID_HEADER);
 }
 
 static void test_lft2(void)
 {
-    uint8_t data[12 + 8 * 8 * 4] = {0};
+    uint8_t data[12 + 8 * 8 * 4 + 1] = {0};
 
     memcpy(data, "LFT2", 4);
     put_u16(data, 4, 8);
     put_u16(data, 6, 8);
     put_u16(data, 8, 1);
-    assert(lv2_engine_validate_lft2(data, sizeof(data)) == LV2_ENGINE_ASSET_OK);
-    assert(lv2_engine_validate_lft2(data, sizeof(data) - 1) == LV2_ENGINE_ASSET_TRUNCATED_PAYLOAD);
+    assert(lv2_engine_validate_lft2(data, sizeof(data) - 1) == LV2_ENGINE_ASSET_OK);
+    assert(lv2_engine_validate_lft2(data, sizeof(data) - 2) == LV2_ENGINE_ASSET_TRUNCATED_PAYLOAD);
+    assert(lv2_engine_validate_lft2(data, sizeof(data)) == LV2_ENGINE_ASSET_TRAILING_DATA);
 
     put_u16(data, 10, 1);
     assert(lv2_engine_validate_lft2(data, sizeof(data)) == LV2_ENGINE_ASSET_INVALID_RESERVED);
@@ -55,6 +60,7 @@ static void test_txt2(void)
     uint8_t header_only[6 + 7] = {0};
     uint8_t short_text[6 + 8 + 2] = {0};
     uint8_t trailing[7] = {0};
+    uint8_t empty[6] = {'T', 'X', 'T', '2', 0, 0};
 
     memcpy(valid, "TXT2", 4);
     put_u16(valid, 4, 1);
@@ -78,6 +84,7 @@ static void test_txt2(void)
     assert(lv2_engine_validate_txt2(short_text, sizeof(short_text)) ==
            LV2_ENGINE_ASSET_TRUNCATED_TEXT);
 
+    assert(lv2_engine_validate_txt2(empty, sizeof(empty)) == LV2_ENGINE_ASSET_OK);
     memcpy(trailing, "TXT2", 4);
     assert(lv2_engine_validate_txt2(trailing, sizeof(trailing)) ==
            LV2_ENGINE_ASSET_TRAILING_DATA);
