@@ -29,6 +29,7 @@ class EngineFormatTests(unittest.TestCase):
             + object_data
             + trailing
         )
+
     def test_binary_contracts(self):
         self_test()
 
@@ -37,7 +38,7 @@ class EngineFormatTests(unittest.TestCase):
         self.assertIsNotNone(validate_lft2(b"LFT2" + struct.pack("<4H", 2, 2, 1, 0)))
 
     def test_lvm2_rejects_inconsistent_dimensions(self):
-        data = b"LVM2" + struct.pack("<9H", 9, 8, 8, 1, 1, 1, 1, 0, 0) + b"\0\0"
+        data = b"LVM2" + struct.pack("<9H", 9, 8, 8, 1, 1, 1, 1, 0, 0) + b"\x08\x00"
         self.assertEqual(validate_lvm2(data), "inconsistent LVM2 dimensions")
 
     def test_txt2_rejects_trailing_bytes(self):
@@ -124,7 +125,7 @@ class EngineFormatTests(unittest.TestCase):
                 encoding="ascii",
             )
             (root / "entities" / "007.rgba").write_bytes(bytes(4))
-            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\0\0"
+            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\x08\x00"
             payload = bytes(3) + bytes(2) + bytes(64)
             obj = struct.pack("<hhhhHHH", 4, 4, 1, 1, 7, 32, 0)
             level = root / "levels" / "test.lvm2"
@@ -150,7 +151,7 @@ class EngineFormatTests(unittest.TestCase):
                 encoding="ascii",
             )
             (root / "entities" / "007.rgba").write_bytes(bytes(4))
-            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\0\0"
+            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\x08\x00"
             payload = bytes(3) + bytes(2) + bytes(64)
             obj = struct.pack("<hhhhHHH", 4, 4, 1, 1, 7, 32, 0)
             (root / "levels" / "test.lvm2").write_bytes(header + payload + struct.pack("<H", 1) + obj)
