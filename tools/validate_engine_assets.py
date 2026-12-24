@@ -49,7 +49,9 @@ def validate_lvm2(data):
 def validate_lsp2(data):
     if len(data) < 12 or data[:4] != b"LSP2":
         return "invalid LSP2 header"
-    width, height, frames, _reserved = struct.unpack_from("<4H", data, 4)
+    width, height, frames, reserved = struct.unpack_from("<4H", data, 4)
+    if reserved != 0:
+        return "invalid LSP2 reserved word"
     need = 12 + width * height * frames * 4
     if not width or not height or not frames or len(data) != need:
         return "inconsistent or truncated LSP2 payload"
@@ -59,9 +61,11 @@ def validate_lsp2(data):
 def validate_lft2(data):
     if len(data) < 12 or data[:4] != b"LFT2":
         return "invalid LFT2 header"
-    width, height, glyphs, _reserved = struct.unpack_from("<4H", data, 4)
+    width, height, glyphs, reserved = struct.unpack_from("<4H", data, 4)
+    if reserved != 0:
+        return "invalid LFT2 reserved word"
     need = 12 + width * height * glyphs * 4
-    if not width or not height or not glyphs or len(data) != need:
+    if width != 8 or height != 8 or not glyphs or len(data) != need:
         return "inconsistent or truncated LFT2 payload"
     return None
 
