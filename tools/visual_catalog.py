@@ -19,6 +19,7 @@ import json
 import os
 import struct
 import sys
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 CATALOG_VERSION = 1
 
@@ -46,6 +47,47 @@ def png_size(path):
 
 def rel(root, path):
     return os.path.relpath(path, root).replace("\\", "/")
+
+
+def safe_asset_path(root, relative):
+    """Resolve a manifest path strictly below its asset root on every OS."""
+    if not isinstance(relative, str) or not relative:
+        raise ValueError(f"empty or non-string asset path: {relative!r}")
+
+    posix_path = PurePosixPath(relative)
+    windows_path = PureWindowsPath(relative)
+    if (
+        not posix_path.parts
+        or "\\" in relative
+        or posix_path.is_absolute()
+        or windows_path.is_absolute()
+        or windows_path.drive
+        or windows_path.root
+        or any(
+            ord(char) < 32 or char in '<>:"|?*'
+            for part in posix_path.parts
+            for char in part
+        )
+        or any(part.endswith((".", " ")) for part in posix_path.parts)
+        or any(
+            part.split(".", 1)[0].upper()
+            in {"CON", "PRN", "AUX", "NUL",
+                *(f"COM{i}" for i in range(1, 10)),
+                *(f"LPT{i}" for i in range(1, 10))}
+            for part in posix_path.parts
+        )
+        or ".." in posix_path.parts
+        or ".." in windows_path.parts
+    ):
+        raise ValueError(f"unsafe asset path: {relative!r}")
+
+    try:
+        root_path = Path(root).resolve()
+        candidate = root_path.joinpath(*posix_path.parts).resolve()
+        candidate.relative_to(root_path)
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ValueError(f"asset path escapes its root: {relative!r}") from exc
+    return str(candidate)
 
 
 def entry(eid, category, path=None, root=None, fmt=None, status="extracted",
@@ -158,7 +200,7 @@ def snes_catalog(snes, engine):
     if os.path.isfile(lv_json):
         data = json.load(open(lv_json))
         for l in data.get("levels", []):
-            ldir = os.path.join(snes, "levels", l["dir"])
+            ldir = safe_asset_path(os.path.join(snes, "levels"), l["dir"])
             prev = os.path.join(ldir, "preview.png")
             has_prev = os.path.isfile(prev)
             add(entry("snes.level.%03d" % l["index"], "level",
@@ -250,7 +292,7 @@ def snes_catalog(snes, engine):
                 if not line or line.startswith("#"):
                     continue
                 name, w, h, fn = line.split()[:4]
-                path = os.path.join(engine, "hud", fn)
+                path = safe_asset_path(os.path.join(engine, "hud"), fn)
                 if os.path.isfile(path):
                     add(entry("engine.hud." + name, "engine/hud", path, engine,
                               "RGBA8888", "engine-ready", dims=(int(w), int(h))))
@@ -268,7 +310,7 @@ def snes_catalog(snes, engine):
                     continue
                 parts = line.split("\t")
                 if len(parts) >= 4:
-                    path = os.path.join(engine, "ui", parts[1])
+                    path = safe_asset_path(os.path.join(engine, "ui"), parts[1])
                     if os.path.isfile(path):
                         add(entry("engine.ui." + parts[0], "engine/ui", path, engine,
                                   "RGBA8888", "engine-ready",
