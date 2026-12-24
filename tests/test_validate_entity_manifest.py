@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.validate_entity_manifest import read_manifest
+from tools.validate_entity_manifest import read_manifest, validate
 
 
 class EntityManifestFormatTests(unittest.TestCase):
