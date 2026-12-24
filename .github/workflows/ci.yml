@@ -18,6 +18,18 @@ jobs:
             -o /tmp/lv2-physics-test
           /tmp/lv2-physics-test
 
+  lvm2-host:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Compile and run LVM2 parser tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -Iengine/source engine/source/lvm2_format.c tests/test_lvm2_format.c \
+            -o /tmp/lv2-lvm2-test
+          /tmp/lv2-lvm2-test
+
   python-tools:
     runs-on: ${{ matrix.os }}
     strategy:
