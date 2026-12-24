@@ -92,11 +92,11 @@
 - Esses resultados comprovam **build/link ARM64 real com devkitA64 + libnx + SDL2** e publicação do NRO. Não comprovam boot, controles, cutscene, áudio ou gameplay no Eden/Switch real; essa rodada ainda depende de execução no alvo.
 - #59 e #60 são PRs de build/integração empilhadas em cadeias diferentes; ambas continuam draft. Nenhuma foi integrada à main.
 
-## 2026-12-24 — Primeira execução Eden das duas versões buildadas
+## 2026-12-24 — Engine própria LV2: duas versões buildadas executam no Eden
 
-- O usuário reportou que **as duas versões NRO buildadas (#59 LVM2 e #60 SNES-first/Hybrid) executaram no Eden**. Isso fecha o primeiro gate de boot/execução no emulador para ambas as cadeias.
-- Evidência: teste local reportado pelo usuário; não reproduzido por este assistente. Ainda não equivale a validação de gameplay/fidelidade completa nem a Switch físico.
-- O slow motion e a ausência de widescreen foram reportados na execução anterior; não atribuir automaticamente esses sintomas a ambas as versões sem comparação individual.
+- O usuário reportou que **as duas versões buildadas da engine própria de Lost Vikings 2 NX executaram no Eden**. Este marco pertence ao motor C/SDL2/libnx do projeto LV2, com seus loaders, níveis, entidades e lógica própria; não à versão SNESRecomp.
+- Evidência: teste local reportado pelo usuário; não reproduzido por este assistente. Execução no Eden é um primeiro gate, não valida por si só gameplay completo, fidelidade nem Switch físico.
+- **Separação explícita de projetos:** slow motion e widescreen ausente foram sintomas relatados pelo usuário na versão SNESRecomp. Não atribuí-los à engine própria LV2 nem tratá-los como bugs desta engine sem evidência independente.
 
 ## Estado de validação no fim de 2026-12-24
 
