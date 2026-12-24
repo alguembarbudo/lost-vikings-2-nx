@@ -73,21 +73,29 @@ class DosVisualCatalogTests(unittest.TestCase):
             self.assertEqual(vb["frames"], 100)
             self.assertEqual(vb["audio_rate"], 22050)
 
-    def test_malformed_lvl_error_is_reported_without_breaking_markdown(self):
+    def test_malformed_lvl_does_not_hide_valid_levels_after_it(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "dos"
             dos_dir = root / "DOS"
             dos_dir.mkdir(parents=True)
+
+            valid = bytearray(32)
+            valid[:4] = b"DATA"
+            valid[8:12] = b"MAPD"
+            struct.pack_into("<I", valid, 12, 28)
+            valid[24:28] = b"RRLC"
+            (dos_dir / "A_VALID.LVL").write_bytes(valid)
             (dos_dir / "BROKEN.LVL").write_bytes(b"not a DATA level")
+            (dos_dir / "Z_VALID.LVL").write_bytes(valid)
 
             catalog = dos_catalog(str(root), None)
-            self.assertEqual(catalog["levels"]["count"], 1)
-            self.assertTrue(catalog["levels"]["error"])
-            self.assertEqual(catalog["levels"]["chunk_presence"], {})
+            self.assertEqual(catalog["levels"]["count"], 3)
+            self.assertIn("BROKEN.LVL", catalog["levels"]["error"])
+            self.assertEqual(catalog["levels"]["chunk_presence"].get("MAPD"), 2)
 
             report = Path(temp) / "catalog.md"
             write_markdown(catalog, str(report))
-            self.assertIn("Erro ao ler .LVL:", report.read_text(encoding="utf-8"))
+            self.assertIn("DOS/BROKEN.LVL", report.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
