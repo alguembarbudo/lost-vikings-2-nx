@@ -315,12 +315,20 @@ int snes_runtime_run(SDL_Renderer *renderer)
         want.channels = 2;
         want.samples = 1024;
         want.callback = sdl_audio_cb;
+        rt_log("audio startup: antes SDL_OpenAudioDevice");
         s_audio_device = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
         if (s_audio_device) {
+            rt_log("audio startup: SDL_OpenAudioDevice ok (device=%u freq=%d channels=%d)",
+                   (unsigned)s_audio_device, have.freq, have.channels);
+            rt_log("audio startup: antes RtlSetAudioOutputRate");
             RtlSetAudioOutputRate(have.freq);
+            rt_log("audio startup: RtlSetAudioOutputRate ok");
+            rt_log("audio startup: antes SDL_PauseAudioDevice");
             SDL_PauseAudioDevice(s_audio_device, 0);
+            rt_log("audio startup: SDL_PauseAudioDevice ok");
             rt_log("audio: %d Hz %d canais", have.freq, have.channels);
         } else {
+            rt_log("audio startup: SDL_OpenAudioDevice falhou (%s)", SDL_GetError());
             rt_log("audio: falha (%s)", SDL_GetError());
         }
     }
