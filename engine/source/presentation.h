@@ -60,6 +60,7 @@ bool lv_presentation_allows_dos_visuals(const LvPresentationConfig *config);
 
 /* DOS FMV is used only when Hybrid visuals are explicitly enabled. */
 LvOpeningMode lv_presentation_opening_mode(const LvPresentationConfig *config);
+bool lv_presentation_toggle_dos_visuals(LvPresentationConfig *config);
 
 /* SNES Original always forces nearest-neighbor sampling. */
 LvFilterMode lv_presentation_effective_filter(
