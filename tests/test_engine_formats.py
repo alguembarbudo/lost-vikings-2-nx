@@ -35,6 +35,12 @@ class EngineFormatTests(unittest.TestCase):
         )
         self.assertEqual(validate_lvm2(oversized), "LVM2 render size overflow")
 
+    def test_lvm2_rejects_tile_palette_index_outside_palette(self):
+        data = bytearray(self._minimal_lvm2())
+        tiles_offset = 24 + 3 + 2
+        data[tiles_offset] = 1  # palette has one entry; index 1 is out of range
+        self.assertEqual(validate_lvm2(bytes(data)), "invalid LVM2 tile palette index")
+
     @staticmethod
     def _minimal_lvm2(bpp=8, reserved=0, objects=0, object_data=b"", trailing=b""):
         return (
