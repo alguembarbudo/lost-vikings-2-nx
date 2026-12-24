@@ -68,6 +68,32 @@ static void test_opening_mode_keeps_dos_opt_in(void)
     assert(lv_presentation_opening_mode(NULL) == LV_OPENING_SNES);
 }
 
+static void test_dos_visual_toggle_is_hybrid_only(void)
+{
+    LvPresentationConfig config;
+
+    lv_presentation_config_defaults(&config);
+    assert(!lv_presentation_toggle_dos_visuals(&config));
+    assert(!config.dos_visuals_enabled);
+
+    config.profile = LV_PRESENTATION_SNES_ENHANCED;
+    assert(!lv_presentation_toggle_dos_visuals(&config));
+    assert(!config.dos_visuals_enabled);
+
+    config.profile = LV_PRESENTATION_HYBRID_3D;
+    assert(lv_presentation_toggle_dos_visuals(&config));
+    assert(config.dos_visuals_enabled);
+    assert(lv_presentation_allows_dos_visuals(&config));
+    assert(lv_presentation_opening_mode(&config) == LV_OPENING_DOS_FMV);
+
+    assert(lv_presentation_toggle_dos_visuals(&config));
+    assert(!config.dos_visuals_enabled);
+    assert(!lv_presentation_allows_dos_visuals(&config));
+    assert(lv_presentation_opening_mode(&config) == LV_OPENING_SNES);
+
+    assert(!lv_presentation_toggle_dos_visuals(NULL));
+}
+
 static void test_integer_viewport(void)
 {
     LvViewport viewport;
@@ -133,6 +159,7 @@ int main(void)
     test_defaults_and_sanitize();
     test_profile_gates();
     test_opening_mode_keeps_dos_opt_in();
+    test_dos_visual_toggle_is_hybrid_only();
     test_integer_viewport();
     test_aspect_fit_and_small_output();
     test_invalid_dimensions();

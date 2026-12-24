@@ -1891,7 +1891,7 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
 
 /* ------------------------------------------------------------------- overlay */
 
-enum { OVL_NONE, OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_BAR, OVL_PROFILE, OVL_SCALE, OVL_DEFAULTS, OVL_QUIT };
+enum { OVL_NONE, OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_BAR, OVL_PROFILE, OVL_DOS_VISUALS, OVL_SCALE, OVL_DEFAULTS, OVL_QUIT };
 
 static int g_pause_on_menu = 1;
 
@@ -1956,6 +1956,12 @@ static void presentation_toggle_scale(void)
     presentation_save();
 }
 
+static void presentation_toggle_dos_visuals(void)
+{
+    if (lv_presentation_toggle_dos_visuals(&g_presentation))
+        presentation_save();
+}
+
 static void presentation_reset(void)
 {
     lv_presentation_config_defaults(&g_presentation);
@@ -1965,14 +1971,15 @@ static void presentation_reset(void)
 static int overlay_key(int sym)
 {
     static const int actions[] = {OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT,
-                                  OVL_BAR, OVL_PROFILE, OVL_SCALE, OVL_DEFAULTS, OVL_QUIT};
+                                  OVL_BAR, OVL_PROFILE, OVL_DOS_VISUALS, OVL_SCALE,
+                                  OVL_DEFAULTS, OVL_QUIT};
 
     if (sym == SDLK_UP) {
-        g_overlay_sel = (g_overlay_sel + 9) % 10;
+        g_overlay_sel = (g_overlay_sel + 10) % 11;
         return OVL_NONE;
     }
     if (sym == SDLK_DOWN) {
-        g_overlay_sel = (g_overlay_sel + 1) % 10;
+        g_overlay_sel = (g_overlay_sel + 1) % 11;
         return OVL_NONE;
     }
     if (sym == SDLK_ESCAPE || sym == SDLK_b)
@@ -2012,6 +2019,8 @@ static void overlay_apply(int act, int *done, int *reload, int *current)
         g_bar_bottom = !g_bar_bottom;
     } else if (act == OVL_PROFILE) {
         presentation_cycle_profile();
+    } else if (act == OVL_DOS_VISUALS) {
+        presentation_toggle_dos_visuals();
     } else if (act == OVL_SCALE) {
         presentation_toggle_scale();
     } else if (act == OVL_DEFAULTS) {
@@ -2262,7 +2271,7 @@ static void draw_overlay(SDL_Renderer *renderer)
 {
     static const char *items[] = {"CONTINUAR", "MUSICA", "NIVEL ANTERIOR", "NIVEL PROXIMO",
                                   "PAUSA NO MENU", "BARRA EMBAIXO", "PERFIL DE VIDEO",
-                                  "ESCALA DE VIDEO", "RESTAURAR VIDEO", "SAIR"};
+                                  "ELEMENTOS DOS/3D", "ESCALA DE VIDEO", "RESTAURAR VIDEO", "SAIR"};
     SDL_Rect panel = {SCREEN_W / 2 - 300, 54, 600, 612};
     int i;
 
@@ -2272,7 +2281,7 @@ static void draw_overlay(SDL_Renderer *renderer)
     SDL_SetRenderDrawColor(renderer, 220, 220, 220, 255);
     SDL_RenderDrawRect(renderer, &panel);
     draw_text_centered(renderer, panel.y + 16, 2, "PAUSA");
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < 11; i++) {
         const char *label = items[i];
         int y = panel.y + 54 + i * 48;
         int w;
@@ -2286,8 +2295,13 @@ static void draw_overlay(SDL_Renderer *renderer)
         else if (i == 6)
             label = presentation_profile_name(g_presentation.profile);
         else if (i == 7)
-            label = g_presentation.scale == LV_SCALE_INTEGER ? "ESCALA INTEIRA" : "AJUSTAR A TELA";
+            label = g_presentation.profile == LV_PRESENTATION_HYBRID_3D
+                        ? (g_presentation.dos_visuals_enabled ? "ELEMENTOS DOS/3D ON"
+                                                             : "ELEMENTOS DOS/3D OFF")
+                        : "ELEMENTOS DOS/3D SO NO HYBRID";
         else if (i == 8)
+            label = g_presentation.scale == LV_SCALE_INTEGER ? "ESCALA INTEIRA" : "AJUSTAR A TELA";
+        else if (i == 9)
             label = "RESTAURAR VIDEO";
         draw_text_centered(renderer, y, 2, label);
         if (i == g_overlay_sel) {
@@ -2427,7 +2441,7 @@ static int run_self_test(void)
     {
         int saved = g_overlay_sel;
         g_overlay_sel = 0;
-        ST_CHECK(overlay_key(SDLK_UP) == OVL_NONE && g_overlay_sel == 9, "overlay sobe (wrap)");
+        ST_CHECK(overlay_key(SDLK_UP) == OVL_NONE && g_overlay_sel == 10, "overlay sobe (wrap)");
         ST_CHECK(overlay_key(SDLK_DOWN) == OVL_NONE && g_overlay_sel == 0, "overlay desce (wrap)");
         ST_CHECK(overlay_key(SDLK_b) == OVL_RESUME, "overlay B fecha");
         g_overlay_sel = 0;

@@ -52,6 +52,15 @@ LvOpeningMode lv_presentation_opening_mode(const LvPresentationConfig *config)
                : LV_OPENING_SNES;
 }
 
+bool lv_presentation_toggle_dos_visuals(LvPresentationConfig *config)
+{
+    if (!config || config->profile != LV_PRESENTATION_HYBRID_3D)
+        return false;
+
+    config->dos_visuals_enabled = !config->dos_visuals_enabled;
+    return true;
+}
+
 LvFilterMode lv_presentation_effective_filter(
     const LvPresentationConfig *config)
 {
