@@ -72,6 +72,7 @@ def read_manifest(path):
             or ".." in windows_path.parts
         ):
             errors.append(f"{path}:{line_no}: unsafe sprite path {filename!r}")
+            continue
         rows[kind] = {
             "file": filename,
             "width": width,
