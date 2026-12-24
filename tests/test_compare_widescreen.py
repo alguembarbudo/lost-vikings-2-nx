@@ -25,6 +25,24 @@ class CompareWidescreenTests(unittest.TestCase):
             self.assertTrue((root / "pair_diff_x4.png").is_file())
             self.assertTrue((root / "pair.json").is_file())
 
+    def test_threshold_counts_single_channel_rgb_differences(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            original = Image.new("RGB", (3, 1), (0, 0, 0))
+            wide = Image.new("RGB", (3, 1), (0, 0, 0))
+            wide.putpixel((0, 0), (9, 0, 0))
+            wide.putpixel((1, 0), (0, 9, 0))
+            wide.putpixel((2, 0), (0, 0, 9))
+            original_path = root / "original.png"
+            wide_path = root / "wide.png"
+            original.save(original_path)
+            wide.save(wide_path)
+
+            report = compare(original_path, wide_path, root / "rgb")
+
+            self.assertEqual(report["changed_pixels_threshold_8"], 3)
+            self.assertEqual(report["difference_bbox_threshold_8"], (0, 0, 3, 1))
+
     def test_rejects_different_dimensions(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
