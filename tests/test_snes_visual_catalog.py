@@ -13,15 +13,29 @@ from tools.visual_catalog import (
 
 
 class SnesVisualCatalogTests(unittest.TestCase):
-    def test_png_size_reads_dimensions_and_rejects_truncated_header(self):
+    def test_png_size_validates_ihdr_and_dimensions(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "preview.png"
+            signature = b"\x89PNG\r\n\x1a\n"
             path.write_bytes(
-                b"\x89PNG\r\n\x1a\n" + bytes(8) + struct.pack(">II", 256, 240)
+                signature + struct.pack(">I", 13) + b"IHDR" +
+                struct.pack(">II", 256, 240)
             )
             self.assertEqual(png_size(path), (256, 240))
 
-            path.write_bytes(b"\x89PNG\r\n\x1a\n")
+            path.write_bytes(signature + struct.pack(">I", 13) + b"IDAT" +
+                             struct.pack(">II", 256, 240))
+            self.assertIsNone(png_size(path))
+
+            path.write_bytes(signature + struct.pack(">I", 12) + b"IHDR" +
+                             struct.pack(">II", 256, 240))
+            self.assertIsNone(png_size(path))
+
+            path.write_bytes(signature + struct.pack(">I", 13) + b"IHDR" +
+                             struct.pack(">II", 0, 240))
+            self.assertIsNone(png_size(path))
+
+            path.write_bytes(signature)
             self.assertIsNone(png_size(path))
 
             path.write_bytes(b"not a PNG")
