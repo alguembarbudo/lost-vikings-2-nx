@@ -62,13 +62,11 @@ Lv2Lvm2Result lv2_lvm2_parse(const uint8_t *data, size_t size,
         return LV2_LVM2_SIZE_OVERFLOW;
 
     parsed.foreground_offset = need;
-    if (!add_product(&need, parsed.map_w, parsed.map_h) ||
-        !add_product(&need, 1, 2))
+    if (!add_product(&need, (size_t)parsed.map_w * parsed.map_h, 2))
         return LV2_LVM2_SIZE_OVERFLOW;
 
     parsed.background_offset = need;
-    if (!add_product(&need, parsed.bg_w, parsed.bg_h) ||
-        !add_product(&need, 1, 2))
+    if (!add_product(&need, (size_t)parsed.bg_w * parsed.bg_h, 2))
         return LV2_LVM2_SIZE_OVERFLOW;
 
     parsed.tiles_offset = need;
