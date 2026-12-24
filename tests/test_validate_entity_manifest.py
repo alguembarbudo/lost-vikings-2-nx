@@ -46,7 +46,7 @@ class EntityManifestFormatTests(unittest.TestCase):
 
             rows, errors = read_manifest(path)
 
-            self.assertEqual(set(rows), {1, 2, 3, 4, 5})
+            self.assertEqual(set(rows), {5}, "unsafe paths must not reach asset lookup")
             unsafe = [error for error in errors if "unsafe sprite path" in error]
             self.assertEqual(len(unsafe), 4)
             self.assertFalse(any("valid.rgba" in error for error in errors))
