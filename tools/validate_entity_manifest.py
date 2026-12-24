@@ -123,10 +123,12 @@ def read_level_kinds(path):
     # Match the runtime's signed-int pixel indexing limit.
     if width * height > 0x7FFFFFFF:
         raise ValueError("LVM2 size overflow")
-    need = 24 + colors * 3 + map_w * map_h * 2 + bg_w * bg_h * 2
-    need += tile_count * tile_px * tile_px
+    tiles_offset = 24 + colors * 3 + map_w * map_h * 2 + bg_w * bg_h * 2
+    need = tiles_offset + tile_count * tile_px * tile_px
     if len(data) < need + 2:
         raise ValueError("truncated LVM2 payload")
+    if any(pixel and pixel >= colors for pixel in data[tiles_offset:need]):
+        raise ValueError("invalid LVM2 tile palette index")
     count = _u16(data, need)
     if count > 512:
         raise ValueError("too many LVM2 objects")
