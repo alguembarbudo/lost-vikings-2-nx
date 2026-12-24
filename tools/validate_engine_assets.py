@@ -52,6 +52,9 @@ def validate_lsp2(data):
     width, height, frames, reserved = struct.unpack_from("<4H", data, 4)
     if reserved != 0:
         return "invalid LSP2 reserved word"
+    # Runtime passes height * frames to SDL_CreateTexture as a signed int.
+    if height * frames > 0x7FFFFFFF:
+        return "inconsistent or truncated LSP2 payload"
     need = 12 + width * height * frames * 4
     if not width or not height or not frames or len(data) != need:
         return "inconsistent or truncated LSP2 payload"
