@@ -60,6 +60,20 @@ class EngineFormatTests(unittest.TestCase):
             "invalid LVM2 reserved byte",
         )
 
+    def test_lvm2_rejects_tile_palette_index_outside_palette(self):
+        data = bytearray(self._minimal_lvm2())
+        tiles_offset = 24 + 3 + 2
+        data[tiles_offset] = 1
+        self.assertEqual(validate_lvm2(bytes(data)), "invalid LVM2 tile palette index")
+
+    def test_lvm2_rejects_pixel_area_above_runtime_index_limit(self):
+        data = (
+            b"LVM2"
+            + struct.pack("<9H", 50000, 50000, 1, 50000, 50000, 0, 0, 0, 0)
+            + b"\x08\x00"
+        )
+        self.assertEqual(validate_lvm2(data), "LVM2 size overflow")
+
     def test_lvm2_rejects_object_count_above_runtime_limit(self):
         self.assertEqual(
             validate_lvm2(self._minimal_lvm2(objects=513)),

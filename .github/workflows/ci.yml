@@ -29,6 +29,32 @@ jobs:
             -Iengine/source engine/source/lvm2_format.c tests/test_lvm2_format.c \
             -o /tmp/lv2-lvm2-test
           /tmp/lv2-lvm2-test
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -DLV2_LVM2_ALLOCATION_LIMIT=UINT32_MAX \
+            -Iengine/source engine/source/lvm2_format.c tests/test_lvm2_format.c \
+            -o /tmp/lv2-lvm2-32bit-limit-test
+          /tmp/lv2-lvm2-32bit-limit-test
+
+  main-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install SDL2 headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev
+
+      - name: Syntax-check the Switch main translation unit
+        run: |
+          mkdir -p /tmp/switch-stub
+          printf '#ifndef LV2_CI_SWITCH_STUB_H\n#define LV2_CI_SWITCH_STUB_H\n#endif\n' > /tmp/switch-stub/switch.h
+          cc -std=gnu11 -Wall -Wextra \
+            -Werror=implicit-function-declaration \
+            -Werror=incompatible-pointer-types -fsyntax-only \
+            $(sdl2-config --cflags) -I/tmp/switch-stub -Iengine/source \
+            engine/source/main.c
 
   python-tools:
     runs-on: ${{ matrix.os }}

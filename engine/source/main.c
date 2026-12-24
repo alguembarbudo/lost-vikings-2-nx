@@ -197,10 +197,11 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
         SDL_Log("LVM2 com cabecalho incoerente");
         return NULL;
     }
-    pal = data + 24;
-    fg = pal + ncolors * 3;
-    bg = fg + map_w * map_h * 2;
-    tiles = bg + bg_w * bg_h * 2;
+    /* Use only offsets already checked by the LVM2 parser. */
+    pal = data + lvm2_view.palette_offset;
+    fg = data + lvm2_view.foreground_offset;
+    bg = data + lvm2_view.background_offset;
+    tiles = data + lvm2_view.tiles_offset;
     for (x = 0; x < ncolors; x++)
         palette[x] = 0xFF000000u | ((Uint32)pal[x * 3] << 16) |
                      ((Uint32)pal[x * 3 + 1] << 8) | pal[x * 3 + 2];
@@ -214,7 +215,8 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     if (bg_w && bg_h) {
         for (y = 0; y < map_h; y++) {
             for (x = 0; x < map_w; x++) {
-                Uint16 ti = rd16(bg + ((y % bg_h) * bg_w + (x % bg_w)) * 2) & 0x3FF;
+                size_t bg_index = (size_t)(y % bg_h) * bg_w + (size_t)(x % bg_w);
+                Uint16 ti = rd16(bg + bg_index * 2u) & 0x3FF;
                 const Uint8 *t;
                 if (ti >= tile_count)
                     continue;
@@ -232,7 +234,7 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     }
     for (y = 0; y < map_h; y++) {
         for (x = 0; x < map_w; x++) {
-            Uint16 v = rd16(fg + (y * map_w + x) * 2);
+            Uint16 v = rd16(fg + ((size_t)y * map_w + (size_t)x) * 2u);
             Uint16 ti = v & 0x3FF;
             int flip_h = (bpp == 8) ? ((v >> 14) & 1) : 0;
             int flip_v = (bpp == 8) ? ((v >> 15) & 1) : 0;
@@ -271,7 +273,7 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
         return NULL;
     }
     for (x = 0; x < map_w * map_h; x++)
-        info->attrs[x] = (Uint16)(rd16(fg + x * 2) >> 10);
+        info->attrs[x] = (Uint16)(rd16(fg + (size_t)x * 2u) >> 10);
     /* A tabela é obrigatória e foi validada antes de qualquer leitura. */
     info->objects = NULL;
     info->object_count = 0;

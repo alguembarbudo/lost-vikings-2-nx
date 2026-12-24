@@ -107,6 +107,23 @@ cima) e aplica flip só nos níveis 8bpp - o tilemap 4bpp ignora atributos. A
 composição é validada contra o `preview.png`: os 47 níveis saem idênticos
 pixel a pixel.
 
+### Limites aceitos pelo runtime LVM2
+
+Antes de compor a imagem, o parser C valida o arquivo completo:
+
+- `bpp` deve ser 4 ou 8 e o byte reservado deve ser zero;
+- as dimensões precisam corresponder a `map_w * tile_px` e
+  `map_h * tile_px`;
+- a área em pixels não pode exceder `INT_MAX`, pois os offsets e limites dos
+  loops do renderer ainda usam `int` assinado;
+- os tamanhos dos buffers RGBA32 e dos atributos precisam caber em `size_t`;
+- cada pixel de tile não transparente deve referenciar uma entrada existente da paleta;
+- a seção final de objetos é obrigatória, tem `u16` de contagem, no máximo 512
+  entradas de 14 bytes, e não pode ter truncamento nem bytes sobrando.
+
+Mesmo um nível sem objetos termina com a contagem `u16` igual a zero. Um arquivo
+que viola esses contratos é rejeitado antes de alocar os buffers do renderer.
+
 ## Sprites do motor (LSP2)
 
 O passo `sprites` também grava `build/engine_assets/sprites/<personagem>.lsp2`:

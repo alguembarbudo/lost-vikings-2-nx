@@ -1,9 +1,14 @@
 #include "lvm2_format.h"
 
+#include <limits.h>
 #include <string.h>
 
 #define LV2_LVM2_MAX_OBJECTS 512u
 #define LV2_LVM2_OBJECT_BYTES 14u
+
+#ifndef LV2_LVM2_ALLOCATION_LIMIT
+#define LV2_LVM2_ALLOCATION_LIMIT SIZE_MAX
+#endif
 
 static uint16_t read_u16(const uint8_t *data, size_t offset)
 {
@@ -24,12 +29,19 @@ static int add_product(size_t *total, size_t left, size_t right)
     return 1;
 }
 
+static int product_fits(size_t left, size_t right)
+{
+    return left == 0 || right <= LV2_LVM2_ALLOCATION_LIMIT / left;
+}
+
 Lv2Lvm2Result lv2_lvm2_parse(const uint8_t *data, size_t size,
                              Lv2Lvm2View *view)
 {
     Lv2Lvm2View parsed;
     size_t need = 24;
     size_t tile_area;
+    size_t pixel_count;
+    size_t map_cell_count;
 
     if (!data || !view || size < 24 || memcmp(data, "LVM2", 4) != 0)
         return LV2_LVM2_INVALID_HEADER;
@@ -57,6 +69,19 @@ Lv2Lvm2Result lv2_lvm2_parse(const uint8_t *data, size_t size,
         parsed.height != (uint32_t)parsed.map_h * parsed.tile_px)
         return LV2_LVM2_INCONSISTENT_DIMENSIONS;
 
+    /*
+     * build_level_texture() uses signed int for pixel offsets and allocates
+     * one RGBA32 pixel plus one uint16_t attribute per map cell. Keep the
+     * indexable pixel count in range and both byte counts representable by
+     * size_t (the latter also matters on 32-bit builds).
+     */
+    pixel_count = (size_t)parsed.width * parsed.height;
+    map_cell_count = (size_t)parsed.map_w * parsed.map_h;
+    if (pixel_count > INT_MAX ||
+        !product_fits(pixel_count, sizeof(uint32_t)) ||
+        !product_fits(map_cell_count, sizeof(uint16_t)))
+        return LV2_LVM2_SIZE_OVERFLOW;
+
     parsed.palette_offset = 24;
     if (!add_product(&need, parsed.colors, 3))
         return LV2_LVM2_SIZE_OVERFLOW;
@@ -73,6 +98,14 @@ Lv2Lvm2Result lv2_lvm2_parse(const uint8_t *data, size_t size,
     tile_area = (size_t)parsed.tile_px * parsed.tile_px;
     if (!add_product(&need, parsed.tile_count, tile_area))
         return LV2_LVM2_SIZE_OVERFLOW;
+
+    {
+        size_t i;
+        for (i = parsed.tiles_offset; i < need; i++) {
+            if (data[i] != 0 && data[i] >= parsed.colors)
+                return LV2_LVM2_INVALID_PALETTE_INDEX;
+        }
+    }
 
     parsed.object_count_offset = need;
     if (need > SIZE_MAX - 2)
@@ -107,6 +140,7 @@ const char *lv2_lvm2_result_string(Lv2Lvm2Result result)
     case LV2_LVM2_INVALID_HEADER: return "invalid LVM2 header";
     case LV2_LVM2_INVALID_BPP: return "invalid LVM2 bpp";
     case LV2_LVM2_INVALID_RESERVED: return "invalid LVM2 reserved byte";
+    case LV2_LVM2_INVALID_PALETTE_INDEX: return "invalid LVM2 tile palette index";
     case LV2_LVM2_INCONSISTENT_DIMENSIONS: return "inconsistent LVM2 dimensions";
     case LV2_LVM2_SIZE_OVERFLOW: return "LVM2 size overflow";
     case LV2_LVM2_TRUNCATED_PAYLOAD: return "truncated LVM2 payload";
