@@ -1549,12 +1549,12 @@ static void request_opening(int *want_movie, int *want_snes_intro)
     if (want_snes_intro)
         *want_snes_intro = 0;
 
-    if (g_presentation.profile == LV_PRESENTATION_SNES_ORIGINAL) {
-        if (want_snes_intro)
-            *want_snes_intro = 1;
-    } else {
+    if (lv_presentation_allows_dos_visuals(&g_presentation)) {
         if (want_movie)
             *want_movie = 1;
+    } else {
+        if (want_snes_intro)
+            *want_snes_intro = 1;
     }
 }
 static SDL_Texture *g_title_texture;
@@ -2516,28 +2516,39 @@ static int run_self_test(void)
 
     /* abertura segue o perfil visual */
     {
-        LvPresentationProfile saved = g_presentation.profile;
+        LvPresentationConfig saved = g_presentation;
         int movie, snes;
 
         g_presentation.profile = LV_PRESENTATION_SNES_ORIGINAL;
+        g_presentation.dos_visuals_enabled = false;
         movie = snes = 0;
         request_opening(&movie, &snes);
         ST_CHECK(snes == 1 && movie == 0, "abertura SNES no perfil original");
         g_presentation.profile = LV_PRESENTATION_SNES_ENHANCED;
+        g_presentation.dos_visuals_enabled = false;
         movie = snes = 0;
         request_opening(&movie, &snes);
-        ST_CHECK(movie == 1 && snes == 0, "abertura DOS no perfil enhanced");
+        ST_CHECK(snes == 1 && movie == 0, "enhanced preserva abertura SNES");
+        g_presentation.dos_visuals_enabled = true;
+        movie = snes = 0;
+        request_opening(&movie, &snes);
+        ST_CHECK(snes == 1 && movie == 0, "enhanced ignora opt-in DOS");
         g_presentation.profile = LV_PRESENTATION_HYBRID_3D;
+        g_presentation.dos_visuals_enabled = false;
         movie = snes = 0;
         request_opening(&movie, &snes);
-        ST_CHECK(movie == 1 && snes == 0, "abertura DOS no perfil hybrid");
+        ST_CHECK(snes == 1 && movie == 0, "hybrid sem opt-in preserva abertura SNES");
+        g_presentation.dos_visuals_enabled = true;
+        movie = snes = 0;
+        request_opening(&movie, &snes);
+        ST_CHECK(movie == 1 && snes == 0, "hybrid com opt-in usa abertura DOS");
         snes = 1;
         request_opening(NULL, &snes);
         ST_CHECK(snes == 0, "abertura aceita saida movie nula");
         movie = 0;
         request_opening(&movie, NULL);
         ST_CHECK(movie == 1, "abertura aceita saida SNES nula");
-        g_presentation.profile = saved;
+        g_presentation = saved;
     }
 
     /* inventario */
