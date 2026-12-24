@@ -310,7 +310,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
     {
         SDL_AudioSpec want, have;
         SDL_zero(want);
-        want.freq = 32000; /* taxa nativa do S-DSP: evita reamostragem */
+        want.freq = 32000; /* host target; audio bridge resamples from native 32040 Hz */
         want.format = AUDIO_S16SYS;
         want.channels = 2;
         want.samples = 1024;
