@@ -4,6 +4,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifndef LV2_LVM2_ALLOCATION_LIMIT
+#define LV2_LVM2_ALLOCATION_LIMIT SIZE_MAX
+#endif
+
 static size_t make_lvm2(uint8_t *out, uint8_t bpp, uint8_t reserved,
                         uint16_t object_count, size_t object_bytes,
                         size_t trailing_bytes)
@@ -86,7 +90,7 @@ static void test_allocation_sizes_fit_size_t(void)
     header[13] = 0x80;
     header[22] = 8;
 
-#if SIZE_MAX <= UINT32_MAX
+#if LV2_LVM2_ALLOCATION_LIMIT <= UINT32_MAX
     assert(lv2_lvm2_parse(header, sizeof(header), &view) == LV2_LVM2_SIZE_OVERFLOW);
 #else
     /* The allocation fits size_t here, so the short payload is the failure. */
