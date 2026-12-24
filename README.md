@@ -40,7 +40,7 @@ python tools/snes_convert.py --rom "Lost Vikings II, The (U) [!].smc"
 python tools/snes_convert.py --rom "Lost Vikings II, The (U) [!].smc" --steps levels gfx
 
 # DOS: valida e extrai a mídia (saída em build/dos_audio)
-python tools/dos_audio.py --dos "C:\jogos\LV2iso"
+python tools/dos_audio.py --dos "<pasta da instalação DOS>"
 ```
 
 O diretório da instalação DOS também pode vir da variável `LV2_DOS`; sem `--dos`
@@ -77,9 +77,9 @@ gerados por `python tools/snes_convert.py levels` (saída em
 Para compilar é preciso o devkitPro com devkitA64, libnx e SDL2. No Windows:
 
 ```powershell
-$env:DEVKITPRO = "C:/devkitPro"
-$env:DEVKITA64 = "C:/devkitPro/devkitA64"
-$env:PATH = "C:\devkitPro\devkitA64\bin;C:\devkitPro\tools\bin;C:\devkitPro\portlibs\switch\bin;C:\devkitPro\msys2\usr\bin;" + $env:PATH
+$env:DEVKITPRO = "<caminho do DevkitPro>"
+$env:DEVKITA64 = "$env:DEVKITPRO/devkitA64"
+$env:PATH = "$env:DEVKITA64/bin;$env:DEVKITPRO/tools/bin;$env:DEVKITPRO/portlibs/switch/bin;$env:DEVKITPRO/msys2/usr/bin;" + $env:PATH
 cd engine
 make
 ```

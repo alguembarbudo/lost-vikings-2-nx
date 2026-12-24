@@ -158,7 +158,7 @@ ainda não está decodificado.
 ## Ferramenta
 
 ```powershell
-python tools/dos_audio.py --dos "C:\jogos\LV2iso" --out build\dos_audio
+python tools/dos_audio.py --dos "<pasta da instalação DOS>" --out build\dos_audio
 ```
 
 - `--dos`: instalação (default: `$LV2_DOS` ou `~/Downloads/LV2iso`).
