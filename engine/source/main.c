@@ -27,6 +27,7 @@
 #include "vb.h"
 #include "physics.h"
 #include "abilities.h"
+#include "lvm2_format.h"
 
 #define SCREEN_W 1280
 #define SCREEN_H 720
@@ -168,14 +169,17 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     Uint16 width, height, tile_px, map_w, map_h, tile_count, ncolors, bg_w, bg_h;
     Uint8 bpp;
     const Uint8 *pal, *fg, *bg, *tiles;
-    size_t need;
+    Lv2Lvm2View lvm2_view;
+    Lv2Lvm2Result lvm2_result;
     Uint32 palette[256];
     Uint32 *img;
     SDL_Texture *texture;
     int x, y, yy, xx, ts;
 
-    if (size < 24 || memcmp(data, "LVM2", 4) != 0) {
-        SDL_Log("arquivo LVM2 invalido");
+    lvm2_result = lv2_lvm2_parse((const uint8_t *)data, size, &lvm2_view);
+    if (lvm2_result != LV2_LVM2_OK) {
+        SDL_Log("arquivo LVM2 invalido: %s",
+                lv2_lvm2_result_string(lvm2_result));
         return NULL;
     }
     width = rd16(data + 4);
@@ -191,12 +195,6 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     if (ncolors > 256 || tile_px == 0 || map_w == 0 || map_h == 0 ||
         width != map_w * tile_px || height != map_h * tile_px) {
         SDL_Log("LVM2 com cabecalho incoerente");
-        return NULL;
-    }
-    need = 24 + (size_t)ncolors * 3 + (size_t)map_w * map_h * 2 +
-           (size_t)bg_w * bg_h * 2 + (size_t)tile_count * tile_px * tile_px;
-    if (size < need) {
-        SDL_Log("LVM2 truncado (%u < %u)", (unsigned)size, (unsigned)need);
         return NULL;
     }
     pal = data + 24;
@@ -274,35 +272,33 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     }
     for (x = 0; x < map_w * map_h; x++)
         info->attrs[x] = (Uint16)(rd16(fg + x * 2) >> 10);
-    /* objetos do nível (seção opcional no fim do arquivo) */
+    /* A tabela é obrigatória e foi validada antes de qualquer leitura. */
     info->objects = NULL;
     info->object_count = 0;
-    if (size >= need + 2) {
-        int count = rd16(data + need);
-        if (count > 0 && count <= 512 && size >= need + 2 + (size_t)count * 14) {
-            int i;
-            info->objects = SDL_malloc((size_t)count * sizeof(LevelObject));
-            if (!info->objects) {
-                SDL_free(info->attrs);
-                info->attrs = NULL;
-                if (texture)
-                    SDL_DestroyTexture(texture);
-                SDL_Log("sem memoria para os objetos do nivel");
-                return NULL;
-            }
-            for (i = 0; i < count; i++) {
-                const Uint8 *o = data + need + 2 + i * 14;
-                LevelObject *obj = &info->objects[i];
-                obj->x = (Sint16)rd16(o);
-                obj->y = (Sint16)rd16(o + 2);
-                obj->w = rd16(o + 4);
-                obj->h = rd16(o + 6);
-                obj->kind = rd16(o + 8);
-                obj->param1 = rd16(o + 10);
-                obj->param2 = rd16(o + 12);
-            }
-            info->object_count = count;
+    if (lvm2_view.object_count > 0) {
+        int count = (int)lvm2_view.object_count;
+        int i;
+        info->objects = SDL_malloc((size_t)count * sizeof(LevelObject));
+        if (!info->objects) {
+            SDL_free(info->attrs);
+            info->attrs = NULL;
+            if (texture)
+                SDL_DestroyTexture(texture);
+            SDL_Log("sem memoria para os objetos do nivel");
+            return NULL;
         }
+        for (i = 0; i < count; i++) {
+            const Uint8 *o = data + lvm2_view.object_data_offset + (size_t)i * 14;
+            LevelObject *obj = &info->objects[i];
+            obj->x = (Sint16)rd16(o);
+            obj->y = (Sint16)rd16(o + 2);
+            obj->w = rd16(o + 4);
+            obj->h = rd16(o + 6);
+            obj->kind = rd16(o + 8);
+            obj->param1 = rd16(o + 10);
+            obj->param2 = rd16(o + 12);
+        }
+        info->object_count = count;
     }
     return texture;
 }

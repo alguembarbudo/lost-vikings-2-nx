@@ -60,6 +60,12 @@ class EngineFormatTests(unittest.TestCase):
             "invalid LVM2 reserved byte",
         )
 
+    def test_lvm2_rejects_object_count_above_runtime_limit(self):
+        self.assertEqual(
+            validate_lvm2(self._minimal_lvm2(objects=513)),
+            "too many LVM2 objects",
+        )
+
     def test_lvm2_rejects_truncated_object_table_and_trailing_bytes(self):
         self.assertEqual(
             validate_lvm2(self._minimal_lvm2(objects=1)),

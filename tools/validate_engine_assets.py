@@ -36,6 +36,8 @@ def validate_lvm2(data):
     if len(data) < need + 2:
         return "truncated LVM2 payload"
     objects = _u16(data, need)
+    if objects > 512:
+        return "too many LVM2 objects"
     expected = need + 2 + objects * 14
     if len(data) < expected:
         return "truncated LVM2 object table"
