@@ -27,6 +27,20 @@ class EngineFormatTests(unittest.TestCase):
         data = b"LVM2" + struct.pack("<9H", 9, 8, 8, 1, 1, 1, 1, 0, 0) + b"\x08\x00"
         self.assertEqual(validate_lvm2(data), "inconsistent LVM2 dimensions")
 
+    def test_lvm2_rejects_renderer_integer_overflow(self):
+        oversized = (
+            b"LVM2"
+            + struct.pack("<9H", 24000, 24000, 8, 3000, 3000, 0, 1, 0, 0)
+            + b"\x08\x00"
+        )
+        self.assertEqual(validate_lvm2(oversized), "LVM2 render size overflow")
+
+    def test_lvm2_rejects_tile_palette_index_outside_palette(self):
+        data = bytearray(self._minimal_lvm2())
+        tiles_offset = 24 + 3 + 2
+        data[tiles_offset] = 1  # palette has one entry; index 1 is out of range
+        self.assertEqual(validate_lvm2(bytes(data)), "invalid LVM2 tile palette index")
+
     @staticmethod
     def _minimal_lvm2(bpp=8, reserved=0, objects=0, object_data=b"", trailing=b""):
         return (
