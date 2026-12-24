@@ -117,14 +117,17 @@ def dos_catalog(dos, extract):
         if ext in MESH_EXT:
             mesh_hits.setdefault(rel, []).append("extensao de malha 3D")
         if ext not in SKIP_MAGIC_EXT and size < 64 * 1024 * 1024:
-            scanned += 1
-            with open(path, "rb") as f:
-                head = f.read(64)
-            for magic, label in MESH_MAGIC:
-                if head.startswith(magic):
-                    mesh_hits.setdefault(rel, []).append(
-                        "magic %s (%s)" % (magic.decode("ascii"), label)
-                    )
+            try:
+                with open(path, "rb") as f:
+                    head = f.read(64)
+                scanned += 1
+                for magic, label in MESH_MAGIC:
+                    if head.startswith(magic):
+                        mesh_hits.setdefault(rel, []).append(
+                            "magic %s (%s)" % (magic.decode("ascii"), label)
+                        )
+            except OSError as exc:
+                file_errors.append("%s: magic scan: %s" % (rel, exc))
         cat = category(ext)
         if cat in ("video-fmv", "level", "image") or rel.endswith(("DATA.DAT", "STUBBY.DAT")):
             info = {"id": "dos.%s.%s" % (cat, rel.replace("/", ".").replace(" ", "_")),
@@ -249,6 +252,7 @@ def write_markdown(cat, path):
                   "%s=%d" % (k, v) for k, v in sorted(cat["levels"]["chunk_presence"].items())),
               "- DOS vs WIN95: %s." % json.dumps(cat["levels"]["dos_vs_win95"]),
               "- Erro ao ler .LVL: %s." % (cat["levels"].get("error") or "nenhum"),
+              "- Erros isolados de arquivo: %d." % len(cat.get("file_errors", [])),
               "", "## Entradas visuais", "",
               "| ID | Categoria | Formato | Dimensoes | Frames | Arquivo | sha1(12) |",
               "| --- | --- | --- | --- | ---: | --- | --- |"]
