@@ -80,6 +80,28 @@ do motor, isoladamente, não demonstra quais flags foram usados na geração de
 O próximo vetor de otimização é aumentar a cobertura AOT do código guest para
 reduzir o trabalho do interpretador, em vez de aplicar `-O3` globalmente.
 
+## Telemetria de desempenho e trace PPU
+
+O trace detalhado dos registradores PPU é **opt-in**:
+- padrão: `RT_PPU_TRACE=0`, sem leituras/comparações e gravações do trace no loop;
+- diagnóstico curto: recompilar o objeto externo `snes_runtime.o` com
+  `-DRT_PPU_TRACE=1`;
+- não usar o trace PPU ligado para medir FPS: alterações de scroll podem
+  gerar escrita no SD em praticamente todo quadro.
+
+A telemetria leve de desempenho fica ligada por padrão
+(`RT_PERF_TRACE=1`) e grava uma linha por 120 quadros com médias por quadro:
+- `run_frame`: execução recompilada do jogo;
+- `ppu_trace`: custo do trace detalhado (zero com trace desligado);
+- `draw_ppu`: composição/desenho da PPU;
+- `present`: upload da textura e apresentação SDL;
+- `loop`: tempo total do loop, incluindo eventos/input;
+- `fps`: taxa efetiva da janela medida.
+
+As flags são aplicadas ao compilar o objeto externo `snes_runtime.c`, não
+ao Makefile da engine. Para benchmark limpo, manter `RT_PPU_TRACE=0`;
+`RT_PERF_TRACE=0` remove até a amostragem por contador de alta resolução.
+
 ## Estado da expansão widescreen
 
 O runtime não aplica mais Repeat/Mirror global em BG2. A política anterior
