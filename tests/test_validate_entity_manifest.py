@@ -70,7 +70,7 @@ class EntityManifestFormatTests(unittest.TestCase):
                 self.skipTest("file symlinks are unavailable on this runner")
 
             (entities / "entities.txt").write_text(
-                "7\\tescape.rgba\\t1\\t1\\titem\\n",
+                "7\tescape.rgba\t1\t1\titem\n",
                 encoding="ascii",
             )
             errors, missing, level_count, kind_count = validate(root)
