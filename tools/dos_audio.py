@@ -17,7 +17,7 @@ O jogo DOS (The Lost Vikings 2) guarda a mídia em formatos próprios:
 
 Uso típico (a partir da raiz do repositório):
 
-    python tools/dos_audio.py --dos "C:\\jogos\\LV2iso" --out build/dos_audio
+    python tools/dos_audio.py --dos "<pasta da instalação DOS>" --out build/dos_audio
 
 O script usa apenas a biblioteca padrão do Python. Ele só LÊ a instalação
 original do jogo; tudo o que é gravado vai para --out.
