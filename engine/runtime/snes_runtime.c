@@ -157,7 +157,10 @@ static void rt_log_ppu_state(unsigned frame, const char *phase)
     static int initialized;
     static uint8_t last_mode, last_mosaic, last_setini, last_obsel;
     static uint8_t last_bgsc[4], last_main, last_sub;
-    static uint16_t last_bgtiles, last_hscroll[4], last_vscroll[4];
+    static uint16_t last_bgtiles;
+#if RT_PPU_TRACE_SCROLL
+    static uint16_t last_hscroll[4], last_vscroll[4];
+#endif
     unsigned i;
     int changed = !initialized;
 
@@ -231,8 +234,10 @@ static void rt_log_ppu_state(unsigned frame, const char *phase)
     last_bgtiles = g_ppu->bgTileAdr;
     for (i = 0; i < 4; i++) {
         last_bgsc[i] = g_ppu->bgXsc[i];
+#if RT_PPU_TRACE_SCROLL
         last_hscroll[i] = g_ppu->hScroll[i];
         last_vscroll[i] = g_ppu->vScroll[i];
+#endif
     }
     last_main = g_ppu->screenEnabled[0];
     last_sub = g_ppu->screenEnabled[1];
