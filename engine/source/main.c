@@ -3241,16 +3241,17 @@ int main(int argc, char *argv[])
                 int i;
                 int px = g_vikings[g_active].x + PLAYER_W / 2;
                 int py = g_vikings[g_active].y + PLAYER_H / 2;
-                int best = 40 * 40;
+                uint64_t best = UINT64_C(1600);
                 g_near_box = -1;
                 for (i = 0; i < g_entity_count; i++) {
                     Entity *e = &g_entities[i];
-                    int ddx, ddy, dist;
+                    int ddx, ddy;
+                    uint64_t dist;
                     if (!e->active || (e->text_pos < 0 && !entity_is_key(e)))
                         continue;
                     ddx = e->def.x - px; /* x,y são o centro do objeto */
                     ddy = e->def.y - py;
-                    dist = ddx * ddx + ddy * ddy;
+                    dist = lv_physics_distance_squared(ddx, ddy);
                     if (dist < best) {
                         best = dist;
                         g_near_box = i;
@@ -3373,7 +3374,7 @@ int main(int argc, char *argv[])
                     for (j = 0; j < drawn; j++) { /* evita empilhar no mesmo ponto */
                         int dx = drawn_x[j] - e->def.x;
                         int dy = drawn_y[j] - e->def.y;
-                        if (dx * dx + dy * dy < 16) {
+                        if (lv_physics_distance_squared(dx, dy) < UINT64_C(16)) {
                             dup = 1;
                             break;
                         }
