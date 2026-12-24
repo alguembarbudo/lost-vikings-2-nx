@@ -172,6 +172,20 @@ for opcode, mode, size, operand in (
     assert (ins.op,ins.mode,len(ins.raw),ins.operand)==(
         {0x5D:"EOR",0x5E:"LSR",0x5F:"EOR"}[opcode],mode,size,operand
     ),(hex(opcode),ins.op,ins.mode,len(ins.raw),ins.operand)
-    if opcode == 0x5F:
-        assert ins.target is None, "data long,X operand must not be treated as a control-flow target"
+    if opcode in (0x5D,0x5E,0x5F):
+        assert ins.target is None, "data addressing operand must not be treated as a control-flow target"
+
+# Long absolute data access must not create CFG targets; JML/JSL do.
+for opcode, op, mode, target in (
+    (0x4F, "EOR", "long", None),
+    (0x22, "JSL", "long", (0x12,0x9032)),
+    (0x5C, "JML", "long", (0x12,0x9032)),
+):
+    image=bytearray(0x8000); image[0]=opcode
+    image[1:4]=bytes([0x32,0x90,0x12])
+    ins=d.decode(d.LoRom(bytes(image)),0x80,0x8000,d.State())
+    assert (ins.op,ins.mode,ins.target)==(op,mode,target),(
+        hex(opcode),ins.op,ins.mode,ins.target
+    )
+print("PASS: only long JML/JSL create absolute long control-flow targets")
 print("PASS: EOR/LSR abs,X and EOR long,X modes")
