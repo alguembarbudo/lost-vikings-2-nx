@@ -60,6 +60,12 @@ class EngineFormatTests(unittest.TestCase):
             "invalid LVM2 reserved byte",
         )
 
+    def test_lvm2_rejects_tile_palette_index_outside_palette(self):
+        data = bytearray(self._minimal_lvm2())
+        tiles_offset = 24 + 3 + 2
+        data[tiles_offset] = 1
+        self.assertEqual(validate_lvm2(bytes(data)), "invalid LVM2 tile palette index")
+
     def test_lvm2_rejects_pixel_area_above_runtime_index_limit(self):
         data = (
             b"LVM2"
