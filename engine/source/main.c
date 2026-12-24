@@ -193,7 +193,8 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     bg_h = rd16(data + 20);
     bpp = data[22];
     if (ncolors > 256 || tile_px == 0 || map_w == 0 || map_h == 0 ||
-        width != map_w * tile_px || height != map_h * tile_px) {
+        width != (Uint32)map_w * tile_px ||
+        height != (Uint32)map_h * tile_px) {
         SDL_Log("LVM2 com cabecalho incoerente");
         return NULL;
     }
