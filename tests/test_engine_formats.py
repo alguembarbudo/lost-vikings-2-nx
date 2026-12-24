@@ -76,6 +76,22 @@ class EngineFormatTests(unittest.TestCase):
             "unexpected trailing LVM2 data",
         )
 
+    def test_lsp2_rejects_reserved_and_trailing_bytes(self):
+        data = b"LSP2" + struct.pack("<4H", 2, 2, 1, 0) + bytes(16)
+        self.assertIsNone(validate_lsp2(data))
+        self.assertEqual(validate_lsp2(data[:-1]), "inconsistent or truncated LSP2 payload")
+        self.assertEqual(validate_lsp2(data + b"\\x00"), "inconsistent or truncated LSP2 payload")
+        bad_reserved = b"LSP2" + struct.pack("<4H", 2, 2, 1, 1) + bytes(16)
+        self.assertEqual(validate_lsp2(bad_reserved), "invalid LSP2 reserved word")
+
+    def test_lft2_requires_runtime_dimensions_and_zero_reserved(self):
+        data = b"LFT2" + struct.pack("<4H", 8, 8, 1, 0) + bytes(8 * 8 * 4)
+        self.assertIsNone(validate_lft2(data))
+        bad_dimensions = b"LFT2" + struct.pack("<4H", 2, 2, 1, 0) + bytes(16)
+        self.assertEqual(validate_lft2(bad_dimensions), "inconsistent or truncated LFT2 payload")
+        bad_reserved = b"LFT2" + struct.pack("<4H", 8, 8, 1, 1) + bytes(8 * 8 * 4)
+        self.assertEqual(validate_lft2(bad_reserved), "invalid LFT2 reserved word")
+
     def test_txt2_rejects_trailing_bytes(self):
         data = b"TXT2" + struct.pack("<H", 0) + b"unexpected"
         self.assertEqual(validate_txt2(data), "unexpected trailing TXT2 data")
