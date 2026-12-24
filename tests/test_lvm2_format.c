@@ -9,8 +9,9 @@ static size_t make_lvm2(uint8_t *out, uint8_t bpp, uint8_t reserved,
                         size_t trailing_bytes)
 {
     size_t offset = 24;
+    size_t total = 24 + 3 + 2 + 64 + 2 + object_bytes + trailing_bytes;
 
-    memset(out, 0, 24 + 3 + 2 + 64 + 2 + 512 * 14 + trailing_bytes);
+    memset(out, 0, total);
     memcpy(out, "LVM2", 4);
     out[4] = 8;  /* width */
     out[6] = 8;  /* height */
@@ -30,7 +31,7 @@ static size_t make_lvm2(uint8_t *out, uint8_t bpp, uint8_t reserved,
     offset += 2;
     offset += object_bytes;
     offset += trailing_bytes;
-    return offset;
+    return total;
 }
 
 static void test_valid_depths_and_offsets(void)
