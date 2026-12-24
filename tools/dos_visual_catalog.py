@@ -132,32 +132,53 @@ def dos_catalog(dos, extract):
     lvl_chunks = {}
     lvl_count = 0
     lvl_dos_win = {}
-    lvl_error = None
+    lvl_errors = []
+    lvl_files = {}
+    for sub in ("DOS", "WIN95"):
+        folder = os.path.join(dos, sub)
+        if not os.path.isdir(folder):
+            continue
+        try:
+            names = sorted(n for n in os.listdir(folder) if n.lower().endswith(".lvl"))
+        except OSError as exc:
+            lvl_errors.append("%s/: %s" % (sub, exc))
+            continue
+        lvl_files[sub] = names
+        lvl_count += len(names)
+
     try:
         da = load_dos_audio()
-        for sub in ("DOS", "WIN95"):
+    except Exception as exc:  # preserva o restante do catalogo se o parser nao carregar
+        da = None
+        lvl_errors.append("parser .LVL: %s" % exc)
+
+    if da:
+        for sub, names in lvl_files.items():
             folder = os.path.join(dos, sub)
-            if not os.path.isdir(folder):
-                continue
-            for name in sorted(os.listdir(folder)):
-                if not name.lower().endswith(".lvl"):
+            for name in names:
+                try:
+                    with open(os.path.join(folder, name), "rb") as f:
+                        info = da.parse_lvl(f.read())
+                except Exception as exc:  # um arquivo ruim nao deve esconder os niveis seguintes
+                    lvl_errors.append("%s/%s: %s" % (sub, name, exc))
                     continue
-                lvl_count += 1
-                info = da.parse_lvl(open(os.path.join(folder, name), "rb").read())
                 for cid in info["chunks"]:
                     lvl_chunks[cid] = lvl_chunks.get(cid, 0) + 1
-        dos_dir = os.path.join(dos, "DOS")
-        win_dir = os.path.join(dos, "WIN95")
-        if os.path.isdir(dos_dir) and os.path.isdir(win_dir):
-            names = sorted(n for n in os.listdir(dos_dir) if n.lower().endswith(".lvl"))
-            same_names = names == sorted(n for n in os.listdir(win_dir) if n.lower().endswith(".lvl"))
+
+    dos_dir = os.path.join(dos, "DOS")
+    win_dir = os.path.join(dos, "WIN95")
+    if "DOS" in lvl_files and "WIN95" in lvl_files:
+        try:
+            names = lvl_files["DOS"]
+            same_names = names == lvl_files["WIN95"]
             identical = sum(1 for n in names
                             if os.path.isfile(os.path.join(win_dir, n)) and
                             sha1_short(os.path.join(dos_dir, n)) == sha1_short(os.path.join(win_dir, n)))
             lvl_dos_win = {"same_names": same_names, "compared": len(names),
                            "identical": identical}
-    except Exception as exc:  # nao falha o catalogo inteiro por causa do parser
-        lvl_error = str(exc)
+        except OSError as exc:
+            lvl_errors.append("comparacao DOS/WIN95: %s" % exc)
+    lvl_error = "; ".join(lvl_errors) if lvl_errors else None
 
     # extracao de midia (WAV por pasta + sheets PNG do FMV)
     if extract and os.path.isdir(extract):
