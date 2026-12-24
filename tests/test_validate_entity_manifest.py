@@ -32,6 +32,28 @@ class EntityManifestFormatTests(unittest.TestCase):
             self.assertEqual(rows[2]["confidence"], "low")
             self.assertEqual(rows[3]["confidence"], "high")
 
+    def test_rejects_nonportable_and_traversal_sprite_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "entities.txt"
+            path.write_text(
+                "1\\t..\\\\evil.rgba\\t8\\t8\\titem\\thigh\\n"
+                "2\\tC:\\\\temp\\\\evil.rgba\\t8\\t8\\titem\\thigh\\n"
+                "3\\tC:/temp/evil.rgba\\t8\\t8\\titem\\thigh\\n"
+                "4\\tparts/../../evil.rgba\\t8\\t8\\titem\\thigh\\n"
+                "5\\tparts/valid.rgba\\t8\\t8\\titem\\thigh\\n",
+                encoding="ascii",
+            )
+
+            rows, errors = read_manifest(path)
+
+            self.assertEqual(set(rows), {1, 2, 3, 4, 5})
+            unsafe = [error for error in errors if "unsafe sprite path" in error]
+            self.assertEqual(len(unsafe), 4)
+            self.assertTrue(any("..\\\\evil.rgba" in error for error in unsafe))
+            self.assertTrue(any("C:" in error for error in unsafe))
+            self.assertFalse(any("valid.rgba" in error for error in errors))
+
+
     def test_rejects_unknown_confidence_and_field_count(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "entities.txt"
