@@ -29,6 +29,11 @@ jobs:
             -Iengine/source engine/source/lvm2_format.c tests/test_lvm2_format.c \
             -o /tmp/lv2-lvm2-test
           /tmp/lv2-lvm2-test
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -DLV2_LVM2_ALLOCATION_LIMIT=UINT32_MAX \
+            -Iengine/source engine/source/lvm2_format.c tests/test_lvm2_format.c \
+            -o /tmp/lv2-lvm2-32bit-limit-test
+          /tmp/lv2-lvm2-32bit-limit-test
 
   python-tools:
     runs-on: ${{ matrix.os }}
