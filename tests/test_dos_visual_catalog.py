@@ -52,6 +52,7 @@ class DosVisualCatalogTests(unittest.TestCase):
             root.mkdir()
             (root / "mesh.obj").write_bytes(b"vertex data")
             (root / "container.dat").write_bytes(b"3DS" + bytes(64))
+            (root / "mesh-and-magic.obj").write_bytes(b"3DS" + bytes(64))
             (root / "program.exe").write_bytes(b"3DS" + bytes(64))
             (root / "INTRO.VB").write_bytes(
                 b"SIFF" + bytes(8) + b"VBHD" +
@@ -60,12 +61,15 @@ class DosVisualCatalogTests(unittest.TestCase):
 
             catalog = dos_catalog(str(root), None)
             hits = catalog["mesh_scan"]["mesh_extensions_found"]
-            self.assertEqual(len(hits), 2)
+            self.assertEqual(len(hits), 3)
             self.assertEqual(
                 {item["file"] for item in hits},
-                {"mesh.obj", "container.dat"},
+                {"mesh.obj", "container.dat", "mesh-and-magic.obj"},
             )
-            self.assertEqual(catalog["mesh_scan"]["files_scanned"], 2)
+            combined = next(item for item in hits if item["file"] == "mesh-and-magic.obj")
+            self.assertIn("extensao de malha 3D", combined["why"])
+            self.assertIn("magic 3DS", combined["why"])
+            self.assertEqual(catalog["mesh_scan"]["files_scanned"], 3)
 
             vb = next(item for item in catalog["entries"]
                       if item.get("file") == "INTRO.VB")
