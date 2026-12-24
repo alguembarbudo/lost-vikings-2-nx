@@ -31,6 +31,8 @@ def validate_lvm2(data):
         or height != map_h * tile_px
     ):
         return "inconsistent LVM2 dimensions"
+    if tile_px * tile_px > 0x7FFFFFFF or width * height * 4 > 0x7FFFFFFF:
+        return "LVM2 render size overflow"
     need = 24 + colors * 3 + map_w * map_h * 2 + bg_w * bg_h * 2
     need += tile_count * tile_px * tile_px
     if len(data) < need + 2:
