@@ -17,15 +17,30 @@ def validate_lvm2(data):
     if len(data) < 24 or data[:4] != b"LVM2":
         return "invalid LVM2 header"
     width, height, tile_px, map_w, map_h, tile_count, colors, bg_w, bg_h = struct.unpack_from("<9H", data, 4)
-    if not tile_px or width != map_w * tile_px or height != map_h * tile_px:
+    bpp, reserved = data[22], data[23]
+    if bpp not in (4, 8):
+        return "invalid LVM2 bpp"
+    if reserved != 0:
+        return "invalid LVM2 reserved byte"
+    if (
+        not tile_px
+        or not map_w
+        or not map_h
+        or colors > 256
+        or width != map_w * tile_px
+        or height != map_h * tile_px
+    ):
         return "inconsistent LVM2 dimensions"
     need = 24 + colors * 3 + map_w * map_h * 2 + bg_w * bg_h * 2
     need += tile_count * tile_px * tile_px
     if len(data) < need + 2:
         return "truncated LVM2 payload"
     objects = _u16(data, need)
-    if len(data) < need + 2 + objects * 14:
+    expected = need + 2 + objects * 14
+    if len(data) < expected:
         return "truncated LVM2 object table"
+    if len(data) > expected:
+        return "unexpected trailing LVM2 data"
     return None
 
 
@@ -80,7 +95,7 @@ def validate_file(path):
 
 
 def self_test():
-    lvm = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\0\0" + b"\0\0\0" + b"\0\0" + b"\0" * 64 + struct.pack("<H", 0)
+    lvm = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\x08\x00" + b"\0\0\0" + b"\0\0" + b"\0" * 64 + struct.pack("<H", 0)
     assert validate_lvm2(lvm) is None
     lsp = b"LSP2" + struct.pack("<4H", 2, 2, 1, 0) + bytes(16)
     assert validate_lsp2(lsp) is None
