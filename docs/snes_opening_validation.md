@@ -2,8 +2,14 @@
 
 ## Estado atual
 
-- O perfil **SNES Original** seleciona as cutscenes SNES; os perfis Enhanced/Hybrid
-  continuam selecionando o FMV DOS opcional.
+- **SNES Original** e **SNES Enhanced** selecionam as cutscenes SNES.
+- **Hybrid** também seleciona a abertura SNES por padrão; a FMV DOS só é usada
+  quando o jogador liga explicitamente o opt-in DOS/3D.
+- O controle é persistido em `video.cfg`, mas a sequência é escolhida na
+  inicialização; depois de alterá-lo no menu de pausa, é necessário sair e
+  reabrir o aplicativo para aplicar a escolha na próxima abertura.
+- Neste estágio, o opt-in só altera a abertura. A arte DOS de gameplay ainda
+  não está conectada ao renderer.
 - A sequencia do port esta declarada explicitamente como
   `cutscene_intro_viking_ship` seguida de `cutscene_intro_prison`. Ela nao
   depende mais da ordem acidental das linhas em `assets/levels.txt`.
