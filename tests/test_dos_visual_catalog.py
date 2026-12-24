@@ -107,7 +107,7 @@ class DosVisualCatalogTests(unittest.TestCase):
                     raise OSError("simulated VB header read failure")
                 return real_parse_vb(path)
 
-            with patch.object(catalog_module, "sha1_short", side_effect=fail_hash), \\
+            with patch.object(catalog_module, "sha1_short", side_effect=fail_hash), \
                  patch.object(catalog_module, "parse_vb", side_effect=fail_vb):
                 catalog = dos_catalog(str(root), None)
 
