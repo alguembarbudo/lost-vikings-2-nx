@@ -121,6 +121,28 @@ static void test_camera_view_modes(void)
                                         NULL, &height));
 }
 
+static void test_camera_clamp_preserves_edge_margins(void)
+{
+    assert(lv_presentation_camera_clamp(-100, 512, 426, 10, 10) == -10);
+    assert(lv_presentation_camera_clamp(1000, 512, 426, 10, 10) == 96);
+    assert(lv_presentation_camera_clamp(50, 512, 426, 10, 10) == 50);
+
+    /* A view equal to the level still needs room for sprite overhang. */
+    assert(lv_presentation_camera_clamp(-5, 512, 512, 10, 10) == -5);
+    assert(lv_presentation_camera_clamp(100, 512, 512, 10, 10) == 10);
+
+    /* A smaller level is centered inside the requested 16:9 camera span. */
+    assert(lv_presentation_camera_clamp(0, 512, 640, 10, 10) == -64);
+
+    /* Vertical margins are asymmetric: preserve the top, not the bottom. */
+    assert(lv_presentation_camera_clamp(-100, 224, 200, 12, 0) == -12);
+    assert(lv_presentation_camera_clamp(1000, 224, 200, 12, 0) == 24);
+    assert(lv_presentation_camera_clamp(0, 224, 248, 12, 0) == -12);
+
+    assert(lv_presentation_camera_clamp(0, 0, 200, 10, 10) == 0);
+    assert(lv_presentation_camera_clamp(0, 200, 0, 10, 10) == 0);
+}
+
 static void test_invalid_dimensions(void)
 {
     LvViewport viewport;
@@ -142,6 +164,7 @@ int main(void)
     test_integer_viewport();
     test_aspect_fit_and_small_output();
     test_camera_view_modes();
+    test_camera_clamp_preserves_edge_margins();
     test_invalid_dimensions();
     puts("presentation host tests: OK");
     return 0;
