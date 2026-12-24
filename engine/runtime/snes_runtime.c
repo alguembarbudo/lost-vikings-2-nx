@@ -257,6 +257,9 @@ int snes_runtime_run(SDL_Renderer *renderer)
     Uint64 perf_draw_ticks = 0;
     Uint64 perf_present_ticks = 0;
     Uint64 perf_total_ticks = 0;
+    InterpExecutionShare perf_share_prev;
+    int perf_share_prev_valid = 0;
+    long perf_tier_hits_prev = 0;
 #endif
 
     g_audio_calls = 0;
@@ -369,6 +372,12 @@ int snes_runtime_run(SDL_Renderer *renderer)
         }
     }
 
+
+#if RT_PERF_TRACE
+    InterpExecutionShareGet(&perf_share_prev);
+    perf_share_prev_valid = 1;
+    perf_tier_hits_prev = interp_tier_hit_count();
+#endif
 
     SDL_Joystick *joy = SDL_JoystickOpen(0);
 #ifdef LV2_WITH_RUST_OVERLAY
@@ -547,6 +556,42 @@ int snes_runtime_run(SDL_Renderer *renderer)
                        (double)perf_present_ticks * 1000.0 / (double)perf_freq / interval,
                        (double)perf_total_ticks * 1000.0 / (double)perf_freq / interval,
                        interval * (double)perf_freq / (double)perf_total_ticks);
+            }
+            {
+                InterpExecutionShare current;
+                InterpExecutionShareGet(&current);
+                if (perf_share_prev_valid) {
+                    uint64_t interp_delta = current.interp_cycles >= perf_share_prev.interp_cycles
+                        ? current.interp_cycles - perf_share_prev.interp_cycles : current.interp_cycles;
+                    uint64_t aot_delta = current.native_cycles >= perf_share_prev.native_cycles
+                        ? current.native_cycles - perf_share_prev.native_cycles : current.native_cycles;
+                    uint64_t idle_delta = current.scpu_replayed_cycles >= perf_share_prev.scpu_replayed_cycles
+                        ? current.scpu_replayed_cycles - perf_share_prev.scpu_replayed_cycles
+                        : current.scpu_replayed_cycles;
+                    uint64_t total_delta = interp_delta + aot_delta + idle_delta;
+                    long tier_hits = interp_tier_hit_count();
+                    long tier_delta = tier_hits >= perf_tier_hits_prev
+                        ? tier_hits - perf_tier_hits_prev : tier_hits;
+                    double interp_pct = total_delta
+                        ? 100.0 * (double)interp_delta / (double)total_delta : 0.0;
+                    double aot_pct = total_delta
+                        ? 100.0 * (double)aot_delta / (double)total_delta : 0.0;
+                    double idle_pct = total_delta
+                        ? 100.0 * (double)idle_delta / (double)total_delta : 0.0;
+                    rt_log("guest[%u]: interp=%.1f%% aot=%.1f%% idle=%.1f%% "
+                           "interp_insns=+%llu tier_downs=+%ld sa1_interp_cycles=+%llu",
+                           frames, interp_pct, aot_pct, idle_pct,
+                           (unsigned long long)(current.interp_insns >= perf_share_prev.interp_insns
+                               ? current.interp_insns - perf_share_prev.interp_insns
+                               : current.interp_insns),
+                           tier_delta,
+                           (unsigned long long)(current.sa1_interp_cycles >= perf_share_prev.sa1_interp_cycles
+                               ? current.sa1_interp_cycles - perf_share_prev.sa1_interp_cycles
+                               : current.sa1_interp_cycles));
+                    perf_tier_hits_prev = tier_hits;
+                }
+                perf_share_prev = current;
+                perf_share_prev_valid = 1;
             }
             perf_run_ticks = 0;
             perf_ppu_trace_ticks = 0;
