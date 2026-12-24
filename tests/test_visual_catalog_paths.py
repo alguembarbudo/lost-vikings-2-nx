@@ -37,7 +37,7 @@ class VisualCatalogPathTests(unittest.TestCase):
             nested.mkdir(parents=True)
             self.assertEqual(
                 Path(safe_asset_path(root, "levels/world/level.lvm2")),
-                nested / "level.lvm2",
+                (nested / "level.lvm2").resolve(),
             )
 
             outside = Path(temp) / "outside"
