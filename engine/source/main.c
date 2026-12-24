@@ -1549,12 +1549,16 @@ static void request_opening(int *want_movie, int *want_snes_intro)
     if (want_snes_intro)
         *want_snes_intro = 0;
 
-    if (g_presentation.profile == LV_PRESENTATION_SNES_ORIGINAL) {
-        if (want_snes_intro)
-            *want_snes_intro = 1;
-    } else {
+    /*
+     * SNES Enhanced keeps the original SNES content. DOS FMV is eligible only
+     * when the player explicitly enables DOS visuals in the Hybrid profile.
+     */
+    if (lv_presentation_allows_dos_visuals(&g_presentation)) {
         if (want_movie)
             *want_movie = 1;
+    } else {
+        if (want_snes_intro)
+            *want_snes_intro = 1;
     }
 }
 static SDL_Texture *g_title_texture;
@@ -2514,30 +2518,42 @@ static int run_self_test(void)
                  "cutscene ausente retorna indice invalido");
     }
 
-    /* abertura segue o perfil visual */
+    /* abertura so usa DOS quando o jogador habilita Hybrid explicitamente */
     {
-        LvPresentationProfile saved = g_presentation.profile;
+        LvPresentationConfig saved = g_presentation;
         int movie, snes;
 
         g_presentation.profile = LV_PRESENTATION_SNES_ORIGINAL;
+        g_presentation.dos_visuals_enabled = false;
         movie = snes = 0;
         request_opening(&movie, &snes);
         ST_CHECK(snes == 1 && movie == 0, "abertura SNES no perfil original");
+
+        /* Enhanced nunca troca a identidade dos assets, mesmo com flag obsoleta. */
         g_presentation.profile = LV_PRESENTATION_SNES_ENHANCED;
+        g_presentation.dos_visuals_enabled = true;
         movie = snes = 0;
         request_opening(&movie, &snes);
-        ST_CHECK(movie == 1 && snes == 0, "abertura DOS no perfil enhanced");
+        ST_CHECK(snes == 1 && movie == 0, "abertura SNES no perfil enhanced");
+
         g_presentation.profile = LV_PRESENTATION_HYBRID_3D;
+        g_presentation.dos_visuals_enabled = false;
         movie = snes = 0;
         request_opening(&movie, &snes);
-        ST_CHECK(movie == 1 && snes == 0, "abertura DOS no perfil hybrid");
+        ST_CHECK(snes == 1 && movie == 0, "Hybrid sem opt-in preserva abertura SNES");
+
+        g_presentation.dos_visuals_enabled = true;
+        movie = snes = 0;
+        request_opening(&movie, &snes);
+        ST_CHECK(movie == 1 && snes == 0, "Hybrid com opt-in pode usar FMV DOS");
+
         snes = 1;
         request_opening(NULL, &snes);
         ST_CHECK(snes == 0, "abertura aceita saida movie nula");
         movie = 0;
         request_opening(&movie, NULL);
         ST_CHECK(movie == 1, "abertura aceita saida SNES nula");
-        g_presentation.profile = saved;
+        g_presentation = saved;
     }
 
     /* inventario */
