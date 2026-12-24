@@ -1863,8 +1863,12 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
         elapsed += dur;
         while ((SDL_GetTicks() - start) < elapsed) {
             if (SDL_PollEvent(&ev)) {
-                if (ev.type == SDL_QUIT ||
-                    (ev.type == SDL_KEYDOWN &&
+                if (ev.type == SDL_QUIT) {
+                    SDL_PushEvent(&ev); /* Leave application quit for the main loop. */
+                    skip = 1;
+                    break;
+                }
+                if ((ev.type == SDL_KEYDOWN &&
                      (ev.key.keysym.sym == SDLK_ESCAPE || ev.key.keysym.sym == SDLK_RETURN)) ||
                     (ev.type == SDL_JOYBUTTONDOWN && ev.jbutton.which == 0 &&
                      (ev.jbutton.button == 1 || ev.jbutton.button == 10))) {
