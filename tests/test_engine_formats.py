@@ -27,6 +27,14 @@ class EngineFormatTests(unittest.TestCase):
         data = b"LVM2" + struct.pack("<9H", 9, 8, 8, 1, 1, 1, 1, 0, 0) + b"\x08\x00"
         self.assertEqual(validate_lvm2(data), "inconsistent LVM2 dimensions")
 
+    def test_lvm2_rejects_renderer_integer_overflow(self):
+        oversized = (
+            b"LVM2"
+            + struct.pack("<9H", 24000, 24000, 8, 3000, 3000, 0, 1, 0, 0)
+            + b"\x08\x00"
+        )
+        self.assertEqual(validate_lvm2(oversized), "LVM2 render size overflow")
+
     @staticmethod
     def _minimal_lvm2(bpp=8, reserved=0, objects=0, object_data=b"", trailing=b""):
         return (
