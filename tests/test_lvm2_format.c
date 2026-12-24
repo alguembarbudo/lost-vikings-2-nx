@@ -72,6 +72,17 @@ static void test_bad_header_and_reserved(void)
     assert(lv2_lvm2_parse(NULL, 0, &view) == LV2_LVM2_INVALID_HEADER);
 }
 
+static void test_palette_indices(void)
+{
+    uint8_t bytes[24 + 3 + 2 + 64 + 2];
+    Lv2Lvm2View view;
+    size_t size = make_lvm2(bytes, 8, 0, 0, 0, 0);
+
+    assert(lv2_lvm2_parse(bytes, size, &view) == LV2_LVM2_OK);
+    bytes[24 + 3 + 2] = 1; /* colors=1; only transparent index 0 is valid */
+    assert(lv2_lvm2_parse(bytes, size, &view) == LV2_LVM2_INVALID_PALETTE_INDEX);
+}
+
 static void test_renderer_int_index_limit(void)
 {
     uint8_t header[24] = {0};
@@ -147,6 +158,7 @@ int main(void)
 {
     test_valid_depths_and_offsets();
     test_bad_header_and_reserved();
+    test_palette_indices();
     test_renderer_int_index_limit();
     test_allocation_sizes_fit_size_t();
     test_truncation_trailing_and_object_limit();
