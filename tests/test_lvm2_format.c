@@ -68,6 +68,32 @@ static void test_bad_header_and_reserved(void)
     assert(lv2_lvm2_parse(NULL, 0, &view) == LV2_LVM2_INVALID_HEADER);
 }
 
+static void test_allocation_sizes_fit_size_t(void)
+{
+    uint8_t header[24] = {0};
+    Lv2Lvm2View view;
+
+    memcpy(header, "LVM2", 4);
+    /* 32768 x 32768 pixels, one pixel per tile. */
+    header[4] = 0x00;
+    header[5] = 0x80;
+    header[6] = 0x00;
+    header[7] = 0x80;
+    header[8] = 1;
+    header[10] = 0x00;
+    header[11] = 0x80;
+    header[12] = 0x00;
+    header[13] = 0x80;
+    header[22] = 8;
+
+#if SIZE_MAX <= UINT32_MAX
+    assert(lv2_lvm2_parse(header, sizeof(header), &view) == LV2_LVM2_SIZE_OVERFLOW);
+#else
+    /* The allocation fits size_t here, so the short payload is the failure. */
+    assert(lv2_lvm2_parse(header, sizeof(header), &view) == LV2_LVM2_TRUNCATED_PAYLOAD);
+#endif
+}
+
 static void test_truncation_trailing_and_object_limit(void)
 {
     uint8_t bytes[24 + 3 + 2 + 64 + 2 + 512 * 14 + 1];
@@ -96,6 +122,7 @@ int main(void)
 {
     test_valid_depths_and_offsets();
     test_bad_header_and_reserved();
+    test_allocation_sizes_fit_size_t();
     test_truncation_trailing_and_object_limit();
     puts("LVM2 host tests: OK");
     return 0;
