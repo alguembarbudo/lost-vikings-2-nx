@@ -76,6 +76,13 @@ class EngineFormatTests(unittest.TestCase):
             "unexpected trailing LVM2 data",
         )
 
+    def test_lsp2_rejects_runtime_texture_height_overflow(self):
+        data = b"LSP2" + struct.pack("<4H", 1, 65535, 65535, 0)
+        self.assertEqual(
+            validate_lsp2(data),
+            "inconsistent or truncated LSP2 payload",
+        )
+
     def test_lsp2_rejects_reserved_and_trailing_bytes(self):
         data = b"LSP2" + struct.pack("<4H", 2, 2, 1, 0) + bytes(16)
         self.assertIsNone(validate_lsp2(data))
