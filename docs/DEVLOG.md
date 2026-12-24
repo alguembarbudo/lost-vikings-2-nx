@@ -84,11 +84,19 @@
 - [PR #54](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/54) remove exemplos absolutos de instalação DOS/DevkitPro em README, docs de áudio e docstring, mantendo fallback genérico relocável.
 - Essas alterações ainda são PRs abertas: a `main` não foi atualizada por elas. Substituir arquivo não apaga commits anteriores do histórico Git; qualquer limpeza de histórico é operação distinta e coordenada.
 
+## 2026-12-24 — Builds NRO devkitA64 nas cadeias LVM2 e SNES-first
+
+- [PR #59](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/59), empilhada sobre #56/#50, porta o workflow devkitA64/libnx/SDL2 para a cadeia LVM2. O build #51587632003 gerou NRO de 6,6 MB; depois de corrigir três warnings em `main.c`, o rebuild #51587867534 gerou outro NRO de 6,6 MB, passou no `readelf` e terminou com **zero warnings**. Artefato [NRO LVM2](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/51587867534/artifacts/17768966682). A suíte host #51587867667 passou 7/7.
+- [PR #60](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/60), empilhada sobre #57 e cadeia #29/#30/#47/#48, faz o mesmo build para a abertura SNES-first e toggle Hybrid. O primeiro build #51588002053 passou com três warnings antigos; após portar a mesma limpeza de caminho/variáveis, rebuild #51588173166 gerou NRO de 6,6 MB, ELF validado e **zero warnings**. Artefato [NRO SNES-first/Hybrid](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/51588173166/artifacts/17769176411). A suíte host #51588173176 passou 6/6.
+- A limpeza usa `SDL_strlcpy`/`SDL_strlcat` e verifica o comprimento retornado antes de abrir um asset; isso torna explícito o tratamento de caminho que antes dependia de um limite manual não reconhecido pelo GCC. Também remove duas variáveis locais sem uso.
+- Esses resultados comprovam **build/link ARM64 real com devkitA64 + libnx + SDL2** e publicação do NRO. Não comprovam boot, controles, cutscene, áudio ou gameplay no Eden/Switch real; essa rodada ainda depende de execução no alvo.
+- #59 e #60 são PRs de build/integração empilhadas em cadeias diferentes; ambas continuam draft. Nenhuma foi integrada à main.
+
 ## Estado de validação no fim de 2026-12-24
 
 - PRs registradas aqui estão abertas/draft salvo indicação explícita; não assumir merge.
 - CI host verde nos heads consultados: #14, #46 (5/5), #52 (5/5), #53 (8/8), #56 (7/7) e #57 (6/6); há outros PRs com seus próprios runs aprovados. Ver cada PR/workflow para o head exato.
-- Heads atuais auditados: #46 5/5, #52 5/5, #53 8/8, #56 7/7, #57 6/6; push e pull_request verdes nos heads consultados. #55 e #31 permanecem abertos como referências supersedidas, sem merge.
+- Heads atuais auditados: #46 5/5, #52 5/5, #53 8/8, #56 7/7, #57 6/6, #59 NRO build success + tools 7/7 e #60 NRO build success + tools 6/6; push e pull_request verdes nos heads consultados. #55 e #31 permanecem abertos como referências supersedidas, sem merge.
 - devkitA64/NRO/Eden seguem sem validação nesta rodada. A simulação de teto `size_t` 32-bit no #56 é apenas teste de portabilidade; o Switch devkitA64 é AArch64/LP64. O limite relevante do renderer no alvo é o índice `int` assinado, não um `size_t` de 32 bits.
 - **CI host ≠ build devkitA64 ≠ NRO no Eden ≠ fidelidade de gameplay.** Manter esses níveis de evidência separados.
 - Capturas BMP/framedump, ROM, assets SNES/DOS, WAV, binários e análise bruta permanecem locais/privados; o repo público contém código, testes, documentação e manifestos de metadados permitidos.
