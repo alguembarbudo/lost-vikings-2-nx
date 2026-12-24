@@ -74,6 +74,17 @@ static void put_u16(uint8_t *bytes, size_t offset, uint16_t value)
     bytes[offset + 1] = (uint8_t)(value >> 8);
 }
 
+static void test_palette_indices(void)
+{
+    uint8_t bytes[24 + 3 + 2 + 64 + 2];
+    Lv2Lvm2View view;
+    size_t size = make_lvm2(bytes, 8, 0, 0, 0, 0);
+
+    assert(lv2_lvm2_parse(bytes, size, &view) == LV2_LVM2_OK);
+    bytes[24 + 3 + 2] = 1; /* colors=1, so only transparent index 0 is valid */
+    assert(lv2_lvm2_parse(bytes, size, &view) == LV2_LVM2_INVALID_PALETTE_INDEX);
+}
+
 static void test_renderer_size_limits(void)
 {
     uint8_t bytes[24] = {0};
@@ -129,6 +140,7 @@ int main(void)
 {
     test_valid_depths_and_offsets();
     test_bad_header_and_reserved();
+    test_palette_indices();
     test_renderer_size_limits();
     test_truncation_trailing_and_object_limit();
     puts("LVM2 host tests: OK");
