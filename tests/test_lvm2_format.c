@@ -72,6 +72,27 @@ static void test_bad_header_and_reserved(void)
     assert(lv2_lvm2_parse(NULL, 0, &view) == LV2_LVM2_INVALID_HEADER);
 }
 
+static void test_renderer_int_index_limit(void)
+{
+    uint8_t header[24] = {0};
+    Lv2Lvm2View view;
+
+    memcpy(header, "LVM2", 4);
+    /* 50000 x 50000 pixels exceeds the renderer's signed int offsets. */
+    header[4] = 0x50;
+    header[5] = 0xC3;
+    header[6] = 0x50;
+    header[7] = 0xC3;
+    header[8] = 1;
+    header[10] = 0x50;
+    header[11] = 0xC3;
+    header[12] = 0x50;
+    header[13] = 0xC3;
+    header[22] = 8;
+
+    assert(lv2_lvm2_parse(header, sizeof(header), &view) == LV2_LVM2_SIZE_OVERFLOW);
+}
+
 static void test_allocation_sizes_fit_size_t(void)
 {
     uint8_t header[24] = {0};
@@ -126,6 +147,7 @@ int main(void)
 {
     test_valid_depths_and_offsets();
     test_bad_header_and_reserved();
+    test_renderer_int_index_limit();
     test_allocation_sizes_fit_size_t();
     test_truncation_trailing_and_object_limit();
     puts("LVM2 host tests: OK");
