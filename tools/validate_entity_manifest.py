@@ -121,11 +121,23 @@ def read_level_kinds(path):
 
 def validate(root, strict=False):
     """Return ``(errors, missing, level_count, kind_count)`` for an asset root."""
-    root = Path(root)
-    manifest_path = root / "entities" / "entities.txt"
-    levels_dir = root / "levels"
+    root = Path(root).resolve()
     errors = []
     missing = {}
+    try:
+        entities_root = (root / "entities").resolve()
+        entities_root.relative_to(root)
+        levels_dir = (root / "levels").resolve()
+        levels_dir.relative_to(root)
+    except (OSError, RuntimeError, ValueError):
+        return ["entities/ or levels/ directory escapes asset root"], {}, 0, 0
+
+    manifest_path = entities_root / "entities.txt"
+    try:
+        manifest_path.resolve().relative_to(entities_root)
+    except (OSError, RuntimeError, ValueError):
+        return [f"manifest path escapes entities directory: {manifest_path}"], {}, 0, 0
+
     if not manifest_path.is_file():
         return [f"missing manifest: {manifest_path}"], {}, 0, 0
     if not levels_dir.is_dir():
@@ -133,7 +145,6 @@ def validate(root, strict=False):
 
     manifest, manifest_errors = read_manifest(manifest_path)
     errors.extend(manifest_errors)
-    entities_root = (root / "entities").resolve()
     for kind, row in manifest.items():
         relative = PurePosixPath(row["file"])
         try:
