@@ -13,7 +13,7 @@ Port 1:1 de **The Lost Vikings 2** (Interplay/Beam Software) para o
 ## Fontes de dados (do usuário, nunca commitadas)
 
 - ROM SNES: `<caminho da ROM>` (nunca commitada; identidade validada localmente).
-- Instalação DOS: `<pasta da instalação DOS>`. 
+- Instalação DOS: `<pasta da instalação DOS>`.
 
 ## Ferramentas do repo
 
