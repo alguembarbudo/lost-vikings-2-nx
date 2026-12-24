@@ -43,7 +43,8 @@ class EntityManifestFormatTests(unittest.TestCase):
                 "5\tparts/valid.rgba\t8\t8\titem\thigh\n"
                 "6\tparts/sprite.rgba:stream\t8\t8\titem\thigh\n"
                 "7\tparts/NUL.rgba\t8\t8\titem\thigh\n"
-                "8\tparts/invalid?.rgba\t8\t8\titem\thigh\n",
+                "8\tparts/invalid?.rgba\t8\t8\titem\thigh\n"
+                "9\t.\t8\t8\titem\thigh\n",
                 encoding="ascii",
             )
 
@@ -51,7 +52,7 @@ class EntityManifestFormatTests(unittest.TestCase):
 
             self.assertEqual(set(rows), {5}, "unsafe paths must not reach asset lookup")
             unsafe = [error for error in errors if "unsafe sprite path" in error]
-            self.assertEqual(len(unsafe), 7)
+            self.assertEqual(len(unsafe), 8)
             self.assertFalse(any("valid.rgba" in error for error in errors))
 
     def test_rejects_unknown_confidence_and_field_count(self):
