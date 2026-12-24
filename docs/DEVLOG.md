@@ -87,7 +87,7 @@
 ## Estado de validação no fim de 2026-12-24
 
 - PRs registradas aqui estão abertas/draft salvo indicação explícita; não assumir merge.
-- CI host verde em #14/#53/#55 conforme runs citados nos PRs; vários outros PRs reportam seus próprios runs host verdes. Ver o PR/workflow para head exato.
+- CI host verde nos heads consultados: #14, #46 (5/5), #52 (5/5), #53 (8/8), #56 (7/7) e #57 (6/6); há outros PRs com seus próprios runs aprovados. Ver cada PR/workflow para o head exato.
 - Heads atuais auditados: #46 5/5, #52 5/5, #53 8/8, #56 7/7, #57 6/6; push e pull_request verdes nos heads consultados. #55 e #31 permanecem abertos como referências supersedidas, sem merge.
 - devkitA64/NRO/Eden seguem sem validação nesta rodada. A simulação de teto `size_t` 32-bit no #56 é apenas teste de portabilidade; o Switch devkitA64 é AArch64/LP64. O limite relevante do renderer no alvo é o índice `int` assinado, não um `size_t` de 32 bits.
 - **CI host ≠ build devkitA64 ≠ NRO no Eden ≠ fidelidade de gameplay.** Manter esses níveis de evidência separados.
