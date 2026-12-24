@@ -141,7 +141,7 @@ print("PASS: cross-checked TRB dp/abs and STA/STZ abs,X opcode modes")
 
 
 # Cross-check the $40/$50/$60/$70 JMP-family matrix against WDC Table 5-4:
-// $4C JMP abs, $5C JML long, $6C JMP (abs), $7C JMP (abs,X).
+# $4C JMP abs, $5C JML long, $6C JMP (abs), $7C JMP (abs,X).
 for opcode, mode, size, operand in (
     (0x4C, "abs", 3, "$9032"),
     (0x5C, "long", 4, "$12:9032"),
