@@ -79,6 +79,39 @@ class EntityManifestFormatTests(unittest.TestCase):
             self.assertEqual((missing, level_count, kind_count), ({}, 0, 0))
 
 
+    def test_validate_rejects_manifest_and_directory_symlink_escapes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "assets"
+            root.mkdir()
+            outside = Path(temp) / "outside"
+            outside.mkdir()
+            (outside / "entities.txt").write_text(
+                "7\\titem.rgba\\t1\\t1\\titem\\n", encoding="ascii"
+            )
+            (outside / "item.rgba").write_bytes(bytes(4))
+
+            try:
+                (root / "entities").symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable on this runner")
+
+            errors, missing, level_count, kind_count = validate(root)
+            self.assertTrue(any("escapes asset root" in error for error in errors))
+            self.assertEqual((missing, level_count, kind_count), ({}, 0, 0))
+
+            (root / "entities").unlink()
+            entities = root / "entities"
+            entities.mkdir()
+            try:
+                (entities / "entities.txt").symlink_to(outside / "entities.txt")
+            except (OSError, NotImplementedError):
+                self.skipTest("file symlinks are unavailable on this runner")
+
+            errors, missing, level_count, kind_count = validate(root)
+            self.assertTrue(any("manifest path escapes" in error for error in errors))
+            self.assertEqual((missing, level_count, kind_count), ({}, 0, 0))
+
+
     def test_rejects_unknown_confidence_and_field_count(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "entities.txt"
