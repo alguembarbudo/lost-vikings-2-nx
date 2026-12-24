@@ -47,6 +47,20 @@
 /* Diagnostic builds: 0x01=BG1, 0x02=BG2, 0x03=BG1+BG2. */
 #define RT_WIDESCREEN_LAYER_MASK 0x03
 #endif
+/*
+ * Detailed PPU register logging performs SD-card I/O whenever scroll state
+ * changes. Keep it opt-in; enable with -DRT_PPU_TRACE=1 for short captures.
+ */
+#ifndef RT_PPU_TRACE
+#define RT_PPU_TRACE 0
+#endif
+/* Lightweight stage timing: one summary line per interval, not per frame. */
+#ifndef RT_PERF_TRACE
+#define RT_PERF_TRACE 1
+#endif
+#ifndef RT_PERF_INTERVAL
+#define RT_PERF_INTERVAL 120
+#endif
 #define RT_FRAME_H 224
 #define RT_FRAME_PITCH (RT_FRAME_W * (int)sizeof(uint32_t))
 #define RT_FRAME_BYTES (RT_FRAME_W * RT_FRAME_H * (int)sizeof(uint32_t))
@@ -129,6 +143,7 @@ static void rt_destroy_texture(void)
  * register values exposed by Ppu; log only transitions to keep SD I/O low.
  * BGxSC raw bytes encode tilemap base (bits 2..7) and size (bits 0..1).
  */
+#if RT_PPU_TRACE
 static void rt_log_ppu_state(unsigned frame, const char *phase)
 {
     static int initialized;
@@ -212,6 +227,8 @@ static void rt_log_ppu_state(unsigned frame, const char *phase)
     last_sub = g_ppu->screenEnabled[1];
 }
 
+#endif /* RT_PPU_TRACE */
+
 int snes_runtime_requested(void)
 {
     FILE *f = fopen("sdmc:/switch/lost-vikings-2-nx/snes_runtime.flag", "r");
@@ -233,6 +250,14 @@ int snes_runtime_run(SDL_Renderer *renderer)
     int verdict;
     Snes *snes;
     unsigned frames = 0;
+#if RT_PERF_TRACE
+    Uint64 perf_freq = SDL_GetPerformanceFrequency();
+    Uint64 perf_run_ticks = 0;
+    Uint64 perf_ppu_trace_ticks = 0;
+    Uint64 perf_draw_ticks = 0;
+    Uint64 perf_present_ticks = 0;
+    Uint64 perf_total_ticks = 0;
+#endif
 
     g_audio_calls = 0;
     g_audio_nonzero = 0;
@@ -250,6 +275,8 @@ int snes_runtime_run(SDL_Renderer *renderer)
            RT_EXTRA_SPACE);
     rt_log("widescreen: BG layer mask=0x%02X (compile-time selectable)",
            (unsigned)RT_WIDESCREEN_LAYER_MASK);
+    rt_log("telemetry: ppu_trace=%d perf_trace=%d interval=%d",
+           RT_PPU_TRACE, RT_PERF_TRACE, RT_PERF_INTERVAL);
     s_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                                  SDL_TEXTUREACCESS_STREAMING, RT_FRAME_W, RT_FRAME_H);
     if (!s_texture) {
@@ -353,6 +380,10 @@ int snes_runtime_run(SDL_Renderer *renderer)
         SDL_Event ev;
         int quit = 0;
         uint16_t mask = 0;
+#if RT_PERF_TRACE
+        Uint64 perf_frame_start = SDL_GetPerformanceCounter();
+        Uint64 perf_stage_start = 0;
+#endif
 
         while (SDL_PollEvent(&ev)) {
             if (ev.type == SDL_QUIT)
@@ -413,7 +444,13 @@ int snes_runtime_run(SDL_Renderer *renderer)
          */
         if (RT_EXTRA_SPACE > 0)
             PpuSetWidescreenLayerMask(g_ppu, RT_WIDESCREEN_LAYER_MASK);
+#if RT_PERF_TRACE
+        perf_stage_start = SDL_GetPerformanceCounter();
+#endif
         kGameInfo.run_frame();
+#if RT_PERF_TRACE
+        perf_run_ticks += SDL_GetPerformanceCounter() - perf_stage_start;
+#endif
 
         /*
          * The captured cemetery scene uses two 8x8 Mode-1 world planes:
@@ -444,10 +481,27 @@ int snes_runtime_run(SDL_Renderer *renderer)
                     g_ppu, 1, 0, RT_FRAME_H, 1, 0, 512);
         }
 
+#if RT_PPU_TRACE
+#if RT_PERF_TRACE
+        perf_stage_start = SDL_GetPerformanceCounter();
+#endif
         rt_log_ppu_state(frames, "after");
+#if RT_PERF_TRACE
+        perf_ppu_trace_ticks += SDL_GetPerformanceCounter() - perf_stage_start;
+#endif
+#endif
+#if RT_PERF_TRACE
+        perf_stage_start = SDL_GetPerformanceCounter();
+#endif
         kGameInfo.draw_ppu_frame();
+#if RT_PERF_TRACE
+        perf_draw_ticks += SDL_GetPerformanceCounter() - perf_stage_start;
+#endif
 #ifdef LV2_WITH_RUST_OVERLAY
         }
+#endif
+#if RT_PERF_TRACE
+        perf_stage_start = SDL_GetPerformanceCounter();
 #endif
         SDL_UpdateTexture(s_texture, NULL, s_pixels, RT_FRAME_PITCH);
         SDL_RenderClear(renderer);
@@ -475,8 +529,31 @@ int snes_runtime_run(SDL_Renderer *renderer)
         lv2_overlay_draw(renderer, &s_overlay);
 #endif
         SDL_RenderPresent(renderer);
+#if RT_PERF_TRACE
+        perf_present_ticks += SDL_GetPerformanceCounter() - perf_stage_start;
+        perf_total_ticks += SDL_GetPerformanceCounter() - perf_frame_start;
+#endif
         frames++;
-        if (frames % 120 == 0) {
+        if (frames % RT_PERF_INTERVAL == 0) {
+#if RT_PERF_TRACE
+            if (perf_freq > 0 && perf_total_ticks > 0) {
+                const double interval = (double)RT_PERF_INTERVAL;
+                rt_log("perf[%u]: run_frame=%.2fms ppu_trace=%.2fms draw_ppu=%.2fms "
+                       "present=%.2fms loop=%.2fms fps=%.1f",
+                       frames,
+                       (double)perf_run_ticks * 1000.0 / (double)perf_freq / interval,
+                       (double)perf_ppu_trace_ticks * 1000.0 / (double)perf_freq / interval,
+                       (double)perf_draw_ticks * 1000.0 / (double)perf_freq / interval,
+                       (double)perf_present_ticks * 1000.0 / (double)perf_freq / interval,
+                       (double)perf_total_ticks * 1000.0 / (double)perf_freq / interval,
+                       interval * (double)perf_freq / (double)perf_total_ticks);
+            }
+            perf_run_ticks = 0;
+            perf_ppu_trace_ticks = 0;
+            perf_draw_ticks = 0;
+            perf_present_ticks = 0;
+            perf_total_ticks = 0;
+#endif
             char stats[192];
             unsigned audio_calls, audio_nonzero, audio_frames, audio_peak;
             extern int RtlAudioDeliveryStatsJson(char *out, size_t capacity);
