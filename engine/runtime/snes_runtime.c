@@ -234,7 +234,10 @@ int snes_runtime_run(SDL_Renderer *renderer)
     Snes *snes;
     unsigned frames = 0;
 
-    rt_log("entrou: runtime solicitado");
+    g_audio_calls = 0;
+    g_audio_nonzero = 0;
+    g_audio_frames = 0;
+    g_audio_peak = 0;
     remove(RT_LOG_PATH);
     rt_log("entrou: runtime solicitado");
     rt_log("video: modo %s, framebuffer=%dx%d pitch=%d bytes buffer=%d bytes extra=%d/side",
@@ -307,6 +310,12 @@ int snes_runtime_run(SDL_Renderer *renderer)
     joypad_set_connected(0, 1);
     joypad_set_connected(1, 1);
 
+#ifdef LV2_WITH_RUST_OVERLAY
+    /* Initialize mute state before the audio callback can start. */
+    lv2_overlay_init(&s_overlay);
+    s_overlay_audio_enabled = lv2_overlay_audio_enabled(&s_overlay);
+#endif
+
     {
         SDL_AudioSpec want, have;
         SDL_zero(want);
@@ -334,9 +343,6 @@ int snes_runtime_run(SDL_Renderer *renderer)
     }
 
 
-#ifdef LV2_WITH_RUST_OVERLAY
-    lv2_overlay_init(&s_overlay);
-#endif
     SDL_Joystick *joy = SDL_JoystickOpen(0);
 #ifdef LV2_WITH_RUST_OVERLAY
     uint16_t previous_mask = 0;
