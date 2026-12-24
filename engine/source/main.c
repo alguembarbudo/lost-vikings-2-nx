@@ -26,7 +26,8 @@
 
 #include "vb.h"
 #include "physics.h"
-#include "abilities.h"#include "lvm2_format.h"
+#include "abilities.h"
+#include "lvm2_format.h"
 
 #define SCREEN_W 1280
 #define SCREEN_H 720
