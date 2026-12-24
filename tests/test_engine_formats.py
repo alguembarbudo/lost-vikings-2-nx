@@ -103,6 +103,18 @@ class EngineFormatTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "too many LVM2 objects"):
                 read_level_kinds(path)
 
+    def test_entity_manifest_lvm2_reader_rejects_renderer_index_overflow(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "test.lvm2"
+            header = (
+                b"LVM2"
+                + struct.pack("<9H", 50000, 50000, 1, 50000, 50000, 0, 0, 0, 0)
+                + b"\x08\x00"
+            )
+            path.write_bytes(header)
+            with self.assertRaisesRegex(ValueError, "LVM2 size overflow"):
+                read_level_kinds(path)
+
     def test_entity_manifest_lvm2_reader_checks_bpp_and_reserved(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "test.lvm2"
