@@ -86,7 +86,7 @@ def decode(rom,bank,pc,state):
     elif mode in ("long","longx"):
         suffix=",X" if mode=="longx" else ""
         operand="$%02X:%04X%s"%(tail[2],val&0xFFFF,suffix)
-        if mode=="long" and val&0xFFFF>=0x8000:
+        if op in ("JML","JSL") and mode=="long" and val&0xFFFF>=0x8000:
             target=(tail[2],val&0xFFFF)
     elif mode=="block": operand="$%02X,$%02X"%(tail[1],tail[0])
     elif mode=="sig": operand="#$%02X"%val
@@ -100,7 +100,8 @@ def decode(rom,bank,pc,state):
         else:
             suffix={"absx":",X","absy":",Y"}.get(mode,"")
             operand="$%04X%s"%(val,suffix)
-        if mode=="abs" and val>=0x8000: target=(bank,val)
+        if op in ("JMP","JSR") and mode=="abs" and val>=0x8000:
+            target=(bank,val)
     else:
         formats={"dp":"$%02X","dpx":"$%02X,X","dpy":"$%02X,Y",
                  "indx":"($%02X,X)","indy":"($%02X),Y","ind":"($%02X)",
