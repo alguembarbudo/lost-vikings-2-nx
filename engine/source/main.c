@@ -2271,7 +2271,7 @@ static void draw_overlay(SDL_Renderer *renderer)
 {
     static const char *items[] = {"CONTINUAR", "MUSICA", "NIVEL ANTERIOR", "NIVEL PROXIMO",
                                   "PAUSA NO MENU", "BARRA EMBAIXO", "PERFIL DE VIDEO",
-                                  "ELEMENTOS DOS/3D", "ESCALA DE VIDEO", "RESTAURAR VIDEO", "SAIR"};
+                                  "ABERTURA DOS", "ESCALA DE VIDEO", "RESTAURAR VIDEO", "SAIR"};
     SDL_Rect panel = {SCREEN_W / 2 - 300, 54, 600, 612};
     int i;
 
@@ -2296,9 +2296,9 @@ static void draw_overlay(SDL_Renderer *renderer)
             label = presentation_profile_name(g_presentation.profile);
         else if (i == 7)
             label = g_presentation.profile == LV_PRESENTATION_HYBRID_3D
-                        ? (g_presentation.dos_visuals_enabled ? "ELEMENTOS DOS/3D ON"
-                                                             : "ELEMENTOS DOS/3D OFF")
-                        : "ELEMENTOS DOS/3D SO NO HYBRID";
+                        ? (g_presentation.dos_visuals_enabled ? "ABERTURA DOS ON - REINICIE"
+                                                             : "ABERTURA DOS OFF - REINICIE")
+                        : "ABERTURA DOS SO NO HYBRID";
         else if (i == 8)
             label = g_presentation.scale == LV_SCALE_INTEGER ? "ESCALA INTEIRA" : "AJUSTAR A TELA";
         else if (i == 9)
