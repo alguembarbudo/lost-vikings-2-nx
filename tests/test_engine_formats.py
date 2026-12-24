@@ -16,6 +16,19 @@ from tools.content_smoke import read_levels_manifest, validate_content
 
 
 class EngineFormatTests(unittest.TestCase):
+    @staticmethod
+    def _minimal_lvm2(object_count=0, object_data=b"", trailing=b"", bpp=8, reserved=0):
+        return (
+            b"LVM2"
+            + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0)
+            + bytes((bpp, reserved))
+            + bytes(3)
+            + bytes(2)
+            + bytes(64)
+            + struct.pack("<H", object_count)
+            + object_data
+            + trailing
+        )
     def test_binary_contracts(self):
         self_test()
 
@@ -66,14 +79,39 @@ class EngineFormatTests(unittest.TestCase):
                 encoding="ascii",
             )
             (root / "entities" / "007.rgba").write_bytes(bytes(4))
-            # Minimal valid LVM2 with one 8x8 tile and one object of kind 7.
-            header = b"LVM2" + struct.pack("<9H", 8, 8, 8, 1, 1, 1, 1, 0, 0) + b"\0\0"
-            payload = bytes(3) + bytes(2) + bytes(64)
             obj = struct.pack("<hhhhHHH", 4, 4, 1, 1, 7, 32, 0)
-            (root / "levels" / "test.lvm2").write_bytes(header + payload + struct.pack("<H", 1) + obj)
+            (root / "levels" / "test.lvm2").write_bytes(
+                self._minimal_lvm2(object_count=1, object_data=obj)
+            )
             self.assertEqual(read_level_kinds(root / "levels" / "test.lvm2"), {7})
             errors, missing, levels, kinds = validate(root, strict=True)
             self.assertEqual((errors, missing, levels, kinds), ([], {}, 1, 1))
+
+    def test_entity_manifest_lvm2_reader_rejects_incomplete_object_tables(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "test.lvm2"
+            path.write_bytes(self._minimal_lvm2(object_count=1))
+            with self.assertRaisesRegex(ValueError, "truncated LVM2 object table"):
+                read_level_kinds(path)
+
+            path.write_bytes(self._minimal_lvm2(trailing=bytes(1)))
+            with self.assertRaisesRegex(ValueError, "unexpected trailing LVM2 data"):
+                read_level_kinds(path)
+
+            path.write_bytes(self._minimal_lvm2(object_count=513))
+            with self.assertRaisesRegex(ValueError, "too many LVM2 objects"):
+                read_level_kinds(path)
+
+    def test_entity_manifest_lvm2_reader_checks_bpp_and_reserved(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "test.lvm2"
+            path.write_bytes(self._minimal_lvm2(bpp=2))
+            with self.assertRaisesRegex(ValueError, "invalid LVM2 bpp"):
+                read_level_kinds(path)
+
+            path.write_bytes(self._minimal_lvm2(reserved=1))
+            with self.assertRaisesRegex(ValueError, "invalid LVM2 reserved byte"):
+                read_level_kinds(path)
 
     def test_content_smoke_checks_manifest_dimensions_and_next(self):
         with tempfile.TemporaryDirectory() as temp:
