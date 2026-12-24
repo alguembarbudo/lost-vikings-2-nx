@@ -238,6 +238,12 @@ def dos_catalog(dos, extract):
     }
 
 
+def write_json(cat, path):
+    """Write the catalog JSON and close the file deterministically."""
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(cat, f, indent=1, ensure_ascii=False)
+
+
 def write_markdown(cat, path):
     lines = ["# Catalogo visual DOS", "",
              "Gerado por `tools/dos_visual_catalog.py`. Nenhum arquivo do jogo e copiado.",
@@ -280,7 +286,7 @@ def main():
         sys.exit("instalacao DOS nao encontrada: %s" % args.dos)
     cat = dos_catalog(args.dos, args.extract)
     os.makedirs(os.path.dirname(os.path.abspath(args.json)), exist_ok=True)
-    json.dump(cat, open(args.json, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    write_json(cat, args.json)
     write_markdown(cat, args.md)
     print("catalogo DOS: %d entradas, 3D=%s -> %s / %s" % (
         len(cat["entries"]), cat["mesh_scan"]["verdict"], args.json, args.md))
