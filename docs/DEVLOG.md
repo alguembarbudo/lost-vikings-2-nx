@@ -118,3 +118,11 @@
 - **Evidência:** commit/PR/teste/captura; dizer se foi CI host, build devkitA64, NRO/Eden ou resultado local reportado.
 - **Estado:** integrado, PR aberto, draft, supersedido ou investigação.
 - **Limites/regressões:** o que ainda não foi provado ou precisa de teste.
+
+## 2026-12-24 — Correção de overflow nas distâncias de entidades
+
+- A revisão estática das duas linhas de runtime encontrou duas contas em `int`: a distância usada para selecionar o objeto interativo mais próximo e a deduplicação de sprites (`dx * dx + dy * dy`). Como as coordenadas dos objetos podem vir de campos de 16 bits, diferenças de até 65535 podem transbordar ao serem elevadas ao quadrado; o contrato de tamanho do LVM2 não impede esse caso.
+- A correção cria `lv_physics_distance_squared()`: promove as diferenças para `int64_t`, calcula magnitudes sem negar `INT_MIN` em `int` e retorna a soma em `uint64_t`. Os dois pontos de runtime usam o helper; a ordenação do objeto mais próximo e os limiares originais são preservados.
+- Testes host adicionais cobrem distâncias triviais, coordenadas 65535 e os extremos `INT_MIN`/`INT_MIN`.
+- [PR #62](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/62) aplica a correção à cadeia LVM2, empilhada sobre #59. [PR #63](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/63) aplica o mesmo fix à cadeia da abertura SNES-first/Hybrid, empilhada sobre #60. Ambas estão draft e independentes.
+- No momento do registro, `physics-host`, Tools and format checks e o build devkitA64 foram disparados em push; Tools and format checks também foi disparado no evento pull_request. Resultados ainda pendentes. Esta alteração não modifica a engine SNESRecomp.
