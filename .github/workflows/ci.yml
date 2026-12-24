@@ -30,6 +30,18 @@ jobs:
             -o /tmp/lv2-lvm2-test
           /tmp/lv2-lvm2-test
 
+  engine-assets-host:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Compile and run engine asset parser tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -Iengine/source engine/source/engine_asset_format.c tests/test_engine_asset_format.c \
+            -o /tmp/lv2-engine-asset-test
+          /tmp/lv2-engine-asset-test
+
   python-tools:
     runs-on: ${{ matrix.os }}
     strategy:
