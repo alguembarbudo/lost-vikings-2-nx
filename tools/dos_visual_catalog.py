@@ -92,6 +92,7 @@ def dos_catalog(dos, extract):
     exts = {}
     mesh_hits = {}
     scanned = 0
+    file_errors = []
 
     def add(e):
         entries.append(e)
@@ -105,7 +106,11 @@ def dos_catalog(dos, extract):
     for path in sorted(files):
         rel = os.path.relpath(path, dos).replace("\\", "/")
         ext = os.path.splitext(path)[1].lower()
-        size = os.path.getsize(path)
+        try:
+            size = os.path.getsize(path)
+        except OSError as exc:
+            size = 0
+            file_errors.append("%s: stat: %s" % (rel, exc))
         e = exts.setdefault(ext or "(sem ext)", {"count": 0, "bytes": 0})
         e["count"] += 1
         e["bytes"] += size
@@ -124,10 +129,19 @@ def dos_catalog(dos, extract):
         if cat in ("video-fmv", "level", "image") or rel.endswith(("DATA.DAT", "STUBBY.DAT")):
             info = {"id": "dos.%s.%s" % (cat, rel.replace("/", ".").replace(" ", "_")),
                     "origin": "dos", "category": cat, "status": "available",
-                    "file": rel, "bytes": size, "sha1_12": sha1_short(path),
+                    "file": rel, "bytes": size, "sha1_12": None,
                     "extension": ext}
+            try:
+                info["sha1_12"] = sha1_short(path)
+            except OSError as exc:
+                info["read_error"] = "sha1: %s" % exc
+                file_errors.append("%s: sha1: %s" % (rel, exc))
             if ext == ".vb":
-                info.update(parse_vb(path))
+                try:
+                    info.update(parse_vb(path))
+                except OSError as exc:
+                    info["read_error"] = (info.get("read_error", "") + "; VB header: %s" % exc).strip("; ")
+                    file_errors.append("%s: VB header: %s" % (rel, exc))
             add(info)
 
     # .LVL: diretorio nomeado (MAPD/MOBD/CPLC/BOXD/RECD)
@@ -208,6 +222,7 @@ def dos_catalog(dos, extract):
         "origin": "dos",
         "entries": entries,
         "summary": summary,
+        "file_errors": file_errors,
         "extensions": dict(sorted(exts.items(), key=lambda kv: -kv[1]["count"])),
         "mesh_scan": {"mesh_extensions_found": [
                           {"file": name, "why": "; ".join(reasons)}
