@@ -39,11 +39,21 @@ static void test_spawn_floor_and_fallback(void)
     assert(lv_physics_floor_spawn_y(NULL, 2, 4, 16, 64, 4, 20) == 32);
 }
 
+static void test_distance_squared_overflow(void)
+{
+    assert(lv_physics_distance_squared(3, 4) == UINT64_C(25));
+    assert(lv_physics_distance_squared(24, 32) == UINT64_C(1600));
+    assert(lv_physics_distance_squared(65535, 65535) == UINT64_C(8589672450));
+    assert(lv_physics_distance_squared(INT_MIN, 0) == (UINT64_C(1) << 62));
+    assert(lv_physics_distance_squared(INT_MIN, INT_MIN) == (UINT64_C(1) << 63));
+}
+
 int main(void)
 {
     test_tile_bounds();
     test_flat_and_ramp_surfaces();
     test_spawn_floor_and_fallback();
+    test_distance_squared_overflow();
     puts("physics host tests: OK");
     return 0;
 }
