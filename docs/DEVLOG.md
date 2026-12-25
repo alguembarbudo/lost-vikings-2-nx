@@ -175,3 +175,13 @@
 - O oceano contém cristas claras incorporadas à própria textura, mas elas não foram animadas como parte de uma superfície contínua. A composição precisa animar/deformar a textura do oceano e as cristas em conjunto, com o navio em camada independente.
 - A issue #64 foi atualizada com esse diagnóstico e requisitos adicionais: máscara inferior limpa, superfície/espuma em movimento, faixa de primeiro plano irregular que cruza pontualmente o casco e loop horizontal sem emenda.
 - **Não marcar como resolvido:** ainda falta gerar e inspecionar a máscara limpa e a prévia de ondas revisada; os offsets do protótipo continuam sendo aproximações, e não medições do vídeo original.
+
+
+## 2026-12-25 — Hybrid Widescreen: revisão v2 da linha d'água e espuma
+
+- Gerada revisão local v2 do protótipo 16:9. Novo recorte `ship_cutout_clean_waterline_1920x1080.png` remove pixels claros de água/espuma que estavam incorporados à borda inferior do recorte anterior.
+- Criada espuma de primeiro plano independente, fragmentada e animada sobre um perfil irregular de crista; o oceano mantém scroll separado e o navio continua com oscilação vertical rígida independente.
+- Prévia: 1920×1080, 24 fps, 48 quadros/2 s, loop demonstrativo. Nuvens distantes e próximas preservam planos de parallax.
+- Pacote local gerado: `lv2_hybrid_widescreen_parallax_prototype_v2.zip`; poster `widescreen_wave_poster_v2.png`; vídeo `foam_wave_loop_v2.mp4`.
+- **Limites:** parâmetros de onda/espuma ainda são artísticos; não foram medidos dos frames originais. A borda inferior do casco precisa de inspeção visual fina. Nada foi integrado ao runtime LV2 ou incluído em NRO. A abertura original 4:3 permanece intocada.
+- Issue #64 atualizada com o conteúdo da revisão v2 e os gates restantes.
