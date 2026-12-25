@@ -111,6 +111,12 @@ ao Makefile da engine. Para benchmark limpo, manter `RT_PPU_TRACE=0`;
 
 ## Estado da expansão widescreen
 
+A saída 342x224 (43 px extras por lado) é o padrão dos builds atuais.
+O define legado `RT_SNES_NATIVE_256` é ignorado para evitar que receitas antigas
+desativem silenciosamente a expansão. O modo 256x224 só pode ser selecionado
+deliberadamente com `-DRT_SNES_FORCE_NATIVE_256=1`; não usar essa opção no NRO
+destinado ao Eden quando o objetivo for widescreen.
+
 O runtime não aplica mais Repeat/Mirror global em BG2. A política anterior
 (`wsLayerRepeat = 0x02`) substituía a amostragem natural do tilemap nas
 margens pela repetição da linha nativa e, portanto, impedia a expansão real

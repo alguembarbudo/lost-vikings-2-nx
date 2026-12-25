@@ -32,11 +32,12 @@
 #define RT_ROM_PATH "sdmc:/switch/lost-vikings-2-nx/roms/LostVikings2.sfc"
 #define RT_LOG_PATH "sdmc:/switch/lost-vikings-2-nx/snes_runtime.log"
 /*
- * Widescreen SNES output follows SNESRecomp's native wide-frame geometry:
- * 256 * 4/3, rounded to an even width = 342 pixels (43 extra per side).
- * Build with -DRT_SNES_NATIVE_256=1 to retain the original 256x224 mode.
+ * Widescreen SNES output is the default: 342x224 with 43 extra pixels
+ * on each side. RT_SNES_NATIVE_256 was used by older build recipes and is
+ * intentionally ignored so a stale define cannot silently disable widescreen.
+ * Use RT_SNES_FORCE_NATIVE_256=1 only for an explicit native-mode diagnostic.
  */
-#ifdef RT_SNES_NATIVE_256
+#if defined(RT_SNES_FORCE_NATIVE_256) && RT_SNES_FORCE_NATIVE_256
 #define RT_FRAME_W 256
 #define RT_EXTRA_SPACE 0
 #else
