@@ -130,3 +130,12 @@
 - Validação final dos heads `e454ce47` (LVM2) e `3a3bd7ec` (Hybrid): builds devkitA64/NRO #121 e #122 passaram; ambos geraram NRO não vazio de 6,6 MB e o ELF passou por `readelf`, sem warnings do compilador. LVM2 Tools and format checks passou 7/7 no push (#494) e 7/7 no pull_request (#495), incluindo `physics-host`, `lvm2-host`, `main-syntax` e Python 3.10/3.13 em Linux/Windows; `main-syntax` sem warnings do compilador. Hybrid Tools and format checks passou 6/6 no push (#496) e 6/6 no pull_request (#497), incluindo `physics-host`, `presentation-host` e Python 3.10/3.13 em Linux/Windows.
 - Auditoria de dependências: a PR #53 (`gpt6/strict-engine-asset-loaders`) é irmã da #56, ambas baseadas no head da #50; ela não está na ancestralidade de #59/#62 nem da cadeia #60/#63. Os dois heads de build não incluem `engine_asset_format.c/.h` nem chamadas `lv2_engine_validate_lsp2/lft2/txt2`. Portanto, os NROs desta rodada ainda não incorporam esses validadores completos; #53 segue como integração pendente e deve ser combinada com as cadeias de build em uma revisão própria, sem afirmar que a validação já foi integrada.
 - PRs #62/#63 continuam draft, sem merge e `mergeable=true`; o NRO atualizado ainda exige execução local no Eden/Switch. Esta alteração não modifica a engine SNESRecomp.
+
+
+## 2026-12-25 — Execução do NRO de validação no Eden (gameplay)
+
+- **Evidência local reportada pelo usuário:** captura do Eden v0.2.1 (Clang 22.1.4, Intel) com `opening-validation.nro` carregado e uma cena jogável de The Lost Vikings 2 em execução.
+- A captura mostra cenário, vikings, inimigos e HUD renderizados; a barra de status do Eden informa Game: 60 FPS e Frame: 16.67 ms.
+- **Marco confirmado:** o NRO inicia e apresenta gameplay no Eden, além do build/CI anterior. Este registro é baseado na imagem enviada pelo usuário; não foi reproduzido independentemente nesta sessão.
+- **Limites:** uma captura isolada não comprova fidelidade completa de colisões, progressão, interação, áudio, estabilidade prolongada ou comportamento em hardware Switch. Não atribuir à engine LV2 sintomas relatados separadamente na versão SNESRecomp.
+- **Estado:** validação visual em emulador confirmada pela captura; ampliar teste com movimento, interação, troca de personagem, morte/reset e progressão de fase.
