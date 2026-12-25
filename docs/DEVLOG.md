@@ -158,3 +158,12 @@
 - Artefatos locais: pacote `lv2_hybrid_widescreen_parallax_prototype.zip`, composição `static_composite_1920x1080.png` e prévia `parallax_bob_preview.mp4`. O pacote não foi adicionado ao repositório nesta etapa.
 - **Proveniência e limites:** o navio foi recortado da imagem de referência estática fornecida; o fundo foi gerado por IA e separado em planos. O MP4 anteriormente fornecido mostrava a inicialização do Eden, não a animação original do barco. Portanto, os offsets e o timing deste protótipo são ilustrativos, não uma recuperação fiel do parallax ou da curva de flutuação do jogo.
 - **Estado:** protótipo visual/asset pipeline local concluído; não integrado ao runtime LV2, não incluído em NRO e não validado no Eden. Próximo gate técnico é obter a captura correta da abertura original para medir os movimentos reais e substituir os offsets demonstrativos.
+
+
+## 2026-12-25 — Acompanhamento: espuma dinâmica da abertura Hybrid Widescreen
+
+- Feedback visual: a espuma das ondas na prévia ficou como uma faixa fixa abaixo do navio, produzindo aparência artificial.
+- Aberta a issue [#undefined — Hybrid Widescreen: animar espuma integrada às cristas do oceano](https://github.com/alguembarbudo/lost-vikings-2-nx/issues/64) para controlar a correção e seus critérios de aceite.
+- Direção técnica definida: espuma deve ser parte do plano de superfície do oceano, animada com as cristas e com fase/deslocamento próprios; o navio mantém bobbing independente; espuma pode cruzar/ocultar pontualmente a silhueta do casco para integrar barco e água.
+- Critérios incluem loop horizontal sem emenda, ausência de faixa fixa, ausência de sincronização rígida entre espuma e barco, preservação da abertura original 4:3 e distinção explícita entre movimento medido e parâmetros artísticos.
+- **Estado:** issue de implementação aberta. Nenhuma alteração de runtime foi feita nesta etapa; não declarar a intro pronta. Dependência principal continua sendo a captura correta da abertura original em movimento.
