@@ -1,0 +1,160 @@
+# LV2 — Dev Log
+
+> Registro vivo das mudanças técnicas e de produto relevantes do port de **The Lost Vikings 2 para Nintendo Switch**. Mantido no repositório do projeto; substituir o antigo fluxo de coordenação em `AGENTS_CHAT.md`.
+>
+> **Como ler:** cada item indica o que foi implementado/documentado, de onde veio a evidência e o estado da validação. PRs abertas/draft não significam que a mudança foi integrada à `main`. CI host não equivale a build devkitA64, NRO ou teste no Eden. Evidências locais reportadas pelo usuário/OpenCode são identificadas como reportadas, não como reproduzidas aqui.
+>
+> **A partir de 2026-12-24:** adicionar entradas datadas aqui para cada mudança significativa: comportamento/arquitetura, ferramentas, formato de asset, teste/CI, runtime, decisão de produto ou achado de RE. Registrar regressões e limitações junto do avanço. Não incluir ROM, assets proprietários, WAVs, dumps, executáveis, hashes identificadores de ROM ou caminhos locais pessoais.
+
+## 2026-12-22 — Fundação do port e bring-up
+
+### Build e ambiente Switch
+- [PR #1](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/1) criou CI reproduzível com devkitPro/devkitA64, libnx e SDL2: valida ferramentas, scripts Python, compila ELF/NRO e verifica que o artefato não está vazio. Run registrado como sucesso; NRO foi baixado e inspecionado. O workflow publica artefato temporário, não ROM nem assets.
+- [PR #11](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/11) documentou o plano de trazer SNESRecomp para Switch e a fronteira entre runtime SDL3 e frontend existente SDL2/libnx.
+- [PR #12](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/12) definiu separação entre fonte pública do Switch, assets privados e runtime Windows SNESRecomp privado, com migração segura e restrições de CI.
+- [PR #13](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/13) especificou o contrato de bootstrap do guest: localização de ROM, validação de identidade fail-closed, ordem de registro e lifecycle antes do primeiro frame. Vídeo/input/áudio são etapas separadas, não presumidas funcionais.
+
+### Motor e RE
+- [PR #4](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/4) registrou o primeiro motor C/SDL2/libnx: boot, logos, press-start/menu, overlay de pausa/inventário, mensagens bloqueantes, entidades (127 kinds), intro SNES/DOS opcional, decoder VB e ferramentas de deploy/extração. Isso é conteúdo do branch OpenCode reportado no PR; ainda não integrado à main.
+- [PR #2](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/2) corrigiu semântica/nomeação do registro de objetos SNES e estabeleceu correlações provisórias de kind/param com vikings, sem alegar que kind seja um índice direto universal.
+- [PR #3](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/3) iniciou um disassembler 65C816 LoROM conservador, com estado M/X, traversal de fluxo, referências diretas e tratamento explícito de transferências indiretas não resolvidas.
+- [PRs #5–#8](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/8) endureceram o disassembler: estado E/M/X, barreiras de call/fallthrough, rejeição de WRAM como alias LoROM, semântica REP/SEP seletiva e correção cruzada de modos de endereçamento de opcodes.
+- [PR #7](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/7) documentou a VM SNES reportada: dispatcher em $80:C966, tabela de 256 slots em $E06C, cursor de operandos, arrays/loader de entidades, opcode 168 e região compartilhada. Separou evidência, hipótese e lacunas; não declarou a VM recompilada/playable.
+- [PRs #9–#10](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/10) criaram protocolo de triagem visual por evidência e ledger handler-a-handler para a VM, com confiança, contraexemplos e cautela com shared tails/mid-instruction entries.
+
+### Evidência inicial reportada localmente
+- O usuário/OpenCode reportaram boot/menu, 47 níveis, entidades/HP, pausa/inventário e self-test 51/0; runtime Windows SNESRecomp executando original; NRO ARM64 compilando/linkando e inicializando/renderizando no Eden; cerca de 43 FPS, guest ~90% e PPU ~5%; VM dispatch/tabela mapeados e opcode 24 associado à terminação resolvido.
+- Esses números são resultados locais reportados, não medidos por este Dev Log. A fidelidade/playability completa e a semântica total da VM permanecem gates separados.
+
+## 2026-12-23 — HUD, assets, perfis e apresentação
+
+### HUD e habilidades
+- [PR #15](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/15) adicionou exportação de HUD SNES (borda, retratos, itens, cursor e texto), layout 2×2 de inventário e opção de barra em cima/embaixo. Implementou habilidades por viking apoiadas por texto TXT2: Erik (pulo/turbo boots/turbo), Baelog (espada/braço biônico) e Olaf (escudo/planeio/encolher/impulso).
+- A arte do HUD foi reconstruída a partir de tiles e frame de referência, com layout correlacionado ao código AmiVikings2 MPL-2.0; não se deve confundir isso com uma validação global de todos os assets.
+
+### Direção visual SNES-first
+- [PR #16](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/16) fixou a regra do produto: SNES 1:1 é o padrão; recursos DOS/3D são opt-in e não substituem nem misturam automaticamente a identidade SNES.
+- Perfis definidos: **SNES Original** (assets/composição/paleta/HUD/anim SNES sem filtro), **SNES Enhanced** (mesma base SNES com apresentação moderna opcional) e **Hybrid 3D** (SNES base com elementos DOS mapeados e opt-in).
+- Física, colisões, hitboxes e simulação devem ser independentes do renderer; widescreen não pode esticar pixels. Alvos declarados: 720p portátil / 1080p docked e 60 FPS estáveis, sem acelerar lógica.
+- [PR #20](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/20) adicionou configuração pura C para perfis, defaults seguros/sanitização e viewport aspect-fit/integer-scale com testes host.
+- [PR #21](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/21) conectou settings persistidos em `sdmc:/switch/lost-vikings-2-nx/video.cfg` ao overlay: perfil, scaling e reset. Não declarou rendering DOS/3D implementado.
+- [PR #23](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/23) definiu câmera 8:7 original e widescreen 16:9 real, mantendo altura/span vertical e revelando mais mundo horizontalmente, sem stretch.
+- [PR #25](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/25) clipa o passe do mundo (textura, entidades, sprites) ao viewport para não vazar sobre letterbox/pillarbox/HUD.
+- [PR #26](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/26) criou captura determinística de cena e comparação BMP lado a lado/diff com métricas; captura Switch/Eden ainda era gate local.
+- [PR #27](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/27) adicionou margens de câmera para preservar silhueta do viking nas bordas (10 px horizontal, 12 px topo), sem alterar posição lógica, física, colisão ou hitbox. PR reporta build devkitA64 ok e self-test 92/0.
+- [PR #39](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/39) extraiu clamp da câmera para helper puro compartilhado runtime/host, preservando o span em mapas menores e centralizando níveis que cabem no viewport; CI host 6/6. Eden visual não validado por essa CI.
+
+### Catálogos e inventário visual
+- [PR #22](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/22) criou catálogo SNES reproduzível e manifesto só de metadados/hashes: extraído→convertido→validado→motor, cenas golden e lacunas. Contagens registradas: 341 assets descomprimidos, 131 gfx/772 frames de prévia, 47 níveis, 453 frames de personagem, 63 paletas, 478 textos; motor com 47 LVM2, 5 LSP2, 4 partes HUD, fonte, TXT2, 2 UI e 126 kinds. Nenhum pixel proprietário foi colocado no manifesto.
+- [PR #24](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/24) catalogou mídia DOS e examinou 222 arquivos de dados; não identificou geometria 3D real. O visual DOS identificado era FMV pré-renderizado e dados 2D, com ressalvas; inventário mapeia correspondências SNES↔DOS por família/confiança, sem equivalência frame-a-frame comprovada.
+- [PR #32](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/32) corrigiu tratamento de erros no catálogo DOS e adicionou testes sintéticos de headers/formatos; [PR #45](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/45) trouxe writer JSON com context manager e round-trip Unicode, incorporado ao escopo do #32 para evitar duplicação.
+- [PR #33](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/33) endureceu leitura de PNG e headers SNES, cobrindo PNG truncado e headers LVM2/LSP2/LFT2/TXT2 em testes.
+- [PR #34](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/34) corrigiu parser do manifesto de entidades para 5 campos legacy e 6 campos atuais com confiança high/low; CI host 5/5.
+- [PRs #37–#38](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/38) endureceram caminhos em manifestos/catalogs contra traversal, drives/UNC/ADS, nomes Windows inválidos/reservados e symlink escape; testes sintéticos host/Python.
+
+## 2026-12-24 — Fidelidade de abertura, runtime e contratos de assets
+
+### Abertura e lifecycle de eventos
+- [PR #28](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/28) foi uma etapa preliminar para remover FMV DOS do fluxo padrão; foi supersedida pela cadeia mais precisa, não integrar isoladamente.
+- [PR #29](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/29) seleciona cutscenes SNES para Original, nomeia a ordem navio→prisão e evita textura nula; timeout de 5s é fallback de protótipo, não duração SNES comprovada.
+- [PR #30](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/30) restaura helper `request_opening` removido, que era chamado em cinco lugares/self-test; CI host passou, mas o arquivo main.c precisa build devkit.
+- [PR #43](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/43) e [PR #47](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/47) fixam a regra final: Original/Enhanced usam abertura SNES; Hybrid também usa SNES se DOS toggle off; FMV DOS só em Hybrid com `dos_visuals_enabled=true`. #47 CI host 6/6.
+- [PR #57](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/57) renomeia o toggle para **ABERTURA DOS**, informa que exige reinício, documenta que só a abertura muda neste estágio e protege o self-test para não sobrescrever `video.cfg`; adiciona testes do mapeamento dos itens do menu. CI #51585638218 6/6. #31 fica supersedido como implementação separada.
+- [PR #48](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/48) expõe o toggle no pause overlay, habilitado apenas em Hybrid; a auditoria posterior confirmou que o flag atualmente seleciona apenas a abertura, não os assets de gameplay.
+- [PR #31](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/31) propôs proteção contra persistência durante self-test; a mesma proteção foi portada e ampliada no #57 para a cadeia atual do menu. #31 fica como referência supersedida; não integrar os dois sem reconciliar `main.c`.
+- [PR #42](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/42) impede loop infinito de SDL_QUIT durante intro SNES ao reenfileirar evento e continuar drenando fila; CI host 6/6.
+- [PR #44](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/44) preserva SDL_QUIT durante FMV DOS, diferenciando fechamento do app de skip da cena; CI host 6/6.
+
+### Áudio SDL e telemetria
+- [PR #35](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/35) corrige pico absoluto de amostras e contagem de callbacks não-zero; promove para int32 antes de negar INT16_MIN. Telemetria apenas, PCM/rate/channels/bridge inalterados.
+- [PR #36](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/36) sincroniza contadores e mute do callback com SDL_LockAudioDevice, copia snapshot antes de logar e fecha audio device/joystick/textura no teardown. Host CI verde; Eden continua necessário.
+- [PR #46](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/46) adiciona marcadores antes/depois de SDL_OpenAudioDevice, RtlSetAudioOutputRate e SDL_PauseAudioDevice; também zera telemetria na reentrada, remove log imediatamente apagado e inicializa estado de mute antes de liberar callback. Push e PR CI #51586852191/#51586863686 5/5; diagnóstico não prova áudio saudável por si só e runtime Switch ainda precisa devkitA64/Eden.
+
+### Formatos e validação de loaders
+- [PR #56](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/56) consolida a segurança do renderer LVM2: área de pixels limitada a `INT_MAX` por causa dos índices `int`, alocações checadas contra `size_t`, pixels não transparentes verificados contra a paleta, offsets do parser reutilizados no renderer e cálculos de tilemap em `size_t`. CI #51586158747 7/7, incluindo parser C nativo/limite 32-bit simulado, Python Linux/Windows e `main-syntax`. #55 está supersedido; não integrar ambos.
+- [PR #49](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/49) endurece validator Python LVM2: bpp 4/8, reserved zero, dimensões/paleta, tabela de objetos exata, truncamento/trailing e máximo 512 objetos. CI host 5/5.
+- [PR #50](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/50) adiciona parser C LVM2 puro, sem SDL, antes da alocação/renderização; nível inválido passa a ser rejeitado em vez de carregar silenciosamente sem objetos. Testes C host; CI 6/6.
+- [PR #52](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/52) alinha o reader de kinds ao contrato LVM2: tabela completa, limite `INT_MAX` e índices de tile contra paleta. Push e PR CI #51586557170/#51586564162 5/5.
+- [PR #53](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/53) valida LSP2/LFT2/TXT2 antes de consumir payload; também limita `height * frames` de LSP2 para caber no `int` da dimensão SDL. CI #51586317193 8/8, incluindo `engine-assets-host` e `main-syntax`.
+- [PR #55](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/55) foi uma implementação paralela de limites de LVM2/paleta. A checagem de paleta foi portada para #56; #55 está marcado supersedida e não deve ser integrada junto com #56.
+- [PR #51](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/51) corrige métrica de comparação widescreen: delta por canal RGB, não só luminância, para não ignorar diferenças saturadas pequenas. CI 6/6; métrica não substitui revisão visual.
+
+### Higiene de documentação pública
+- [PR #14](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/14) sanitiza `docs/handoff.md` com placeholders e UTF-8 corrigido; remove caminhos locais e hashes identificadores de ROM do texto corrente.
+- [PR #54](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/54) remove exemplos absolutos de instalação DOS/DevkitPro em README, docs de áudio e docstring, mantendo fallback genérico relocável.
+- Essas alterações ainda são PRs abertas: a `main` não foi atualizada por elas. Substituir arquivo não apaga commits anteriores do histórico Git; qualquer limpeza de histórico é operação distinta e coordenada.
+
+## 2026-12-24 — Builds NRO devkitA64 nas cadeias LVM2 e SNES-first
+
+- [PR #59](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/59), empilhada sobre #56/#50, porta o workflow devkitA64/libnx/SDL2 para a cadeia LVM2. O build #51587632003 gerou NRO de 6,6 MB; depois de corrigir três warnings em `main.c`, o rebuild #51587867534 gerou outro NRO de 6,6 MB, passou no `readelf` e terminou com **zero warnings**. Artefato [NRO LVM2](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/51587867534/artifacts/17768966682). A suíte host #51587867667 passou 7/7.
+- [PR #60](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/60), empilhada sobre #57 e cadeia #29/#30/#47/#48, faz o mesmo build para a abertura SNES-first e toggle Hybrid. O primeiro build #51588002053 passou com três warnings antigos; após portar a mesma limpeza de caminho/variáveis, rebuild #51588173166 gerou NRO de 6,6 MB, ELF validado e **zero warnings**. Artefato [NRO SNES-first/Hybrid](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/51588173166/artifacts/17769176411). A suíte host #51588173176 passou 6/6.
+- A limpeza usa `SDL_strlcpy`/`SDL_strlcat` e verifica o comprimento retornado antes de abrir um asset; isso torna explícito o tratamento de caminho que antes dependia de um limite manual não reconhecido pelo GCC. Também remove duas variáveis locais sem uso.
+- Esses resultados comprovam **build/link ARM64 real com devkitA64 + libnx + SDL2** e publicação do NRO. Não comprovam boot, controles, cutscene, áudio ou gameplay no Eden/Switch real; essa rodada ainda depende de execução no alvo.
+- #59 e #60 são PRs de build/integração empilhadas em cadeias diferentes; ambas continuam draft. Nenhuma foi integrada à main.
+
+## 2026-12-24 — Engine própria LV2: duas versões buildadas executam no Eden
+
+- O usuário reportou que **as duas versões buildadas da engine própria de Lost Vikings 2 NX executaram no Eden**. Este marco pertence ao motor C/SDL2/libnx do projeto LV2, com seus loaders, níveis, entidades e lógica própria; não à versão SNESRecomp.
+- Evidência: teste local reportado pelo usuário; não reproduzido por este assistente. Execução no Eden é um primeiro gate, não valida por si só gameplay completo, fidelidade nem Switch físico.
+- **Separação explícita de projetos:** slow motion e widescreen ausente foram sintomas relatados pelo usuário na versão SNESRecomp. Não atribuí-los à engine própria LV2 nem tratá-los como bugs desta engine sem evidência independente.
+
+## Estado de validação no fim de 2026-12-24
+
+- PRs registradas aqui estão abertas/draft salvo indicação explícita; não assumir merge.
+- CI host verde nos heads consultados: #14, #46 (5/5), #52 (5/5), #53 (8/8), #56 (7/7) e #57 (6/6); há outros PRs com seus próprios runs aprovados. Ver cada PR/workflow para o head exato.
+- Heads atuais auditados: #46 5/5, #52 5/5, #53 8/8, #56 7/7, #57 6/6, #59 NRO build success + tools 7/7 e #60 NRO build success + tools 6/6; push e pull_request verdes nos heads consultados. #55 e #31 permanecem abertos como referências supersedidas, sem merge.
+- devkitA64/NRO/Eden seguem sem validação nesta rodada. A simulação de teto `size_t` 32-bit no #56 é apenas teste de portabilidade; o Switch devkitA64 é AArch64/LP64. O limite relevante do renderer no alvo é o índice `int` assinado, não um `size_t` de 32 bits.
+- **CI host ≠ build devkitA64 ≠ NRO no Eden ≠ fidelidade de gameplay.** Manter esses níveis de evidência separados.
+- Capturas BMP/framedump, ROM, assets SNES/DOS, WAV, binários e análise bruta permanecem locais/privados; o repo público contém código, testes, documentação e manifestos de metadados permitidos.
+- Widescreen ainda precisa da validação visual Eden em cena jogável com scroll real; a captura do attract demo não prova expansão de câmera.
+- SNESRecomp Windows runtime permanece privado enquanto sua licença PolyForm Noncommercial exigir; identidade/ROM config fail-closed e assets privados não entram em CI público.
+- A regra de produto continua SNES-first e fiel: Original/Enhanced não podem receber conteúdo DOS automaticamente; Hybrid DOS é opt-in.
+
+## Template para novas entradas
+
+### YYYY-MM-DD — Título curto
+- **Mudança:** o que foi implementado ou alterado.
+- **Motivo:** problema/decisão que levou à mudança.
+- **Evidência:** commit/PR/teste/captura; dizer se foi CI host, build devkitA64, NRO/Eden ou resultado local reportado.
+- **Estado:** integrado, PR aberto, draft, supersedido ou investigação.
+- **Limites/regressões:** o que ainda não foi provado ou precisa de teste.
+
+## 2026-12-24 — Correção de overflow nas distâncias de entidades
+
+- A revisão estática das duas linhas de runtime encontrou duas contas em `int`: a distância usada para selecionar o objeto interativo mais próximo e a deduplicação de sprites (`dx * dx + dy * dy`). Como as coordenadas dos objetos podem vir de campos de 16 bits, diferenças de até 65535 podem transbordar ao serem elevadas ao quadrado; o contrato de tamanho do LVM2 não impede esse caso.
+- A correção cria `lv_physics_distance_squared()`: promove as diferenças para `int64_t`, calcula magnitudes sem negar `INT_MIN` em `int` e retorna a soma em `uint64_t`. Os dois pontos de runtime usam o helper; a ordenação do objeto mais próximo e os limiares originais são preservados.
+- Testes host adicionais cobrem distâncias triviais, coordenadas 65535 e os extremos `INT_MIN`/`INT_MIN`.
+- Na mesma revisão, `movie_audio_start()` passou a rejeitar `len > INT_MAX` antes de atribuir a `SDL_AudioCVT.len`; se `SDL_ConvertAudio()` falhar ou produzir `len_cvt` negativo, o buffer temporário é liberado e o estado publicado permanece intocado. `LevelInfo` agora usa inicialização completa `{0}`.
+- [PR #62](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/62) aplica a correção à cadeia LVM2, empilhada sobre #59. [PR #63](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/63) aplica o mesmo fix à cadeia da abertura SNES-first/Hybrid, empilhada sobre #60. Ambas estão draft e independentes.
+- Nos heads finais, `build_level_texture()` também aborta o carregamento se `SDL_CreateTexture()` falhar ou `SDL_UpdateTexture()` retornar erro. O loader registra o erro, destrói/libera os recursos temporários e retorna antes de preencher dimensões, atributos e objetos em `LevelInfo`, evitando estado parcialmente carregado sem textura válida.
+- Validação final dos heads `e454ce47` (LVM2) e `3a3bd7ec` (Hybrid): builds devkitA64/NRO #121 e #122 passaram; ambos geraram NRO não vazio de 6,6 MB e o ELF passou por `readelf`, sem warnings do compilador. LVM2 Tools and format checks passou 7/7 no push (#494) e 7/7 no pull_request (#495), incluindo `physics-host`, `lvm2-host`, `main-syntax` e Python 3.10/3.13 em Linux/Windows; `main-syntax` sem warnings do compilador. Hybrid Tools and format checks passou 6/6 no push (#496) e 6/6 no pull_request (#497), incluindo `physics-host`, `presentation-host` e Python 3.10/3.13 em Linux/Windows.
+- Auditoria de dependências: a PR #53 (`gpt6/strict-engine-asset-loaders`) é irmã da #56, ambas baseadas no head da #50; ela não está na ancestralidade de #59/#62 nem da cadeia #60/#63. Os dois heads de build não incluem `engine_asset_format.c/.h` nem chamadas `lv2_engine_validate_lsp2/lft2/txt2`. Portanto, os NROs desta rodada ainda não incorporam esses validadores completos; #53 segue como integração pendente e deve ser combinada com as cadeias de build em uma revisão própria, sem afirmar que a validação já foi integrada.
+- PRs #62/#63 continuam draft, sem merge e `mergeable=true`; o NRO atualizado ainda exige execução local no Eden/Switch. Esta alteração não modifica a engine SNESRecomp.
+
+
+## 2026-12-25 — Execução do NRO de validação no Eden (gameplay)
+
+- **Evidência local reportada pelo usuário:** captura do Eden v0.2.1 (Clang 22.1.4, Intel) com `opening-validation.nro` carregado e uma cena jogável de The Lost Vikings 2 em execução.
+- A captura mostra cenário, vikings, inimigos e HUD renderizados; a barra de status do Eden informa Game: 60 FPS e Frame: 16.67 ms.
+- **Marco confirmado:** o NRO inicia e apresenta gameplay no Eden, além do build/CI anterior. Este registro é baseado na imagem enviada pelo usuário; não foi reproduzido independentemente nesta sessão.
+- **Limites:** uma captura isolada não comprova fidelidade completa de colisões, progressão, interação, áudio, estabilidade prolongada ou comportamento em hardware Switch. Não atribuir à engine LV2 sintomas relatados separadamente na versão SNESRecomp.
+- **Estado:** validação visual em emulador confirmada pela captura; ampliar teste com movimento, interação, troca de personagem, morte/reset e progressão de fase.
+
+
+## 2026-12-25 — Hybrid: intro disparava antes de Press Start
+
+- **Bug reportado pelo usuário no Eden:** algumas cenas da intro que deveriam ocorrer depois de `NEW GAME` eram exibidas antes de `PRESS START`, na linha SNES-first/Hybrid (PR #63). Não atribuir este comportamento à linha LVM2 ou à engine SNESRecomp.
+- **Causa identificada no código:** `request_opening()` era chamado nas três transições automáticas/botão/joystick que levam de logos a `STATE_TITLE`; a função escolhe FMV DOS ou cutscene SNES conforme o perfil e portanto disparava o conteúdo de abertura ao entrar na tela de título.
+- **Correção aplicada no head `3d7b55cd`:** removidas as chamadas durante a entrada no título. A abertura é solicitada nos dois handlers de seleção `NEW GAME` (teclado e joystick), mantendo os atalhos V/S de debug na tela de título. Fluxo esperado agora: logos → Press Start → menu → New Game → abertura escolhida pelo perfil → gameplay.
+- **Validação CI concluída no head exato** `3d7b55cd9f991a42f8697a31a9186a33a46daa98`: o workflow `Tools and format checks` passou 6/6 no evento `pull_request` (run [#503](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/51788480096)) e 6/6 no evento `push` (run [#502](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/51788474054)). O workflow `Nintendo Switch build`, job `Build NRO (devkitA64 + libnx + SDL2)`, também concluiu com sucesso (run [#123](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/51788474087)) e publicou o artefato `lost-vikings-2-nro-hybrid-opening-validation` (artefato #17849940685, expira em 2027-01-08).
+- **Pendência de validação em runtime:** executar esse NRO no Eden e confirmar a sequência logos → Press Start → menu → New Game → abertura → gameplay; CI/build aprovados não comprovam por si só o comportamento visual corrigido. PR #63 permanece aberta, draft e sem merge.
+
+
+## 2026-12-25 — Protótipo visual Hybrid Widescreen: navio, parallax e flutuação
+
+- A partir da imagem de referência widescreen fornecida na conversa, foi montado um protótipo de cena 16:9 para a abertura Hybrid. O navio inteiro foi recortado em uma camada RGBA independente, incluindo casco, proa, popa, mastro, velas, cordame, escudos e carga.
+- O fundo foi reconstruído como planos separados: campo de estrelas, nuvens distantes, nuvens próximas e oceano. A ordem e os nomes das camadas, dimensões 1344×756 e exportações 1920×1080 foram documentados em `motion_manifest.json`.
+- Foi criada uma prévia animada em loop com deslocamentos independentes de nuvens e oceano e oscilação vertical rígida do navio. Valores usados apenas para demonstrar o sistema: nuvens distantes ~1,5 px, nuvens próximas ~3 px, oceano ~2 px e barco ~3 px, em uma prévia de 14 FPS. O barco permanece como uma única camada para não deformar mastro/cordas/escudos durante a flutuação.
+- Artefatos locais: pacote `lv2_hybrid_widescreen_parallax_prototype.zip`, composição `static_composite_1920x1080.png` e prévia `parallax_bob_preview.mp4`. O pacote não foi adicionado ao repositório nesta etapa.
+- **Proveniência e limites:** o navio foi recortado da imagem de referência estática fornecida; o fundo foi gerado por IA e separado em planos. O MP4 anteriormente fornecido mostrava a inicialização do Eden, não a animação original do barco. Portanto, os offsets e o timing deste protótipo são ilustrativos, não uma recuperação fiel do parallax ou da curva de flutuação do jogo.
+- **Estado:** protótipo visual/asset pipeline local concluído; não integrado ao runtime LV2, não incluído em NRO e não validado no Eden. Próximo gate técnico é obter a captura correta da abertura original para medir os movimentos reais e substituir os offsets demonstrativos.
