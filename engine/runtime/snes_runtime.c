@@ -556,7 +556,7 @@ int snes_runtime_run(SDL_Renderer *renderer)
                         ? 100.0 * (double)aot_delta / (double)total_delta : 0.0;
                     double idle_pct = total_delta
                         ? 100.0 * (double)idle_delta / (double)total_delta : 0.0;
-                    rt_log("guest[%u]: interp=%.1f%% aot=%.1f%% idle=%.1f%% "
+                    rt_log("guest[%u]: interp_guest=%.1f%% aot_guest=%.1f%% idle_guest=%.1f%% "
                            "interp_insns=+%llu tier_downs=+%ld sa1_interp_cycles=+%llu",
                            frames, interp_pct, aot_pct, idle_pct,
                            (unsigned long long)(current.interp_insns >= perf_share_prev.interp_insns

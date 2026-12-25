@@ -100,7 +100,10 @@ A telemetria leve de desempenho fica ligada por padrão
 - `loop`: tempo total do loop, incluindo eventos/input;
 - `fps`: taxa efetiva da janela medida.
 - a cada intervalo, uma linha `guest` mostra a divisão incremental dos ciclos
-  S-CPU entre interpretador, código AOT e ciclos ociosos/replay, além de
+  S-CPU entre interpretador, código compilado/AOT e idle/replay, além de
+  Esses percentuais são contabilidade de ciclos modelados do SNES, não tempo
+  de CPU do Switch; os tempos reais do host vêm de `perf[]` (`run_frame`,
+  `draw_ppu`, `present`, `loop`, `fps`).
   instruções interpretadas, tier-downs e ciclos interpretados do SA-1.
   A leitura usa os contadores sempre ativos do próprio SNESRecomp; não ativa
   profiling por opcode nem gera arquivos de coverage.
