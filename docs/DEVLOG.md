@@ -167,3 +167,11 @@
 - Direção técnica definida: espuma deve ser parte do plano de superfície do oceano, animada com as cristas e com fase/deslocamento próprios; o navio mantém bobbing independente; espuma pode cruzar/ocultar pontualmente a silhueta do casco para integrar barco e água.
 - Critérios incluem loop horizontal sem emenda, ausência de faixa fixa, ausência de sincronização rígida entre espuma e barco, preservação da abertura original 4:3 e distinção explícita entre movimento medido e parâmetros artísticos.
 - **Estado:** issue de implementação aberta. Nenhuma alteração de runtime foi feita nesta etapa; não declarar a intro pronta. Dependência principal continua sendo a captura correta da abertura original em movimento.
+
+
+## 2026-12-25 — Diagnóstico da espuma/recorte do navio (Issue #64)
+
+- Inspecionados os PNGs locais do protótipo. O recorte `ship_cutout_1920x1080.png` ainda inclui pixels de água/espuma na borda inferior do casco; isso faz a espuma parecer presa ao barco quando a camada sobe/desce.
+- O oceano contém cristas claras incorporadas à própria textura, mas elas não foram animadas como parte de uma superfície contínua. A composição precisa animar/deformar a textura do oceano e as cristas em conjunto, com o navio em camada independente.
+- A issue #64 foi atualizada com esse diagnóstico e requisitos adicionais: máscara inferior limpa, superfície/espuma em movimento, faixa de primeiro plano irregular que cruza pontualmente o casco e loop horizontal sem emenda.
+- **Não marcar como resolvido:** ainda falta gerar e inspecionar a máscara limpa e a prévia de ondas revisada; os offsets do protótipo continuam sendo aproximações, e não medições do vídeo original.
