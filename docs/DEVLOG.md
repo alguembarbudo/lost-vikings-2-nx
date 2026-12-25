@@ -139,3 +139,11 @@
 - **Marco confirmado:** o NRO inicia e apresenta gameplay no Eden, além do build/CI anterior. Este registro é baseado na imagem enviada pelo usuário; não foi reproduzido independentemente nesta sessão.
 - **Limites:** uma captura isolada não comprova fidelidade completa de colisões, progressão, interação, áudio, estabilidade prolongada ou comportamento em hardware Switch. Não atribuir à engine LV2 sintomas relatados separadamente na versão SNESRecomp.
 - **Estado:** validação visual em emulador confirmada pela captura; ampliar teste com movimento, interação, troca de personagem, morte/reset e progressão de fase.
+
+
+## 2026-12-25 — Hybrid: intro disparava antes de Press Start
+
+- **Bug reportado pelo usuário no Eden:** algumas cenas da intro que deveriam ocorrer depois de `NEW GAME` eram exibidas antes de `PRESS START`, na linha SNES-first/Hybrid (PR #63). Não atribuir este comportamento à linha LVM2 ou à engine SNESRecomp.
+- **Causa identificada no código:** `request_opening()` era chamado nas três transições automáticas/botão/joystick que levam de logos a `STATE_TITLE`; a função escolhe FMV DOS ou cutscene SNES conforme o perfil e portanto disparava o conteúdo de abertura ao entrar na tela de título.
+- **Correção aplicada no head `3d7b55cd`:** removidas as chamadas durante a entrada no título. A abertura é solicitada nos dois handlers de seleção `NEW GAME` (teclado e joystick), mantendo os atalhos V/S de debug na tela de título. Fluxo esperado agora: logos → Press Start → menu → New Game → abertura escolhida pelo perfil → gameplay.
+- **Validação:** alteração ainda aguardando CI devkitA64 e suítes host no head corrigido; requer reteste local no Eden após build. PR #63 segue draft e sem merge.
