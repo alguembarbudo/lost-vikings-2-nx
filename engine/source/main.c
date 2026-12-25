@@ -2902,9 +2902,7 @@ int main(int argc, char *argv[])
                         set_state(STATE_LOGO_B);
                     else {
                         g_title_start = 0;
-                        set_state(STATE_TITLE);
-                        request_opening(&want_movie, &want_snes_intro);
-                    }
+                        set_state(STATE_TITLE);                    }
                     break;
                 }
                 if (g_state == STATE_TITLE) {
@@ -2930,6 +2928,7 @@ int main(int argc, char *argv[])
                     } else if (sym == SDLK_RETURN || sym == SDLK_SPACE || sym == SDLK_a) {
                         if (g_menu == 0) {
                             set_state(STATE_GAME);
+                            request_opening(&want_movie, &want_snes_intro);
                             reload = 1;
                         }
                     } else if (sym == SDLK_ESCAPE || sym == SDLK_b) {
@@ -3011,9 +3010,7 @@ int main(int argc, char *argv[])
                                 set_state(STATE_LOGO_B);
                             else {
                                 g_title_start = 0;
-                                set_state(STATE_TITLE);
-                                request_opening(&want_movie, &want_snes_intro);
-                            }
+                                set_state(STATE_TITLE);                            }
                         }
                         break;
                     }
@@ -3036,6 +3033,7 @@ int main(int argc, char *argv[])
                         } else if (b == 0 || b == 10 || b == 9) { /* A / Start / ZR (OK) */
                             if (g_menu == 0) {
                                 set_state(STATE_GAME);
+                                request_opening(&want_movie, &want_snes_intro);
                                 reload = 1;
                             }
                         } else if (b == 1) { /* (B): volta */
@@ -3107,9 +3105,7 @@ int main(int argc, char *argv[])
                 set_state(STATE_LOGO_B);
             else {
                 g_title_start = 0;
-                set_state(STATE_TITLE);
-                request_opening(&want_movie, &want_snes_intro);
-            }
+                set_state(STATE_TITLE);            }
         }
         if (g_fade_start && SDL_GetTicks() - g_fade_start >= 500) {
             g_fade_start = 0;
