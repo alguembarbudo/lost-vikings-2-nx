@@ -80,7 +80,44 @@ do motor, isoladamente, não demonstra quais flags foram usados na geração de
 O próximo vetor de otimização é aumentar a cobertura AOT do código guest para
 reduzir o trabalho do interpretador, em vez de aplicar `-O3` globalmente.
 
+## Telemetria de desempenho e trace PPU
+
+O trace detalhado dos registradores PPU é **opt-in**:
+- padrão: `RT_PPU_TRACE=0`, sem leituras/comparações e gravações do trace no loop;
+- diagnóstico curto: recompilar o objeto externo `snes_runtime.o` com
+  `-DRT_PPU_TRACE=1`; por padrão, isso registra mudanças de modo/mapa sem
+  escrever uma linha a cada alteração de scroll;
+- diagnóstico de scroll: adicionar também `-DRT_PPU_TRACE_SCROLL=1`, somente
+  para capturas curtas; scroll contínuo pode gerar escrita no SD a cada quadro;
+- não usar trace PPU/scroll ligado para medir FPS.
+
+A telemetria leve de desempenho fica ligada por padrão
+(`RT_PERF_TRACE=1`) e grava uma linha por 120 quadros com médias por quadro:
+- `run_frame`: execução recompilada do jogo;
+- `ppu_trace`: custo do trace detalhado (zero com trace desligado);
+- `draw_ppu`: composição/desenho da PPU;
+- `present`: upload da textura e apresentação SDL;
+- `loop`: tempo total do loop, incluindo eventos/input;
+- `fps`: taxa efetiva da janela medida.
+- a cada intervalo, uma linha `guest` mostra percentuais dos ciclos
+  modelados da S-CPU atribuídos ao interpretador, código compilado/AOT e
+  idle/replay, além de instruções interpretadas, tier-downs e ciclos do SA-1.
+  São percentuais de ciclos modelados do SNES, não tempo de CPU do Switch;
+  os tempos reais do host vêm de `perf[]` (`run_frame`, `draw_ppu`,
+  `present`, `loop`, `fps`). A leitura usa contadores sempre ativos do
+  SNESRecomp, sem profiling por opcode nem arquivos de coverage.
+
+As flags são aplicadas ao compilar o objeto externo `snes_runtime.c`, não
+ao Makefile da engine. Para benchmark limpo, manter `RT_PPU_TRACE=0`;
+`RT_PERF_TRACE=0` remove até a amostragem por contador de alta resolução.
+
 ## Estado da expansão widescreen
+
+A saída 342x224 (43 px extras por lado) é o padrão dos builds atuais.
+O define legado `RT_SNES_NATIVE_256` é ignorado para evitar que receitas antigas
+desativem silenciosamente a expansão. O modo 256x224 só pode ser selecionado
+deliberadamente com `-DRT_SNES_FORCE_NATIVE_256=1`; não usar essa opção no NRO
+destinado ao Eden quando o objetivo for widescreen.
 
 O runtime não aplica mais Repeat/Mirror global em BG2. A política anterior
 (`wsLayerRepeat = 0x02`) substituía a amostragem natural do tilemap nas

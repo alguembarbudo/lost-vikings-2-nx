@@ -15,6 +15,7 @@
 
 #include <SDL.h>
 #include <switch.h>
+#include "snes_runtime_config.h"
 
 #include "common_cpu_infra.h"
 #include "cpu.h"
@@ -31,23 +32,6 @@
 
 #define RT_ROM_PATH "sdmc:/switch/lost-vikings-2-nx/roms/LostVikings2.sfc"
 #define RT_LOG_PATH "sdmc:/switch/lost-vikings-2-nx/snes_runtime.log"
-/*
- * Widescreen SNES output follows SNESRecomp's native wide-frame geometry:
- * 256 * 4/3, rounded to an even width = 342 pixels (43 extra per side).
- * Build with -DRT_SNES_NATIVE_256=1 to retain the original 256x224 mode.
- */
-#ifdef RT_SNES_NATIVE_256
-#define RT_FRAME_W 256
-#define RT_EXTRA_SPACE 0
-#else
-#define RT_FRAME_W 342
-#define RT_EXTRA_SPACE 43
-#endif
-#ifndef RT_WIDESCREEN_LAYER_MASK
-/* Diagnostic builds: 0x01=BG1, 0x02=BG2, 0x03=BG1+BG2. */
-#define RT_WIDESCREEN_LAYER_MASK 0x03
-#endif
-#define RT_FRAME_H 224
 #define RT_FRAME_PITCH (RT_FRAME_W * (int)sizeof(uint32_t))
 #define RT_FRAME_BYTES (RT_FRAME_W * RT_FRAME_H * (int)sizeof(uint32_t))
 
@@ -129,12 +113,16 @@ static void rt_destroy_texture(void)
  * register values exposed by Ppu; log only transitions to keep SD I/O low.
  * BGxSC raw bytes encode tilemap base (bits 2..7) and size (bits 0..1).
  */
+#if RT_PPU_TRACE
 static void rt_log_ppu_state(unsigned frame, const char *phase)
 {
     static int initialized;
     static uint8_t last_mode, last_mosaic, last_setini, last_obsel;
     static uint8_t last_bgsc[4], last_main, last_sub;
-    static uint16_t last_bgtiles, last_hscroll[4], last_vscroll[4];
+    static uint16_t last_bgtiles;
+#if RT_PPU_TRACE_SCROLL
+    static uint16_t last_hscroll[4], last_vscroll[4];
+#endif
     unsigned i;
     int changed = !initialized;
 
@@ -149,9 +137,12 @@ static void rt_log_ppu_state(unsigned frame, const char *phase)
                   last_main != g_ppu->screenEnabled[0] ||
                   last_sub != g_ppu->screenEnabled[1];
         for (i = 0; i < 4; i++) {
-            if (last_bgsc[i] != g_ppu->bgXsc[i] ||
-                last_hscroll[i] != g_ppu->hScroll[i] ||
-                last_vscroll[i] != g_ppu->vScroll[i]) {
+            if (last_bgsc[i] != g_ppu->bgXsc[i]
+#if RT_PPU_TRACE_SCROLL
+                || last_hscroll[i] != g_ppu->hScroll[i]
+                || last_vscroll[i] != g_ppu->vScroll[i]
+#endif
+               ) {
                 changed = 1;
                 break;
             }
@@ -205,12 +196,16 @@ static void rt_log_ppu_state(unsigned frame, const char *phase)
     last_bgtiles = g_ppu->bgTileAdr;
     for (i = 0; i < 4; i++) {
         last_bgsc[i] = g_ppu->bgXsc[i];
+#if RT_PPU_TRACE_SCROLL
         last_hscroll[i] = g_ppu->hScroll[i];
         last_vscroll[i] = g_ppu->vScroll[i];
+#endif
     }
     last_main = g_ppu->screenEnabled[0];
     last_sub = g_ppu->screenEnabled[1];
 }
+
+#endif /* RT_PPU_TRACE */
 
 int snes_runtime_requested(void)
 {
@@ -233,6 +228,17 @@ int snes_runtime_run(SDL_Renderer *renderer)
     int verdict;
     Snes *snes;
     unsigned frames = 0;
+#if RT_PERF_TRACE
+    Uint64 perf_freq = SDL_GetPerformanceFrequency();
+    Uint64 perf_run_ticks = 0;
+    Uint64 perf_ppu_trace_ticks = 0;
+    Uint64 perf_draw_ticks = 0;
+    Uint64 perf_present_ticks = 0;
+    Uint64 perf_total_ticks = 0;
+    InterpExecutionShare perf_share_prev;
+    int perf_share_prev_valid = 0;
+    long perf_tier_hits_prev = 0;
+#endif
 
     g_audio_calls = 0;
     g_audio_nonzero = 0;
@@ -250,6 +256,8 @@ int snes_runtime_run(SDL_Renderer *renderer)
            RT_EXTRA_SPACE);
     rt_log("widescreen: BG layer mask=0x%02X (compile-time selectable)",
            (unsigned)RT_WIDESCREEN_LAYER_MASK);
+    rt_log("telemetry: ppu_trace=%d ppu_trace_scroll=%d perf_trace=%d interval=%d",
+           RT_PPU_TRACE, RT_PPU_TRACE_SCROLL, RT_PERF_TRACE, RT_PERF_INTERVAL);
     s_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                                  SDL_TEXTUREACCESS_STREAMING, RT_FRAME_W, RT_FRAME_H);
     if (!s_texture) {
@@ -343,6 +351,12 @@ int snes_runtime_run(SDL_Renderer *renderer)
     }
 
 
+#if RT_PERF_TRACE
+    InterpExecutionShareGet(&perf_share_prev);
+    perf_share_prev_valid = 1;
+    perf_tier_hits_prev = interp_tier_hit_count();
+#endif
+
     SDL_Joystick *joy = SDL_JoystickOpen(0);
 #ifdef LV2_WITH_RUST_OVERLAY
     uint16_t previous_mask = 0;
@@ -353,6 +367,10 @@ int snes_runtime_run(SDL_Renderer *renderer)
         SDL_Event ev;
         int quit = 0;
         uint16_t mask = 0;
+#if RT_PERF_TRACE
+        Uint64 perf_frame_start = SDL_GetPerformanceCounter();
+        Uint64 perf_stage_start = 0;
+#endif
 
         while (SDL_PollEvent(&ev)) {
             if (ev.type == SDL_QUIT)
@@ -413,7 +431,13 @@ int snes_runtime_run(SDL_Renderer *renderer)
          */
         if (RT_EXTRA_SPACE > 0)
             PpuSetWidescreenLayerMask(g_ppu, RT_WIDESCREEN_LAYER_MASK);
+#if RT_PERF_TRACE
+        perf_stage_start = SDL_GetPerformanceCounter();
+#endif
         kGameInfo.run_frame();
+#if RT_PERF_TRACE
+        perf_run_ticks += SDL_GetPerformanceCounter() - perf_stage_start;
+#endif
 
         /*
          * The captured cemetery scene uses two 8x8 Mode-1 world planes:
@@ -444,10 +468,27 @@ int snes_runtime_run(SDL_Renderer *renderer)
                     g_ppu, 1, 0, RT_FRAME_H, 1, 0, 512);
         }
 
+#if RT_PPU_TRACE
+#if RT_PERF_TRACE
+        perf_stage_start = SDL_GetPerformanceCounter();
+#endif
         rt_log_ppu_state(frames, "after");
+#if RT_PERF_TRACE
+        perf_ppu_trace_ticks += SDL_GetPerformanceCounter() - perf_stage_start;
+#endif
+#endif
+#if RT_PERF_TRACE
+        perf_stage_start = SDL_GetPerformanceCounter();
+#endif
         kGameInfo.draw_ppu_frame();
+#if RT_PERF_TRACE
+        perf_draw_ticks += SDL_GetPerformanceCounter() - perf_stage_start;
+#endif
 #ifdef LV2_WITH_RUST_OVERLAY
         }
+#endif
+#if RT_PERF_TRACE
+        perf_stage_start = SDL_GetPerformanceCounter();
 #endif
         SDL_UpdateTexture(s_texture, NULL, s_pixels, RT_FRAME_PITCH);
         SDL_RenderClear(renderer);
@@ -475,8 +516,67 @@ int snes_runtime_run(SDL_Renderer *renderer)
         lv2_overlay_draw(renderer, &s_overlay);
 #endif
         SDL_RenderPresent(renderer);
+#if RT_PERF_TRACE
+        perf_present_ticks += SDL_GetPerformanceCounter() - perf_stage_start;
+        perf_total_ticks += SDL_GetPerformanceCounter() - perf_frame_start;
+#endif
         frames++;
-        if (frames % 120 == 0) {
+        if (frames % RT_PERF_INTERVAL == 0) {
+#if RT_PERF_TRACE
+            if (perf_freq > 0 && perf_total_ticks > 0) {
+                const double interval = (double)RT_PERF_INTERVAL;
+                rt_log("perf[%u]: run_frame=%.2fms ppu_trace=%.2fms draw_ppu=%.2fms "
+                       "present=%.2fms loop=%.2fms fps=%.1f",
+                       frames,
+                       (double)perf_run_ticks * 1000.0 / (double)perf_freq / interval,
+                       (double)perf_ppu_trace_ticks * 1000.0 / (double)perf_freq / interval,
+                       (double)perf_draw_ticks * 1000.0 / (double)perf_freq / interval,
+                       (double)perf_present_ticks * 1000.0 / (double)perf_freq / interval,
+                       (double)perf_total_ticks * 1000.0 / (double)perf_freq / interval,
+                       interval * (double)perf_freq / (double)perf_total_ticks);
+            }
+            {
+                InterpExecutionShare current;
+                InterpExecutionShareGet(&current);
+                if (perf_share_prev_valid) {
+                    uint64_t interp_delta = current.interp_cycles >= perf_share_prev.interp_cycles
+                        ? current.interp_cycles - perf_share_prev.interp_cycles : current.interp_cycles;
+                    uint64_t aot_delta = current.native_cycles >= perf_share_prev.native_cycles
+                        ? current.native_cycles - perf_share_prev.native_cycles : current.native_cycles;
+                    uint64_t idle_delta = current.scpu_replayed_cycles >= perf_share_prev.scpu_replayed_cycles
+                        ? current.scpu_replayed_cycles - perf_share_prev.scpu_replayed_cycles
+                        : current.scpu_replayed_cycles;
+                    uint64_t total_delta = interp_delta + aot_delta + idle_delta;
+                    long tier_hits = interp_tier_hit_count();
+                    long tier_delta = tier_hits >= perf_tier_hits_prev
+                        ? tier_hits - perf_tier_hits_prev : tier_hits;
+                    double interp_pct = total_delta
+                        ? 100.0 * (double)interp_delta / (double)total_delta : 0.0;
+                    double aot_pct = total_delta
+                        ? 100.0 * (double)aot_delta / (double)total_delta : 0.0;
+                    double idle_pct = total_delta
+                        ? 100.0 * (double)idle_delta / (double)total_delta : 0.0;
+                    rt_log("guest[%u]: interp_guest=%.1f%% aot_guest=%.1f%% idle_guest=%.1f%% "
+                           "interp_insns=+%llu tier_downs=+%ld sa1_interp_cycles=+%llu",
+                           frames, interp_pct, aot_pct, idle_pct,
+                           (unsigned long long)(current.interp_insns >= perf_share_prev.interp_insns
+                               ? current.interp_insns - perf_share_prev.interp_insns
+                               : current.interp_insns),
+                           tier_delta,
+                           (unsigned long long)(current.sa1_interp_cycles >= perf_share_prev.sa1_interp_cycles
+                               ? current.sa1_interp_cycles - perf_share_prev.sa1_interp_cycles
+                               : current.sa1_interp_cycles));
+                    perf_tier_hits_prev = tier_hits;
+                }
+                perf_share_prev = current;
+                perf_share_prev_valid = 1;
+            }
+            perf_run_ticks = 0;
+            perf_ppu_trace_ticks = 0;
+            perf_draw_ticks = 0;
+            perf_present_ticks = 0;
+            perf_total_ticks = 0;
+#endif
             char stats[192];
             unsigned audio_calls, audio_nonzero, audio_frames, audio_peak;
             extern int RtlAudioDeliveryStatsJson(char *out, size_t capacity);

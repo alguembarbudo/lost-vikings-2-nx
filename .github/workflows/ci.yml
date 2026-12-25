@@ -17,6 +17,21 @@ jobs:
             -Iengine/source engine/source/physics.c tests/test_physics.c \
             -o /tmp/lv2-physics-test
           /tmp/lv2-physics-test
+      - name: Validate SNESRecomp runtime build defaults
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -Iengine/runtime tests/test_snes_runtime_config.c \
+            -o /tmp/lv2-snes-config-default
+          /tmp/lv2-snes-config-default
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -Iengine/runtime -DRT_SNES_NATIVE_256=1 \
+            tests/test_snes_runtime_config.c -o /tmp/lv2-snes-config-legacy
+          /tmp/lv2-snes-config-legacy
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -Iengine/runtime -DRT_SNES_FORCE_NATIVE_256=1 \
+            -DTEST_EXPECT_NATIVE=1 tests/test_snes_runtime_config.c \
+            -o /tmp/lv2-snes-config-native
+          /tmp/lv2-snes-config-native
 
   python-tools:
     runs-on: ${{ matrix.os }}
