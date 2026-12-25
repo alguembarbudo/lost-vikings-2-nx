@@ -185,3 +185,12 @@
 - Pacote local gerado: `lv2_hybrid_widescreen_parallax_prototype_v2.zip`; poster `widescreen_wave_poster_v2.png`; vídeo `foam_wave_loop_v2.mp4`.
 - **Limites:** parâmetros de onda/espuma ainda são artísticos; não foram medidos dos frames originais. A borda inferior do casco precisa de inspeção visual fina. Nada foi integrado ao runtime LV2 ou incluído em NRO. A abertura original 4:3 permanece intocada.
 - Issue #64 atualizada com o conteúdo da revisão v2 e os gates restantes.
+
+
+## 2026-12-25 — Bandeira viking animada para referência Hybrid Widescreen
+
+- Criada uma animação em loop da bandeira vermelha com emblema de elmo/cornos no topo do mastro, usando a imagem widescreen aprovada como base.
+- A deformação afeta somente o tecido: a origem permanece presa ao mastro; o pano ondula progressivamente em direção à ponta livre. Mastro, gávea, navio, água e fundo permanecem estáticos nesta prévia para isolar e avaliar o movimento da bandeira.
+- Exportações locais: `viking_banner_flutter.gif` (20 quadros, 10 FPS, loop de 2 s), `viking_banner_flutter.mp4` e `viking_banner_rgba.png` (recorte transparente do tecido para futura integração).
+- **Proveniência/limite:** animação procedural aplicada à imagem estática aprovada; não foi extraída de frames do jogo original. O movimento é uma proposta artística, ainda sujeito à aprovação visual e integração no renderer da engine LV2.
+- **Estado:** asset de referência animado criado; não integrado ao runtime, não incluído em NRO e sem relação com SNESRecomp.
