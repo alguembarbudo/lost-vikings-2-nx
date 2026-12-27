@@ -287,3 +287,10 @@
 - Mantidos os contratos existentes: navio 10 px/2600 ms, bandeira 8 quadros/160 ms, oceano e espuma 24 px/s com a mesma fase, áudio da faixa `intro.vb` e fallback VBV1 quando faltarem assets.
 - Validação do head `ad7e9466b410d03be1de74afa014c7fd781d35ba`: build devkitA64 **success** no run [#52179146106](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52179146106), artefato NRO #18004945140; Tools/format checks **7/7 success** no push [#52179146221](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52179146221) e **7/7 success** no pull_request [#52179152123](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52179152123).
 - PR #66 permanece draft porque a evidência de Eden disponível confirma apenas a imagem e o áudio; bobbing, bandeira animada, espuma e transição final ainda precisam de confirmação por vídeo. Não marcar validação visual como concluída.
+
+
+### Organização da cadeia Hybrid para revisão — 2026-12-27
+
+- PR #63 (correção da ordem de abertura e robustez do runtime) e PR #65 (helper de movimento vertical) foram retiradas de draft e marcadas **ready for review**, após revisão do diff e confirmação dos checks/builds existentes.
+- PR #66 permanece draft apenas pelo gate de vídeo no Eden: confirmar bobbing vertical, bandeira animada, ondas/espuma e transição completa. Build devkitA64 e host CI estão aprovados; isso não substitui a validação visual.
+- Dependência preservada: #60 → #63 → #65 → #66. Nenhum merge foi realizado e `main` permanece intocada.
