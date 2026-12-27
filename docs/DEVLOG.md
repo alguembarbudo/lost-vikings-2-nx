@@ -374,3 +374,18 @@
 - Escopo separado da #62: Claude continua responsável por física/proximidade, `LevelInfo`/texturas, `movie_audio_start()` e parser LVM2. Este commit altera apenas `load_audio()` e `play_music()` dentre as funções de áudio.
 - Head da #66 `a4007bae41693d1b21c928aaae14a9a51fa5708b`: build devkitA64 **success** (run [#52182213237](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52182213237), artefato #18004478729); Tools/format **7/7 success** no push [#52182213263](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52182213263) e **7/7 success** no pull_request [#52182218967](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52182218967).
 - Esses checks não são um teste de estresse dedicado à troca de buffer em runtime. Adicionar/rodar o harness SDL de falhas/concorrência segue recomendado quando a branch/bundle do Claude estiver publicada e os harnesses compartilhados puderem ser consolidados.
+
+## 2026-12-27 — Consolidação dos commits LVM2 de Claude na cadeia Hybrid
+
+- Integrado na branch `ci/hybrid-layered-opening-renderer`, commit `21793703bbdaf3f1f2f933eecf5e6d159cf11cb9`, o trabalho publicado pelo Claude em `bc2c7f9`.
+- Trazidos `engine/source/lvm2_format.c/.h` e parser completo com validações de cabeçalho, overflow de tamanhos, paleta, truncamento de tiles, tabela de objetos e dados excedentes.
+- `build_level_texture()` foi substituída pela implementação que consome `Lv2Lvm2View`; textura, pixels, atributos e objetos são liberados corretamente quando qualquer etapa falha. Os dados de `LevelInfo` só são publicados após todas as alocações.
+- `load_level()` zera `LevelInfo` antes de tentar carregar; `entities_from_level()` reinicia `g_near_box`, evitando índice da fase anterior.
+- `movie_audio_start()` agora valida o comprimento fonte e o produto `len * len_mult`, trata erros de `SDL_BuildAudioCVT/SDL_ConvertAudio`, e publica o PCM com o dispositivo bloqueado.
+- Mantida a implementação de distância segura já presente na linha Hybrid; ampliados os casos de teste para extremos INT_MIN/INT_MAX e limites de proximidade/deduplicação.
+- Incorporados `tests/test_lvm2_format.c`, `tests/test_runtime_faults.c`, `tests/run_runtime_faults.sh` e stub de Switch. O runner foi ajustado para linkar `presentation.c`, `opening_scene.c` e `opening_motion.c`, exercitando a configuração Hybrid completa.
+- CI passa a executar parser em configuração nativa e teto de alocação de 32 bits, além do runtime fault harness com SDL2 + ASan/UBSan.
+- PR #59 está consolidada: a workflow Switch já existia na cadeia Hybrid, com nome de artefato específico; as correções de `SDL_strlcpy/SDL_strlcat` e limpeza de variáveis já estavam no `main.c` Hybrid.
+- PR #62 está consolidada: todas as alterações A–D, parser e testes foram integrados na #66; as PRs #59 e #62 são fechadas como supersedidas para evitar duas linhas concorrentes do mesmo runtime.
+- Validação do head `21793703`: build devkitA64 **success** ([run #52185075346](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52185075346), NRO artefato #18004749059); Tools/format **9/9** no push [#52185075341](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52185075341) e **9/9** no pull_request [#52185081715](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52185081715); runtime faults **15/15**; parser LVM2 nativo e 32-bit success.
+- **Pendências de runtime continuam explícitas:** testar o NRO no Eden para LVM2 (troca de fase, contorno da caixa/info e intro/áudio), e obter vídeo da intro Hybrid em movimento. O CI não substitui esses testes.
