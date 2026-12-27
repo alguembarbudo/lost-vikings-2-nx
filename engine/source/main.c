@@ -1919,7 +1919,9 @@ static int play_hybrid_layered_opening(SDL_Renderer *renderer,
     LvOpeningScene scene;
     VbMovie audio_movie;
     Uint32 start, duration = 0;
-    Uint64 duration_sum = 0;
+    Uint64 video_duration_ms = 0;
+    Uint64 audio_duration_ms;
+    Uint64 duration_sum;
     int audio_open, was_paused, i;
 
     if (!lv_opening_scene_load(&scene, renderer, g_root))
@@ -1928,21 +1930,50 @@ static int play_hybrid_layered_opening(SDL_Renderer *renderer,
     SDL_memset(&audio_movie, 0, sizeof(audio_movie));
     audio_open = vb_open(&audio_movie, movie_path);
     if (!audio_open || !audio_movie.audio || !audio_movie.audio_size ||
-        audio_movie.rate == 0) {
+        audio_movie.rate == 0 || audio_movie.audio_bits != 8 ||
+        audio_movie.audio_size > (size_t)INT_MAX) {
         if (audio_open)
             vb_close(&audio_movie);
         lv_opening_scene_destroy(&scene);
         return 0;
     }
 
+    /*
+     * VBV1 duration is attached to blocks, not exclusively to video blocks.
+     * Sum every duration field, matching the extractor's file-level timing.
+     */
     for (i = 0; i < audio_movie.block_count; i++) {
-        if (audio_movie.blocks[i].video_len)
-            duration_sum += audio_movie.blocks[i].duration;
+        if (audio_movie.blocks[i].duration)
+            video_duration_ms += audio_movie.blocks[i].duration;
     }
+
+    /*
+     * The shipped DOS VBV1 soundtrack is 8-bit mono PCM. Its byte count and
+     * sample rate provide a second duration source if some video blocks omit
+     * duration metadata. Use the longer clock so neither picture nor audio is
+     * cut off early when the two metadata sources differ slightly.
+     */
+    audio_duration_ms =
+        ((Uint64)audio_movie.audio_size * 1000u) / audio_movie.rate;
+    duration_sum = video_duration_ms > audio_duration_ms
+                       ? video_duration_ms
+                       : audio_duration_ms;
+
+    if (video_duration_ms && audio_duration_ms &&
+        (video_duration_ms > audio_duration_ms
+             ? video_duration_ms - audio_duration_ms
+             : audio_duration_ms - video_duration_ms) > 250u) {
+        SDL_Log("Hybrid opening: duracao VBV1 diverge (video=%llu ms, audio=%llu ms)",
+                (unsigned long long)video_duration_ms,
+                (unsigned long long)audio_duration_ms);
+    }
+
     if (duration_sum == 0)
         duration_sum = 12000;
-    if (duration_sum > 60000)
+    if (duration_sum > 60000) {
+        SDL_Log("Hybrid opening: duracao limitada a 60000 ms");
         duration_sum = 60000;
+    }
     duration = (Uint32)duration_sum;
 
     was_paused = g_music_paused;
