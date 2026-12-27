@@ -462,6 +462,52 @@ static void case_load_audio_odd_pcm(void)
     SDL_Quit();
 }
 
+static void case_play_music_load_failure_preserves_track(void)
+{
+    Uint8 *old_pcm;
+    audio_init();
+    old_pcm = SDL_malloc(512);
+    CHECK(old_pcm != NULL);
+    if (!old_pcm) {
+        SDL_CloseAudioDevice(g_audio);
+        g_audio = 0;
+        SDL_Quit();
+        return;
+    }
+    SDL_memset(old_pcm, 0, 512);
+    g_track_count = 2;
+    snprintf(g_track_names[0], sizeof(g_track_names[0]), "current.wav");
+    snprintf(g_track_names[1], sizeof(g_track_names[1]), "broken.wav");
+    snprintf(g_root, sizeof(g_root), "/synthetic");
+    SDL_LockAudioDevice(g_audio);
+    g_music.pcm = old_pcm;
+    g_music.len = 512;
+    g_music.rate = g_audio_rate;
+    g_music_pos = 10;
+    g_music_index = 0;
+    g_music_paused = 1; /* Keep the cursor stable while the test checks it. */
+    SDL_UnlockAudioDevice(g_audio);
+
+    fake_wav_configure(AUDIO_U8, 11025, 128);
+    g_fake_wav_fail = 1;
+    play_music(1);
+
+    SDL_LockAudioDevice(g_audio);
+    CHECK(g_music.pcm == old_pcm && g_music.len == 512);
+    CHECK(g_music.rate == g_audio_rate && g_music_index == 0);
+    CHECK(g_music_pos == 10 && g_music_paused == 1);
+    SDL_UnlockAudioDevice(g_audio);
+
+    SDL_CloseAudioDevice(g_audio);
+    g_audio = 0;
+    g_audio_rate = 0;
+    SDL_free(old_pcm);
+    g_music.pcm = NULL;
+    g_music.len = 0;
+    g_music_pos = 0;
+    SDL_Quit();
+}
+
 /* Exercise the live callback while play_music() repeatedly swaps tracks. */
 static void case_play_music_swap_stress(void)
 {
@@ -608,6 +654,7 @@ int main(void)
         CASE(case_load_audio_missing), CASE(case_load_audio_bad_rate),
         CASE(case_load_audio_convert_fails), CASE(case_load_audio_alloc_fails),
         CASE(case_load_audio_oversize), CASE(case_load_audio_odd_pcm),
+        CASE(case_play_music_load_failure_preserves_track),
         CASE(case_play_music_swap_stress),
         CASE(case_main_loop)};
     int total = (int)(sizeof(cases) / sizeof(cases[0])), failed = 0, i;
