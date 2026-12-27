@@ -46,6 +46,20 @@ static void test_distance_squared_overflow(void)
     assert(lv_physics_distance_squared(65535, 65535) == UINT64_C(8589672450));
     assert(lv_physics_distance_squared(INT_MIN, 0) == (UINT64_C(1) << 62));
     assert(lv_physics_distance_squared(INT_MIN, INT_MIN) == (UINT64_C(1) << 63));
+    assert(lv_physics_distance_squared(0, INT_MIN) == (UINT64_C(1) << 62));
+    assert(lv_physics_distance_squared(INT_MAX, 0) ==
+           UINT64_C(4611686014132420609));
+    assert(lv_physics_distance_squared(INT_MAX, INT_MAX) ==
+           UINT64_C(9223372028264841218));
+    assert(lv_physics_distance_squared(INT_MIN, INT_MAX) ==
+           UINT64_C(9223372032559808513));
+    assert(lv_physics_distance_squared(-3, -4) == UINT64_C(25));
+    assert(lv_physics_distance_squared(-3, 4) == UINT64_C(25));
+    /* Runtime limits: interaction is < 1600, sprite stacking is < 16. */
+    assert(lv_physics_distance_squared(-39, 0) < UINT64_C(1600));
+    assert(lv_physics_distance_squared(-24, -32) == UINT64_C(1600));
+    assert(lv_physics_distance_squared(3, 2) < UINT64_C(16));
+    assert(lv_physics_distance_squared(0, -4) == UINT64_C(16));
 }
 
 int main(void)
