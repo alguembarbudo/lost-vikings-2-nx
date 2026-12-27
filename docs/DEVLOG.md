@@ -348,3 +348,12 @@
 - Dependências antigas foram marcadas como consolidadas: #42 absorvida na #63; #43 substituída pela #47; #44 absorvida na #66. A PR #29 não aponta mais essas PRs fechadas como trabalho pendente.
 - O timeout de 5 s permanece explicitamente provisório. A busca na Library não localizou ROM/captura de referência SNES para medir a duração real e o comportamento de avanço; nenhum novo tempo estimado foi introduzido.
 - PR #29 permanece draft até existir evidência da abertura SNES original em frames, incluindo a duração/navio/prisão, confirmação manual/automática e fades.
+
+
+### Emenda cíclica comum do oceano/espuma e validação — 2026-12-27
+
+- O conversor `prepare_hybrid_opening_assets.py` agora calcula a origem cíclica comum de menor descontinuidade para `ocean.png` e `foam.png`, gira as duas camadas pela mesma quantidade e retorna a origem; o CLI imprime o valor escolhido. Isso corrige a emenda vertical na textura de água sem desalinhá-la da espuma.
+- Teste host novo valida um seam conhecido (offset x=3) e verifica continuidade da borda para as duas camadas. Os asserts de transparência foram adaptados à rotação semântica.
+- Pacote SD v3 gerado para Eden: `lv2_hybrid_opening_assets_v3_sd.zip`; origem comum escolhida x=3. Verificação dos BMPs: ocean edge delta médio RGB 1,553 / 0 mismatch de alpha; foam 0 / 0. O offset relativo entre oceano e espuma foi preservado.
+- Head #66 `7886a698dd49adfcddea77411c95d1bd5703c5e9`: build devkitA64 **success** ([run #52181729919](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181729919), artefato NRO #18004572848); Tools/format **7/7 success** no push [#52181729908](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181729908) e no pull_request [#52181735160](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181735160).
+- A nova arte v3 ainda precisa ser copiada para o SD e vista em movimento no Eden. A PR #66 permanece draft até confirmar bobbing, bandeira, superfície/espuma e transição integral.
