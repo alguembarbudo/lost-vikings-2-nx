@@ -313,3 +313,12 @@
 - Validação final da #66: build devkitA64 **success** ([run #52180049357](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52180049357)), artefato NRO #18004895153; Tools/format **7/7 success** no push [#52180049372](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52180049372) e **7/7 success** no pull_request [#52180054892](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52180054892).
 - PRs #63, #65 estão ready for review; #66 continua draft por falta de vídeo que confirme bobbing, bandeira, água/espuma e transição no Eden. PR #29 continua draft até validar abertura SNES Original. PRs #42/#43 fechadas como supersedidas.
 - Nenhum merge em `main`; cadeia preservada para revisão em ordem.
+
+
+## 2026-12-27 — Sincronização da duração da abertura Hybrid com o VBV1
+
+- Corrigido o relógio de duração de `play_hybrid_layered_opening()`: antes somava apenas blocos que continham vídeo. Agora soma todos os campos `duration` presentes nos blocos VBV1, como faz o extrator `tools/dos_audio.py`.
+- Adicionada duração independente do PCM: `audio_size * 1000 / rate`, válida para o formato da FMV documentado no projeto (8-bit mono). A cena usa o maior valor entre o timeline dos blocos e a faixa PCM, impedindo corte prematuro se as duas metades divergirem.
+- Abertura em camadas agora rejeita cabeçalhos de áudio sem taxa, sem PCM, não 8-bit ou com tamanho maior que o limite suportado pela conversão para SDL; nesses casos mantém fallback ao player VBV1 existente.
+- Divergência entre duração de vídeo e PCM acima de 250 ms e clamp de 60 s são registrados no log para diagnóstico.
+- Head da PR #66: `bad6bca7fcd79f78134ca7ad9bc9d4edd6fb1bac`; CI host e devkitA64 em execução no momento deste registro. Não houve alteração de escopo nem nova PR.
