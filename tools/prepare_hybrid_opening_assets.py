@@ -37,9 +37,11 @@ def prepare_assets(input_dir: Path, output_dir: Path,
         with Image.open(path) as source:
             rgba = source.convert("RGBA")
             if name == "flag_strip":
-                if rgba.height % FLAG_FRAMES != 0:
+                if (rgba.height % FLAG_FRAMES != 0 or rgba.width > 512 or
+                        rgba.height // FLAG_FRAMES > 256):
                     raise ValueError(
-                        f"{path}: flag_strip.png must stack exactly eight equal-height frames vertically"
+                        f"{path}: flag_strip.png must be eight equal vertical frames, "
+                        "at most 512x256 pixels each"
                     )
                 expected_size = rgba.size  # Preserve the compact cropped banner dimensions.
             else:
