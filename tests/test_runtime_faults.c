@@ -11,6 +11,55 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+
+/* Synthetic WAV source for direct load_audio()/play_music() tests. */
+static int g_fake_wav_fail;
+static Uint32 g_fake_wav_reported_len;
+static size_t g_fake_wav_alloc_len;
+static SDL_AudioSpec g_fake_wav_spec;
+static int g_fake_wav_free_calls;
+
+static Uint8 *t_LoadWAV(const char *file, SDL_AudioSpec *spec,
+                        Uint8 **audio_buf, Uint32 *audio_len)
+{
+    size_t allocation = g_fake_wav_alloc_len ? g_fake_wav_alloc_len : 1;
+    (void)file;
+
+    if (g_fake_wav_fail) {
+        SDL_SetError("injected WAV load failure");
+        return NULL;
+    }
+
+    *spec = g_fake_wav_spec;
+    *audio_buf = SDL_malloc(allocation);
+    if (!*audio_buf) {
+        SDL_SetError("injected WAV source allocation failure");
+        return NULL;
+    }
+    SDL_memset(*audio_buf, 0x80, allocation);
+    *audio_len = g_fake_wav_reported_len;
+    return *audio_buf;
+}
+
+static void t_FreeWAV(Uint8 *buffer)
+{
+    g_fake_wav_free_calls++;
+    SDL_free(buffer);
+}
+
+static void fake_wav_configure(Uint16 format, int rate, Uint32 reported_len)
+{
+    SDL_zero(g_fake_wav_spec);
+    g_fake_wav_spec.freq = rate;
+    g_fake_wav_spec.format = format;
+    g_fake_wav_spec.channels = 1;
+    g_fake_wav_reported_len = reported_len;
+    g_fake_wav_alloc_len =
+        reported_len > 4096 || reported_len == 0 ? 64 : reported_len;
+    g_fake_wav_fail = 0;
+    g_fake_wav_free_calls = 0;
+}
+
 #define BIG_REQUEST ((size_t)64 * 1024 * 1024)
 
 static int g_fail_create, g_fail_update, g_fail_convert;
@@ -63,6 +112,9 @@ static int t_PollEvent(SDL_Event *ev)
     return g_script ? g_script(ev) : SDL_PollEvent(ev);
 }
 
+#undef SDL_LoadWAV
+#define SDL_LoadWAV t_LoadWAV
+#define SDL_FreeWAV t_FreeWAV
 #define SDL_CreateTexture t_CreateTexture
 #define SDL_DestroyTexture t_DestroyTexture
 #define SDL_UpdateTexture t_UpdateTexture
@@ -75,6 +127,8 @@ static int t_PollEvent(SDL_Event *ev)
 #define main lv2_app_main
 #include "../engine/source/main.c"
 #undef main
+#undef SDL_LoadWAV
+#undef SDL_FreeWAV
 #undef SDL_CreateTexture
 #undef SDL_DestroyTexture
 #undef SDL_UpdateTexture
@@ -288,6 +342,163 @@ static void case_audio_stress(void)
     audio_done();
 }
 
+/* ------------------------------------------------------------- load_audio */
+
+static void loader_init(void)
+{
+    if (SDL_Init(SDL_INIT_AUDIO) < 0) exit(2);
+}
+
+static void case_load_audio_passthrough(void)
+{
+    Uint8 *pcm = (Uint8 *)1;
+    Uint32 len = 123;
+    int rate = 123;
+    loader_init();
+    fake_wav_configure(AUDIO_S16SYS, 22050, 64);
+    CHECK(load_audio("synthetic.wav", &pcm, &len, &rate, 0));
+    CHECK(pcm && len == 64 && rate == 22050 && (len & 1u) == 0);
+    CHECK(g_fake_wav_free_calls == 1);
+    SDL_free(pcm);
+    SDL_Quit();
+}
+
+static void case_load_audio_convert_ok(void)
+{
+    Uint8 *pcm = NULL;
+    Uint32 len = 0;
+    int rate = 0;
+    loader_init();
+    fake_wav_configure(AUDIO_U8, 11025, 128);
+    CHECK(load_audio("synthetic.wav", &pcm, &len, &rate, 22050));
+    CHECK(pcm && len > 128 && (len & 1u) == 0 && rate == 22050);
+    CHECK(g_fake_wav_free_calls == 1);
+    SDL_free(pcm);
+    SDL_Quit();
+}
+
+static void case_load_audio_missing(void)
+{
+    Uint8 *pcm = (Uint8 *)1;
+    Uint32 len = 123;
+    int rate = 123;
+    loader_init();
+    fake_wav_configure(AUDIO_U8, 11025, 128);
+    g_fake_wav_fail = 1;
+    CHECK(!load_audio("missing.wav", &pcm, &len, &rate, 22050));
+    CHECK(!pcm && len == 0 && rate == 0);
+    CHECK(g_fake_wav_free_calls == 0);
+    SDL_Quit();
+}
+
+static void case_load_audio_bad_rate(void)
+{
+    Uint8 *pcm = NULL;
+    Uint32 len = 0;
+    int rate = 0;
+    loader_init();
+    fake_wav_configure(AUDIO_U8, 0, 128);
+    CHECK(!load_audio("bad-rate.wav", &pcm, &len, &rate, 0));
+    CHECK(!pcm && len == 0 && rate == 0);
+    CHECK(g_fake_wav_free_calls == 1);
+    SDL_Quit();
+}
+
+static void case_load_audio_convert_fails(void)
+{
+    Uint8 *pcm = NULL;
+    Uint32 len = 0;
+    int rate = 0;
+    loader_init();
+    fake_wav_configure(AUDIO_U8, 11025, 128);
+    g_fail_convert = 1;
+    CHECK(!load_audio("convert-fail.wav", &pcm, &len, &rate, 22050));
+    CHECK(!pcm && len == 0 && rate == 0);
+    CHECK(g_fake_wav_free_calls == 1);
+    g_fail_convert = 0;
+    SDL_Quit();
+}
+
+static void case_load_audio_alloc_fails(void)
+{
+    Uint8 *pcm = NULL;
+    Uint32 len = 0;
+    int rate = 0;
+    loader_init();
+    fake_wav_configure(AUDIO_U8, 11025, 128);
+    g_malloc_calls = 0;
+    g_fail_malloc_at = 1;
+    CHECK(!load_audio("alloc-fail.wav", &pcm, &len, &rate, 22050));
+    CHECK(!pcm && len == 0 && rate == 0);
+    CHECK(g_fake_wav_free_calls == 1);
+    g_fail_malloc_at = 0;
+    SDL_Quit();
+}
+
+static void case_load_audio_oversize(void)
+{
+    Uint8 *pcm = NULL;
+    Uint32 len = 0;
+    int rate = 0;
+    loader_init();
+    fake_wav_configure(AUDIO_U8, 11025, LV_AUDIO_MAX_BUFFER_BYTES + 1u);
+    g_malloc_calls = 0;
+    CHECK(!load_audio("oversize.wav", &pcm, &len, &rate, 22050));
+    CHECK(!pcm && len == 0 && rate == 0);
+    CHECK(g_malloc_calls == 0 && g_fake_wav_free_calls == 1);
+    SDL_Quit();
+}
+
+static void case_load_audio_odd_pcm(void)
+{
+    Uint8 *pcm = NULL;
+    Uint32 len = 0;
+    int rate = 0;
+    loader_init();
+    fake_wav_configure(AUDIO_S16SYS, 22050, 63);
+    CHECK(!load_audio("odd-pcm.wav", &pcm, &len, &rate, 0));
+    CHECK(!pcm && len == 0 && rate == 0);
+    CHECK(g_fake_wav_free_calls == 1);
+    SDL_Quit();
+}
+
+/* Exercise the live callback while play_music() repeatedly swaps tracks. */
+static void case_play_music_swap_stress(void)
+{
+    int i;
+    audio_init();
+    fake_wav_configure(AUDIO_U8, 11025, 256);
+    g_track_count = 2;
+    snprintf(g_track_names[0], sizeof(g_track_names[0]), "first.wav");
+    snprintf(g_track_names[1], sizeof(g_track_names[1]), "second.wav");
+    snprintf(g_root, sizeof(g_root), "/synthetic");
+    g_music.pcm = NULL;
+    g_music.len = 0;
+    g_music.rate = 0;
+    g_music_pos = 0;
+    g_music_index = -1;
+    g_music_paused = 1;
+
+    for (i = 0; i < 300; i++) {
+        play_music(i & 1);
+        if ((i % 20) == 0) SDL_Delay(2);
+    }
+
+    SDL_LockAudioDevice(g_audio);
+    CHECK(g_music.pcm && g_music.len > 0 && (g_music.len & 1u) == 0);
+    CHECK(g_music.rate == g_audio_rate && g_music_index == 1);
+    SDL_UnlockAudioDevice(g_audio);
+
+    SDL_CloseAudioDevice(g_audio);
+    g_audio = 0;
+    g_audio_rate = 0;
+    SDL_free(g_music.pcm);
+    g_music.pcm = NULL;
+    g_music.len = 0;
+    g_music_pos = 0;
+    SDL_Quit();
+}
+
 /* ------------------------------------- real main loop: proximity/reload */
 
 #define KEY_KIND 29, 32, 0
@@ -391,6 +602,11 @@ int main(void)
         CASE(case_audio_ok), CASE(case_audio_convert_fails),
         CASE(case_audio_alloc_fails), CASE(case_audio_bad_rate),
         CASE(case_audio_oversize), CASE(case_audio_stress),
+        CASE(case_load_audio_passthrough), CASE(case_load_audio_convert_ok),
+        CASE(case_load_audio_missing), CASE(case_load_audio_bad_rate),
+        CASE(case_load_audio_convert_fails), CASE(case_load_audio_alloc_fails),
+        CASE(case_load_audio_oversize), CASE(case_load_audio_odd_pcm),
+        CASE(case_play_music_swap_stress),
         CASE(case_main_loop)};
     int total = (int)(sizeof(cases) / sizeof(cases[0])), failed = 0, i;
 
