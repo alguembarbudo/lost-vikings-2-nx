@@ -76,8 +76,8 @@ def prepare_assets(input_dir: Path, output_dir: Path,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input_dir", type=Path, help="folder containing the six source PNG layers")
-    parser.add_argument("output_dir", type=Path, help="folder where the six BMPs are written")
+    parser.add_argument("input_dir", type=Path, help="folder containing the seven source PNG layers")
+    parser.add_argument("output_dir", type=Path, help="folder where the seven BMPs are written")
     parser.add_argument("--width", type=int, default=WIDTH)
     parser.add_argument("--height", type=int, default=HEIGHT)
     args = parser.parse_args()
