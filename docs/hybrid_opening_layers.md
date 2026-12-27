@@ -35,3 +35,12 @@ The ship layer must not contain the flag cloth, any water or foam below the hull
 The current amplitudes and scroll speeds are initial artistic defaults, not measurements of the original game. They must be calibrated against a correct capture of the original boat sequence before calling the opening faithful.
 
 This folder is optional. It does not change the SNES Original / Enhanced opening or any SNESRecomp runtime.
+
+
+## Movimento e calibração — defaults do pacote de referência
+
+- Navio: `lv_opening_ship_bob_offset()`, amplitude inicial 7 px e período 2600 ms. O offset se aplica ao layer completo do navio.
+- Bandeira: oito quadros compactos; troca a cada 160 ms, ancorada no mastro e deslocada verticalmente junto ao navio.
+- Nuvens: parallax inicial de 2 px/s (distantes) e 5 px/s (próximas).
+- Oceano e espuma: scroll comum inicial de 24 px/s para manter as cristas alinhadas à superfície. A espuma é fragmentada e pode cruzar a borda inferior do casco.
+- Os valores acima são defaults artísticos para teste, não métricas extraídas da sequência original.
