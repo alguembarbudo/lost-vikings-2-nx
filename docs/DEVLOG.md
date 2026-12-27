@@ -400,3 +400,11 @@
 - `runtime-faults-host`: **24/24 casos success** sob ASan/UBSan tanto no push [#52188758010](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52188758010) quanto no pull_request [#52188806468](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52188806468).
 - Tools/format: **9/9 jobs success** nos dois eventos. Build Nintendo Switch/devkitA64 **success** ([run #52188758051](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52188758051)); NRO #18008255295, 2,900,247 bytes, expiração 2027-01-10.
 - Limite da evidência: o stress usa o driver SDL dummy no host; não é uma prova formal sem data races nem substitui o smoke test do NRO integrado no Eden. A PR #66 continua dependendo da validação visual em movimento da abertura Hybrid.
+
+
+## 2026-12-27 — Auditoria de animação da espuma Hybrid (issue #64)
+
+- Revisada a integração atual de `opening_scene.c`: `foam.bmp` é um único frame de tela inteira e o runtime aplica a mesma translação horizontal de 24 px/s do oceano. A camada da espuma não recebe o bobbing vertical do navio e mantém seu registro relativo com o oceano.
+- Distinção necessária: há movimento horizontal da textura, mas a sequência temporal multi-frame de cristas descrita no protótipo v2 da issue #64 (48 quadros/24 fps) não está ligada ao runtime. Não marcar a animação de forma das cristas como concluída.
+- O diagnóstico foi registrado na issue #64 e na descrição da PR #66. A conclusão requer formato compacto multi-frame com âncora/dimensões/taxa explícitas, testes host de avanço/loop dos quadros e vídeo de validação no Eden; a comparação com a captura original continua necessária para separar medidas reais dos defaults artísticos.
+- Respeitada a diretriz de não abrir nova PR de abertura enquanto a cadeia #63 → #65 → #66 estiver aguardando validação visual.
