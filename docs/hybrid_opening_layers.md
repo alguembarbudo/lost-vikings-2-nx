@@ -39,7 +39,7 @@ This folder is optional. It does not change the SNES Original / Enhanced opening
 
 ## Movimento e calibração — defaults do pacote de referência
 
-- Navio: `lv_opening_ship_bob_offset()`, amplitude inicial 7 px e período 2600 ms. O offset se aplica ao layer completo do navio.
+- Navio: `lv_opening_ship_bob_offset()`, amplitude inicial 10 px e período 2600 ms. O offset se aplica ao layer completo do navio.
 - Bandeira: oito quadros compactos; troca a cada 160 ms, ancorada no mastro e deslocada verticalmente junto ao navio.
 - Nuvens: parallax inicial de 2 px/s (distantes) e 5 px/s (próximas).
 - Oceano e espuma: scroll comum inicial de 24 px/s para manter as cristas alinhadas à superfície. A espuma é fragmentada e pode cruzar a borda inferior do casco.
