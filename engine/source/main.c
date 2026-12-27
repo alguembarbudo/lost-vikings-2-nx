@@ -29,6 +29,7 @@
 #include "physics.h"
 #include "abilities.h"
 #include "presentation.h"
+#include "opening_scene.h"
 
 #define SCREEN_W 1280
 #define SCREEN_H 720
@@ -1907,6 +1908,93 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
     vb_close(&movie);
 }
 
+/*
+ * Play the optional Hybrid scene as independent SDL layers. If its assets are
+ * not installed, report failure so the caller can fall back to the original
+ * VBV1 movie without changing the established opening path.
+ */
+static int play_hybrid_layered_opening(SDL_Renderer *renderer,
+                                       const char *movie_path)
+{
+    LvOpeningScene scene;
+    VbMovie audio_movie;
+    Uint32 start, duration = 0;
+    Uint64 duration_sum = 0;
+    int audio_open, was_paused, i;
+
+    if (!lv_opening_scene_load(&scene, renderer, g_root))
+        return 0;
+
+    SDL_memset(&audio_movie, 0, sizeof(audio_movie));
+    audio_open = vb_open(&audio_movie, movie_path);
+    if (!audio_open || !audio_movie.audio || !audio_movie.audio_size ||
+        audio_movie.rate == 0) {
+        if (audio_open)
+            vb_close(&audio_movie);
+        lv_opening_scene_destroy(&scene);
+        return 0;
+    }
+
+    for (i = 0; i < audio_movie.block_count; i++) {
+        if (audio_movie.blocks[i].video_len)
+            duration_sum += audio_movie.blocks[i].duration;
+    }
+    if (duration_sum == 0)
+        duration_sum = 12000;
+    if (duration_sum > 60000)
+        duration_sum = 60000;
+    duration = (Uint32)duration_sum;
+
+    was_paused = g_music_paused;
+    g_music_paused = 1;
+    if (g_audio) {
+        for (i = 0; i < MAX_VOICES; i++)
+            g_voices[i].active = 0;
+    }
+    movie_audio_start(audio_movie.audio, audio_movie.audio_size,
+                      audio_movie.rate);
+
+    SDL_Log("Hybrid opening: cena em camadas iniciada (%u ms)", duration);
+    start = SDL_GetTicks();
+    while ((Uint32)(SDL_GetTicks() - start) < duration) {
+        SDL_Event ev;
+        int skip = 0;
+
+        while (SDL_PollEvent(&ev)) {
+            if (ev.type == SDL_QUIT) {
+                SDL_PushEvent(&ev);
+                skip = 1;
+                break;
+            }
+            if (ev.type == SDL_KEYDOWN &&
+                (ev.key.keysym.sym == SDLK_ESCAPE ||
+                 ev.key.keysym.sym == SDLK_RETURN ||
+                 ev.key.keysym.sym == SDLK_SPACE)) {
+                skip = 1;
+                break;
+            }
+            if (ev.type == SDL_JOYBUTTONDOWN && ev.jbutton.which == 0 &&
+                (ev.jbutton.button == 1 || ev.jbutton.button == 10)) {
+                skip = 1;
+                break;
+            }
+        }
+        if (skip)
+            break;
+
+        lv_opening_scene_render(renderer, &scene, SDL_GetTicks() - start);
+        SDL_RenderPresent(renderer);
+        SDL_Delay(16);
+    }
+
+    movie_audio_stop();
+    g_music_paused = was_paused;
+    vb_close(&audio_movie);
+    lv_opening_scene_destroy(&scene);
+    SDL_Log("Hybrid opening: cena em camadas encerrada");
+    return 1;
+}
+
 /* ------------------------------------------------------------------- overlay */
 
 enum { OVL_NONE, OVL_RESUME, OVL_MUSIC, OVL_PREV, OVL_NEXT, OVL_PAUSEOPT, OVL_BAR, OVL_PROFILE, OVL_DOS_VISUALS, OVL_SCALE, OVL_DEFAULTS, OVL_QUIT };
@@ -3116,8 +3204,13 @@ int main(int argc, char *argv[])
             play_snes_intro(renderer);
         if (want_movie) {
             char path[512];
+            int layered_played = 0;
             snprintf(path, sizeof(path), "%s/assets/fmv/intro.vb", g_root);
-            play_movie(renderer, path);
+            if (g_presentation.profile == LV_PRESENTATION_HYBRID_3D &&
+                g_presentation.dos_visuals_enabled)
+                layered_played = play_hybrid_layered_opening(renderer, path);
+            if (!layered_played)
+                play_movie(renderer, path);
             if (movie_then_game) {
                 g_state = STATE_GAME;
                 reload = 1;
