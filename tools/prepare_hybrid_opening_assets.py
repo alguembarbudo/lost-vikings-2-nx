@@ -55,7 +55,7 @@ def prepare_assets(input_dir: Path, output_dir: Path,
             out_pixels = output.load()
 
             for y in range(expected_size[1]):
-                for x in range(width):
+                for x in range(expected_size[0]):
                     red, green, blue, alpha = pixels[x, y]
                     if has_alpha:
                         if alpha == 0:
