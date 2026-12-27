@@ -181,18 +181,16 @@ void lv_opening_scene_render(SDL_Renderer *renderer,
         SDL_Rect flag_src;
         SDL_Rect flag_dst;
         int frame = (int)((elapsed_ms / 100u) % LV_OPENING_FLAG_FRAMES);
-        int sx = output_w / LV_OPENING_SCREEN_W;
-        int sy = output_h / LV_OPENING_SCREEN_H;
 
         SDL_RenderCopy(renderer, scene->ship, NULL, &ship_dst);
         flag_src.x = 0;
         flag_src.y = frame * scene->flag_frame_h;
         flag_src.w = scene->flag_w;
         flag_src.h = scene->flag_frame_h;
-        flag_dst.x = LV_OPENING_FLAG_X * sx;
-        flag_dst.y = bob + LV_OPENING_FLAG_Y * sy;
-        flag_dst.w = scene->flag_w * sx;
-        flag_dst.h = scene->flag_frame_h * sy;
+        flag_dst.x = (LV_OPENING_FLAG_X * output_w) / LV_OPENING_SCREEN_W;
+        flag_dst.y = bob + (LV_OPENING_FLAG_Y * output_h) / LV_OPENING_SCREEN_H;
+        flag_dst.w = (scene->flag_w * output_w) / LV_OPENING_SCREEN_W;
+        flag_dst.h = (scene->flag_frame_h * output_h) / LV_OPENING_SCREEN_H;
         SDL_RenderCopy(renderer, scene->flag_strip, &flag_src, &flag_dst);
     }
 
