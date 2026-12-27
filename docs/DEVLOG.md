@@ -340,3 +340,11 @@
 - A PR #44 foi fechada como supersedida pela #66, evitando manter duas branches com alteração idêntica em `main.c`.
 - Head #66 `30aae4540a4eae6e8aadd97f15f3b4702014e5cb`: build devkitA64 **success** (run [#52181094552](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181094552), artefato #18003605188); Tools/format **7/7** no push [#52181094391](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181094391) e **7/7** no pull_request [#52181101519](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181101519).
 - PR #66 permanece draft somente pelo gate de vídeo no Eden para comprovar movimento do navio, bandeira, espuma e transição.
+
+
+### Atualização da documentação da abertura SNES Original — 2026-12-27
+
+- Descrição da PR #29 revisada para refletir a cadeia ativa #29 → #30 → #47 → #48 → #57 → #60 → #63 → #65 → #66.
+- Dependências antigas foram marcadas como consolidadas: #42 absorvida na #63; #43 substituída pela #47; #44 absorvida na #66. A PR #29 não aponta mais essas PRs fechadas como trabalho pendente.
+- O timeout de 5 s permanece explicitamente provisório. A busca na Library não localizou ROM/captura de referência SNES para medir a duração real e o comportamento de avanço; nenhum novo tempo estimado foi introduzido.
+- PR #29 permanece draft até existir evidência da abertura SNES original em frames, incluindo a duração/navio/prisão, confirmação manual/automática e fades.
