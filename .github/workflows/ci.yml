@@ -18,6 +18,18 @@ jobs:
             -o /tmp/lv2-physics-test
           /tmp/lv2-physics-test
 
+  opening-motion-host:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Compile and run opening motion tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -Iengine/source engine/source/opening_motion.c tests/test_opening_motion.c \
+            -lm -o /tmp/lv2-opening-motion-test
+          /tmp/lv2-opening-motion-test
+
   presentation-host:
     runs-on: ubuntu-latest
     steps:
