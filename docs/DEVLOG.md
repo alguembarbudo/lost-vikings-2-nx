@@ -365,3 +365,12 @@
 - NRO/runtime não precisou de mudança de código para esta correção de seam; o pipeline de preparação foi atualizado e testado. Build devkitA64 ainda foi executado no head da PR #66 e passou.
 - Head #66 `7886a698dd49adfcddea77411c95d1bd5703c5e9`: build devkitA64 **success** ([run #52181729919](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181729919)); Tools/format **7/7** no push [#52181729908](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181729908) e pull_request [#52181735160](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181735160).
 - A PR #66 continua draft até a gravação do Eden confirmar em movimento bobbing do navio, bandeira, ondas/espuma e transição completa.
+
+
+### Hardening complementar do áudio de música — 2026-12-27
+
+- Corrigido `load_audio()`: inicializa outputs em estado vazio, valida caminho/outputs, taxa, tamanho de entrada, limite de 64 MiB, fator `len_mult`, overflow da capacidade, resultado de `SDL_ConvertAudio()`, tamanho convertido e alinhamento S16. O buffer só é publicado após validação completa.
+- Corrigido `play_music()`: carrega/converte a faixa para a taxa do dispositivo já aberto; publica PCM/comprimento/taxa/posição com o callback bloqueado por `SDL_LockAudioDevice()`; libera o buffer antigo após desbloquear. Quando ainda não existe dispositivo, instala o novo buffer antes de abrir o callback.
+- Escopo separado da #62: Claude continua responsável por física/proximidade, `LevelInfo`/texturas, `movie_audio_start()` e parser LVM2. Este commit altera apenas `load_audio()` e `play_music()` dentre as funções de áudio.
+- Head da #66 `a4007bae41693d1b21c928aaae14a9a51fa5708b`: build devkitA64 **success** (run [#52182213237](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52182213237), artefato #18004420981); Tools/format **7/7 success** no push [#52182213263](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52182213263) e **7/7 success** no pull_request [#52182218967](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52182218967).
+- Esses checks não são um teste de estresse dedicado à troca de buffer em runtime. Adicionar/rodar o harness SDL de falhas/concorrência segue recomendado quando a branch/bundle do Claude estiver publicada e os harnesses compartilhados puderem ser consolidados.
