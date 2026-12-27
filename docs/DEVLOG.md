@@ -303,3 +303,13 @@
 - PR #42 (loop SDL_QUIT) foi fechada como supersedida após absorver seu `break` na PR #63, commit `6fc49b2bd8f27d196b20ba3ff3e75b169dbdd8b3`.
 - PR #43 (gate opt-in DOS) foi fechada como duplicata supersedida pela #47, que contém a mesma regra por meio de `lv_presentation_opening_mode()` e testes adicionais.
 - PRs #63 e #65 também estão ready for review; #66 permanece draft pelo gate de vídeo da animação no Eden. Nenhuma PR foi merged e `main` continua intocada.
+
+
+## 2026-12-27 — Fechamento da cadeia de branches Hybrid após absorver SDL_QUIT
+
+- A correção de #42 foi incorporada em #63 (`6fc49b2`), e os checks/build do novo head passaram: devkitA64 success + host push/pull success.
+- PR #65 foi atualizada como merge commit `874852ca8398d03584a8a8bb9dcad2f9cb28efb6`, com a nova #63 como primeiro parent e o trabalho de bobbing preservado como segundo parent. CI de #65: build devkitA64 success, Tools/format 7/7 no push e 7/7 no pull_request.
+- PR #66 foi atualizada como merge commit `eb81f5694e27842a3cf573d12c320fd2bc87a9f8` e recebeu o patch final `385375e7eae681c68d2950ce5cf0fdfc01f3481c`, preservando renderer/arte e o fix `SDL_QUIT` no `main.c`.
+- Validação final da #66: build devkitA64 **success** ([run #52180049357](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52180049357)), artefato NRO #18004895153; Tools/format **7/7 success** no push [#52180049372](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52180049372) e **7/7 success** no pull_request [#52180054892](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52180054892).
+- PRs #63, #65 estão ready for review; #66 continua draft por falta de vídeo que confirme bobbing, bandeira, água/espuma e transição no Eden. PR #29 continua draft até validar abertura SNES Original. PRs #42/#43 fechadas como supersedidas.
+- Nenhum merge em `main`; cadeia preservada para revisão em ordem.
