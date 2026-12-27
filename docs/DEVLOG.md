@@ -238,3 +238,13 @@
 - A bandeira é desenhada no ponto de fixação do mastro, usa animação de 8 quadros a 10 FPS e herda o offset vertical do navio. O casco/mastro/cordame continuam como uma camada rígida única; oceano e espuma continuam independentes.
 - A tira usa dimensões compactas (largura máxima 512 px e altura por quadro máxima 256 px), evitando alocar oito texturas de 1280×720.
 - Pipeline de preparação e docs atualizados para sete PNGs fonte (seis full-canvas + flag_strip compacto). PR #66 continua draft e ainda aguarda os resultados de CI deste novo head e a criação/instalação dos assets artísticos finais.
+
+
+## 2026-12-27 — Pacote inicial de arte e sincronização da água na abertura Hybrid
+
+- Refinado `opening_scene.c`: a bandeira troca quadros a cada 160 ms; oceano e espuma agora compartilham o mesmo deslocamento horizontal de 24 px/s, evitando que a espuma deslize independentemente das cristas.
+- Gerada uma primeira composição de sete camadas 1280×720 (céu, nuvens distantes, nuvens próximas, oceano, navio sem pano da bandeira, tira de bandeira de 8 quadros e espuma fragmentada). O navio tem alpha limpo, bandeira transparente separada e mar/espuma não estão colados ao casco.
+- Arte convertida para os sete BMPs color-key requeridos pelo renderer. Pacote de teste local: `lv2_hybrid_opening_assets_v2_sd.zip`; caminho de instalação `sdmc:/switch/lost-vikings-2-nx/assets/opening_hybrid/`.
+- Prévia de composição: `hybrid_opening_layered_preview.mp4` (640×360, 12 FPS, 2,67 s); é uma demonstração do pipeline/camadas e não uma captura frame-a-frame do jogo.
+- **Limite visual:** assets de conceito assistidos por IA, baseados na referência aprovada. Ainda não há medição do movimento original; os defaults 7 px/2600 ms, parallax 2/5 px/s e água/espuma 24 px/s precisam ser comparados com a gravação correta.
+- Validação do head `933512bab014474703cf6b2d061a4db2e092f717`: build devkitA64 success, artefato NRO #17992425181; Tools/format checks success 7/7 no push e 7/7 no pull_request. PR #66 permanece draft e sem merge; testar no Eden após copiar os sete BMPs para o SD.
