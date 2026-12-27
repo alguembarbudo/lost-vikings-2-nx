@@ -39,6 +39,8 @@ def prepare_assets(input_dir: Path, output_dir: Path,
 
             pixels = rgba.load()
             has_alpha = name != "sky"
+            if not has_alpha and rgba.getchannel("A").getextrema() != (255, 255):
+                raise ValueError(f"{path}: sky.png must be fully opaque")
             output = Image.new("RGB", (width, height), KEY)
             out_pixels = output.load()
 
