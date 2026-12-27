@@ -212,3 +212,10 @@
 - Build Nintendo Switch/devkitA64 concluiu **success** no run [#52145223869](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52145223869); NRO publicado no artefato #17990002283 (expira em 2027-01-10).
 - No push CI run [#52145223886](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52145223886), os jobs `opening-motion-host`, `physics-host`, `presentation-host` e Python Ubuntu 3.10/3.13 concluíram **success**. Os jobs Windows 3.10/3.13 ainda estavam em execução no momento desta nota.
 - A descrição da PR #65 foi atualizada com os resultados e o limite de integração.
+
+
+### Fechamento da validação da PR #65 — 2026-12-27
+
+- O workflow Tools and format checks terminou **7/7 jobs success** tanto no push [#52145223886](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52145223886) quanto no pull_request [#52145266178](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52145266178), incluindo `opening-motion-host`, physics, presentation e matriz Python 3.10/3.13 Linux/Windows.
+- O build devkitA64 já havia terminado success e publicou o NRO no artefato #17990002283.
+- Issue #64 recebeu o resumo do componente e dos resultados.
