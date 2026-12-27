@@ -389,3 +389,14 @@
 - PR #62 está consolidada: todas as alterações A–D, parser e testes foram integrados na #66; as PRs #59 e #62 são fechadas como supersedidas para evitar duas linhas concorrentes do mesmo runtime.
 - Validação do head `21793703`: build devkitA64 **success** ([run #52185075346](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52185075346), NRO artefato #18004749059); Tools/format **9/9** no push [#52185075341](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52185075341) e **9/9** no pull_request [#52185081715](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52185081715); runtime faults **15/15**; parser LVM2 nativo e 32-bit success.
 - **Atualização da validação manual LVM2:** o mantenedor confirmou no Eden, com o NRO original `bc2c7f9`, os três fluxos de uso normal: intro DOS com áudio/skip, mudança de fases com ZR/ZL sem travar e caixa de informação com A abrindo o texto. Essa confirmação não é evidência de teste do NRO integrado `21793703`; repetir o smoke test nele ainda é recomendado. Continua pendente o vídeo da abertura Hybrid para validar bobbing, bandeira, água/espuma e transição.
+
+
+## 2026-12-27 — Testes dedicados de WAV e troca de música
+
+- Aberta a PR empilhada #67 (`ci/audio-buffer-stress-tests`) sobre `ci/hybrid-layered-opening-renderer`, sem alterações em `main` e sem modificar o código runtime da #66.
+- O harness `tests/test_runtime_faults.c` agora injeta fontes WAV sintéticas e cobre `load_audio()` em PCM S16 sem conversão e em conversão U8 mono 11025 Hz para S16 mono na taxa do dispositivo.
+- Novos casos cobrem falha de leitura WAV, taxa inválida, erro de `SDL_ConvertAudio()`, falha de alocação, entrada acima do limite de 64 MiB e PCM S16 desalinhado (comprimento ímpar).
+- Adicionado stress de 300 chamadas `play_music()` alternando faixas enquanto o callback de áudio SDL permanece ativo; as inspeções/reset do estado da música são feitas com o lock do dispositivo.
+- `runtime-faults-host`: **24/24 casos success** sob ASan/UBSan tanto no push [#52188758010](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52188758010) quanto no pull_request [#52188806468](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52188806468).
+- Tools/format: **9/9 jobs success** nos dois eventos. Build Nintendo Switch/devkitA64 **success** ([run #52188758051](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52188758051)); NRO #18008255295, 2,900,247 bytes, expiração 2027-01-10.
+- Limite da evidência: o stress usa o driver SDL dummy no host; não é uma prova formal sem data races nem substitui o smoke test do NRO integrado no Eden. A PR #66 continua dependendo da validação visual em movimento da abertura Hybrid.
