@@ -28,6 +28,7 @@
 #include "vb.h"
 #include "physics.h"
 #include "abilities.h"
+#include "lvm2_format.h"
 #include "presentation.h"
 #include "opening_scene.h"
 
@@ -182,14 +183,19 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     Uint16 width, height, tile_px, map_w, map_h, tile_count, ncolors, bg_w, bg_h;
     Uint8 bpp;
     const Uint8 *pal, *fg, *bg, *tiles;
-    size_t need;
+    Lv2Lvm2View lvm2_view;
+    Lv2Lvm2Result lvm2_result;
     Uint32 palette[256];
     Uint32 *img;
+    Uint16 *attrs;
+    LevelObject *objects = NULL;
     SDL_Texture *texture;
-    int x, y, yy, xx, ts;
+    int x, y, yy, xx, ts, count, i;
 
-    if (size < 24 || memcmp(data, "LVM2", 4) != 0) {
-        SDL_Log("arquivo LVM2 invalido");
+    lvm2_result = lv2_lvm2_parse((const uint8_t *)data, size, &lvm2_view);
+    if (lvm2_result != LV2_LVM2_OK) {
+        SDL_Log("arquivo LVM2 invalido: %s",
+                lv2_lvm2_result_string(lvm2_result));
         return NULL;
     }
     width = rd16(data + 4);
@@ -207,30 +213,28 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
         SDL_Log("LVM2 com cabecalho incoerente");
         return NULL;
     }
-    need = 24 + (size_t)ncolors * 3 + (size_t)map_w * map_h * 2 +
-           (size_t)bg_w * bg_h * 2 + (size_t)tile_count * tile_px * tile_px;
-    if (size < need) {
-        SDL_Log("LVM2 truncado (%u < %u)", (unsigned)size, (unsigned)need);
-        return NULL;
-    }
-    pal = data + 24;
-    fg = pal + ncolors * 3;
-    bg = fg + map_w * map_h * 2;
-    tiles = bg + bg_w * bg_h * 2;
+    /* Use only offsets already checked by the LVM2 parser. */
+    pal = data + lvm2_view.palette_offset;
+    fg = data + lvm2_view.foreground_offset;
+    bg = data + lvm2_view.background_offset;
+    tiles = data + lvm2_view.tiles_offset;
     for (x = 0; x < ncolors; x++)
         palette[x] = 0xFF000000u | ((Uint32)pal[x * 3] << 16) |
                      ((Uint32)pal[x * 3 + 1] << 8) | pal[x * 3 + 2];
 
     img = SDL_malloc((size_t)width * height * 4);
-    if (!img)
+    if (!img) {
+        SDL_Log("sem memoria para a imagem do nivel");
         return NULL;
+    }
     SDL_memset(img, 0, (size_t)width * height * 4);
     ts = tile_px * tile_px;
 
     if (bg_w && bg_h) {
         for (y = 0; y < map_h; y++) {
             for (x = 0; x < map_w; x++) {
-                Uint16 ti = rd16(bg + ((y % bg_h) * bg_w + (x % bg_w)) * 2) & 0x3FF;
+                size_t bg_index = (size_t)(y % bg_h) * bg_w + (size_t)(x % bg_w);
+                Uint16 ti = rd16(bg + bg_index * 2u) & 0x3FF;
                 const Uint8 *t;
                 if (ti >= tile_count)
                     continue;
@@ -248,7 +252,7 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     }
     for (y = 0; y < map_h; y++) {
         for (x = 0; x < map_w; x++) {
-            Uint16 v = rd16(fg + (y * map_w + x) * 2);
+            Uint16 v = rd16(fg + ((size_t)y * map_w + (size_t)x) * 2u);
             Uint16 ti = v & 0x3FF;
             int flip_h = (bpp == 8) ? ((v >> 14) & 1) : 0;
             int flip_v = (bpp == 8) ? ((v >> 15) & 1) : 0;
@@ -283,50 +287,45 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
         return NULL;
     }
     SDL_free(img);
+    attrs = SDL_malloc((size_t)map_w * map_h * sizeof(Uint16));
+    if (!attrs) {
+        SDL_DestroyTexture(texture);
+        SDL_Log("sem memoria para os atributos do nivel");
+        return NULL;
+    }
+    for (x = 0; x < map_w * map_h; x++)
+        attrs[x] = (Uint16)(rd16(fg + (size_t)x * 2u) >> 10);
+    /* A tabela é obrigatória e foi validada antes de qualquer leitura. */
+    count = (int)lvm2_view.object_count;
+    if (count > 0) {
+        objects = SDL_malloc((size_t)count * sizeof(LevelObject));
+        if (!objects) {
+            SDL_free(attrs);
+            SDL_DestroyTexture(texture);
+            SDL_Log("sem memoria para os objetos do nivel");
+            return NULL;
+        }
+        for (i = 0; i < count; i++) {
+            const Uint8 *o = data + lvm2_view.object_data_offset + (size_t)i * 14;
+            LevelObject *obj = &objects[i];
+            obj->x = (Sint16)rd16(o);
+            obj->y = (Sint16)rd16(o + 2);
+            obj->w = rd16(o + 4);
+            obj->h = rd16(o + 6);
+            obj->kind = rd16(o + 8);
+            obj->param1 = rd16(o + 10);
+            obj->param2 = rd16(o + 12);
+        }
+    }
+    /* So publica depois que todas as alocacoes deram certo. */
     info->width = width;
     info->height = height;
     info->tile_px = tile_px;
     info->map_w = map_w;
     info->map_h = map_h;
-    info->attrs = SDL_malloc((size_t)map_w * map_h * sizeof(Uint16));
-    if (!info->attrs) {
-        if (texture)
-            SDL_DestroyTexture(texture);
-        SDL_Log("sem memoria para os atributos do nivel");
-        return NULL;
-    }
-    for (x = 0; x < map_w * map_h; x++)
-        info->attrs[x] = (Uint16)(rd16(fg + x * 2) >> 10);
-    /* objetos do nível (seção opcional no fim do arquivo) */
-    info->objects = NULL;
-    info->object_count = 0;
-    if (size >= need + 2) {
-        int count = rd16(data + need);
-        if (count > 0 && count <= 512 && size >= need + 2 + (size_t)count * 14) {
-            int i;
-            info->objects = SDL_malloc((size_t)count * sizeof(LevelObject));
-            if (!info->objects) {
-                SDL_free(info->attrs);
-                info->attrs = NULL;
-                if (texture)
-                    SDL_DestroyTexture(texture);
-                SDL_Log("sem memoria para os objetos do nivel");
-                return NULL;
-            }
-            for (i = 0; i < count; i++) {
-                const Uint8 *o = data + need + 2 + i * 14;
-                LevelObject *obj = &info->objects[i];
-                obj->x = (Sint16)rd16(o);
-                obj->y = (Sint16)rd16(o + 2);
-                obj->w = rd16(o + 4);
-                obj->h = rd16(o + 6);
-                obj->kind = rd16(o + 8);
-                obj->param1 = rd16(o + 10);
-                obj->param2 = rd16(o + 12);
-            }
-            info->object_count = count;
-        }
-    }
+    info->attrs = attrs;
+    info->objects = objects;
+    info->object_count = count;
     return texture;
 }
 
@@ -350,6 +349,9 @@ static SDL_Texture *load_level(SDL_Renderer *renderer, int idx, LevelInfo *info)
     Uint8 *data;
     SDL_Texture *texture;
 
+    /* O chamador ja liberou attrs/objects. Se a carga falhar, info fica vazio
+     * (object_count 0), nunca com dados do nivel anterior ou lixo da pilha. */
+    memset(info, 0, sizeof(*info));
     snprintf(path, sizeof(path), "%s/assets/%s", g_root, g_levels[idx].file);
     data = (Uint8 *)SDL_LoadFile(path, &size);
     if (!data) {
@@ -1560,6 +1562,7 @@ static void entities_from_level(LevelInfo *lv)
     SDL_free(g_entities);
     g_entities = SDL_calloc(lv->object_count ? lv->object_count : 1, sizeof(Entity));
     g_entity_count = 0;
+    g_near_box = -1; /* indice da fase anterior nao vale na nova lista */
     g_key_count = 0;
     if (!g_entities)
         return;
@@ -1849,14 +1852,24 @@ static void movie_audio_start(const Uint8 *pcm, size_t len, int rate)
     if (!g_audio || !pcm || !len || len > (size_t)INT_MAX)
         return;
     needed = SDL_BuildAudioCVT(&cvt, AUDIO_U8, 1, rate, AUDIO_S16SYS, 1, g_audio_rate);
-    if (needed < 0)
+    if (needed < 0) {
+        SDL_Log("audio do filme: %s", SDL_GetError());
         return;
+    }
+    /* A saida tambem precisa caber em int: ate len * len_mult bytes. */
+    if (needed && (cvt.len_mult < 1 || len > (size_t)(INT_MAX / cvt.len_mult))) {
+        SDL_Log("audio do filme grande demais para converter");
+        return;
+    }
     cvt.len = (int)len;
-    cvt.buf = SDL_malloc((size_t)len * (needed ? cvt.len_mult : 1));
-    if (!cvt.buf)
+    cvt.buf = SDL_malloc(len * (size_t)(needed ? cvt.len_mult : 1));
+    if (!cvt.buf) {
+        SDL_Log("sem memoria para o audio do filme");
         return;
+    }
     memcpy(cvt.buf, pcm, len);
     if (needed && (SDL_ConvertAudio(&cvt) < 0 || cvt.len_cvt < 0)) {
+        SDL_Log("SDL_ConvertAudio do filme: %s", SDL_GetError());
         SDL_free(cvt.buf);
         return;
     }
