@@ -32,7 +32,7 @@ Render order is sky → distant clouds → near clouds → ocean → rigid ship 
 
 The ship layer must not contain the flag cloth, any water or foam below the hull. The flag strip must contain only the flag cloth, not the pole or mast. The foam layer must not contain the ship. Make the horizontal edges tile seamlessly.
 
-The scene loop respects the renderer's VSync and only sleeps for any remaining 60 Hz frame budget. Cloud parallax translates each full-canvas layer once without wrapping at the edges, since these art planes are not seamless horizontal tiles. The current amplitudes and scroll speeds are initial artistic defaults, not measurements of the original game. They must be calibrated against a correct capture of the original boat sequence before calling the opening faithful.
+The scene loop respects the renderer's VSync and only sleeps for any remaining 60 Hz frame budget. The Hybrid scene lifetime sums every VBV1 block duration (not only video-bearing blocks) and cross-checks it against the embedded 8-bit mono PCM duration (`audio_size / sample_rate`); it uses the longer duration and logs discrepancies above 250 ms to avoid cutting the soundtrack or scene short. Cloud parallax translates each full-canvas layer once without wrapping at the edges, since these art planes are not seamless horizontal tiles. The current amplitudes and scroll speeds are initial artistic defaults, not measurements of the original game. They must be calibrated against a correct capture of the original boat sequence before calling the opening faithful.
 
 This folder is optional. It does not change the SNES Original / Enhanced opening or any SNESRecomp runtime.
 
