@@ -15,7 +15,7 @@ Required layers: six full-canvas 1280×720 images plus an eight-frame vertical f
 | `clouds_near.bmp` | Near cloud bank | #FF00FE color key |
 | `ocean.bmp` | Ocean body / moving surface texture | #FF00FE color key |
 | `ship.bmp` | Entire rigid ship: hull, mast, rigging and crow's nest; omit the flag cloth but keep its pole | #FF00FE color key |
-| `flag_strip.bmp` | Eight full-canvas frames of the flag cloth only, stacked vertically; it is overlaid at the mast and follows the ship bob | #FF00FE color key |
+| `flag_strip.bmp` | Eight compact, equally sized crops of the flag cloth only, stacked vertically; overlay position is configured relative to the 1280×720 ship canvas | #FF00FE color key |
 | `foam.bmp` | Broken wave crests and foreground spray only | #FF00FE color key |
 
 Prepare the BMP layers from transparent PNG source layers with:
@@ -24,7 +24,7 @@ Prepare the BMP layers from transparent PNG source layers with:
 python tools/prepare_hybrid_opening_assets.py ./opening_hybrid_png ./output/opening_hybrid
 ```
 
-The input directory must contain `sky.png`, `clouds_far.png`, `clouds_near.png`, `ocean.png`, `ship.png`, `flag_strip.png` and `foam.png`. `flag_strip.png` must be an eight-frame vertical strip; each frame is a full 1280×720 canvas, with the flag in its correct position relative to the mast. PNGs are resized with nearest-neighbor sampling to 1280×720. Opaque pixels that collide with the reserved color key are rejected rather than silently punched out.
+The input directory must contain `sky.png`, `clouds_far.png`, `clouds_near.png`, `ocean.png`, `ship.png`, `flag_strip.png` and `foam.png`. `flag_strip.png` must be an eight-frame vertical strip cropped tightly around the cloth (not the pole); all frames must have identical dimensions. The engine places this strip at the flag anchor on the mast, and it inherits the ship's vertical bob. PNGs are resized with nearest-neighbor sampling to 1280×720. Opaque pixels that collide with the reserved color key are rejected rather than silently punched out.
 
 ## Composition and motion contract
 
