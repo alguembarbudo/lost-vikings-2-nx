@@ -9,6 +9,7 @@ from PIL import Image
 
 WIDTH = 1280
 HEIGHT = 720
+FLAG_FRAMES = 8
 KEY = (255, 0, 254)
 LAYERS = (
     "sky",
@@ -16,6 +17,7 @@ LAYERS = (
     "clouds_near",
     "ocean",
     "ship",
+    "flag_strip",
     "foam",
 )
 
@@ -34,8 +36,9 @@ def prepare_assets(input_dir: Path, output_dir: Path,
         path = input_dir / f"{name}.png"
         with Image.open(path) as source:
             rgba = source.convert("RGBA")
-            if rgba.size != (width, height):
-                rgba = rgba.resize((width, height), Image.Resampling.NEAREST)
+            expected_size = (width, height * FLAG_FRAMES) if name == "flag_strip" else (width, height)
+            if rgba.size != expected_size:
+                rgba = rgba.resize(expected_size, Image.Resampling.NEAREST)
 
             pixels = rgba.load()
             has_alpha = name != "sky"
@@ -76,7 +79,7 @@ def main() -> int:
         prepare_assets(args.input_dir, args.output_dir, args.width, args.height)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    print(f"Prepared {len(LAYERS)} Hybrid opening layers at {args.width}x{args.height}.")
+    print(f"Prepared {len(LAYERS)} Hybrid opening layers at {args.width}x{args.height}; flag strip has {FLAG_FRAMES} frames.")
     return 0
 
 
