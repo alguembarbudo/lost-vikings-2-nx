@@ -10,17 +10,20 @@ typedef struct {
     SDL_Texture *clouds_near;
     SDL_Texture *ocean;
     SDL_Texture *ship;
+    SDL_Texture *flag_strip;
     SDL_Texture *foam;
     int loaded;
 } LvOpeningScene;
 
 /*
- * Loads six full-canvas 1280x720 BMP layers from:
+ * Loads seven BMP layers from:
  *   <asset_root>/assets/opening_hybrid/
  *
- * Opaque sky uses RGB. Other layers use RGB with #FF00FE as the transparent
- * color key. The ship layer must contain the entire ship (hull, mast, rigging,
- * crow's nest and flag) against the key color.
+ * Full-canvas layers are 1280x720. flag_strip.bmp is eight full-canvas
+ * frames stacked vertically (1280x5760). Opaque sky uses RGB; other layers
+ * use RGB with #FF00FE as the transparent color key. ship.bmp contains the
+ * complete rigid ship with its flag cloth removed; the separate flag strip
+ * is overlaid at the mast and follows the ship's vertical bob.
  *
  * Returns 1 only when every required layer is loaded.
  */
