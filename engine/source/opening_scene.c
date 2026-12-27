@@ -15,6 +15,20 @@
 #define LV_OPENING_TRANSPARENT_G 0
 #define LV_OPENING_TRANSPARENT_B 254
 
+static int is_full_canvas(SDL_Texture *texture, const char *name)
+{
+    int width = 0, height = 0;
+
+    if (!texture ||
+        SDL_QueryTexture(texture, NULL, NULL, &width, &height) < 0 ||
+        width != LV_OPENING_SCREEN_W || height != LV_OPENING_SCREEN_H) {
+        SDL_Log("camada %s deve ser 1280x720; recebido %dx%d",
+                name, width, height);
+        return 0;
+    }
+    return 1;
+}
+
 static SDL_Texture *load_layer(SDL_Renderer *renderer,
                                const char *asset_root,
                                const char *filename,
@@ -94,7 +108,13 @@ int lv_opening_scene_load(LvOpeningScene *scene,
     scene->foam = load_layer(renderer, asset_root, "foam.bmp", 1);
 
     if (!scene->sky || !scene->clouds_far || !scene->clouds_near ||
-        !scene->ocean || !scene->ship || !scene->flag_strip || !scene->foam) {
+        !scene->ocean || !scene->ship || !scene->flag_strip || !scene->foam ||
+        !is_full_canvas(scene->sky, "sky.bmp") ||
+        !is_full_canvas(scene->clouds_far, "clouds_far.bmp") ||
+        !is_full_canvas(scene->clouds_near, "clouds_near.bmp") ||
+        !is_full_canvas(scene->ocean, "ocean.bmp") ||
+        !is_full_canvas(scene->ship, "ship.bmp") ||
+        !is_full_canvas(scene->foam, "foam.bmp")) {
         lv_opening_scene_destroy(scene);
         return 0;
     }
