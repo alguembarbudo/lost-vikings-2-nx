@@ -472,12 +472,14 @@ static void case_play_music_swap_stress(void)
     snprintf(g_track_names[0], sizeof(g_track_names[0]), "first.wav");
     snprintf(g_track_names[1], sizeof(g_track_names[1]), "second.wav");
     snprintf(g_root, sizeof(g_root), "/synthetic");
+    SDL_LockAudioDevice(g_audio);
     g_music.pcm = NULL;
     g_music.len = 0;
     g_music.rate = 0;
     g_music_pos = 0;
     g_music_index = -1;
     g_music_paused = 1;
+    SDL_UnlockAudioDevice(g_audio);
 
     for (i = 0; i < 300; i++) {
         play_music(i & 1);
