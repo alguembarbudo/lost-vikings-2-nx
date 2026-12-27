@@ -39,6 +39,34 @@ class PrepareHybridOpeningAssetsTests(unittest.TestCase):
                     self.assertEqual(result.convert("RGB").getpixel((4, 4)), (30, 60, 90))
 
 
+    def test_ocean_and_foam_use_a_shared_seamless_loop_origin(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "source"
+            output = root / "output"
+            source.mkdir()
+            self.make_inputs(source)
+
+            # A duplicated column boundary gives the seam selector a clear,
+            # exact low-discontinuity origin for both water layers.
+            for name in ("ocean", "foam"):
+                image = Image.new("RGBA", (8, 4), (0, 0, 0, 255))
+                columns = [(10, 20, 30), (20, 30, 40), (30, 40, 50),
+                           (30, 40, 50), (50, 60, 70), (60, 70, 80),
+                           (70, 80, 90), (80, 90, 100)]
+                for x, color in enumerate(columns):
+                    for y in range(4):
+                        image.putpixel((x, y), (*color, 255))
+                image.save(source / f"{name}.png")
+
+            prepare_assets(source, output, width=8, height=4)
+
+            for name in ("ocean", "foam"):
+                with Image.open(output / f"{name}.bmp") as result:
+                    rgb = result.convert("RGB")
+                    self.assertEqual(rgb.getpixel((0, 2)), rgb.getpixel((7, 2)))
+
+
     def test_rejects_flag_strip_frames_above_texture_budget(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
