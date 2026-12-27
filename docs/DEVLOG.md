@@ -230,3 +230,11 @@
 - Adicionada ferramenta `tools/prepare_hybrid_opening_assets.py` para converter seis PNGs com alpha binário em BMPs color-key 1280×720, com validação de transparência e colisão com a cor reservada; adicionados testes unitários e documentação em `docs/hybrid_opening_layers.md`.
 - **Estado da arte:** o renderer e o pipeline estão no código, mas os seis PNGs-fonte / BMPs finais ainda não foram adicionados ao repo nem ao SD. Até que sejam instalados, o runtime continua usando a FMV VB original. O balanço do barco está integrado ao renderer, mas ainda depende de assets separados para ser visível.
 - **Validação:** CI host e build devkitA64 da PR #66 foram disparados; resultados serão registrados quando concluírem. Nenhum merge foi realizado. Escopo exclusivo do perfil Hybrid da engine LV2; sem alteração à SNESRecomp ou à abertura 4:3.
+
+
+### Atualização da PR #66 — bandeira como camada independente (2026-12-27)
+
+- A bandeira deixou de estar incluída na textura rígida do navio: o renderer agora carrega `flag_strip.bmp`, uma tira compacta de oito quadros recortados do tecido.
+- A bandeira é desenhada no ponto de fixação do mastro, usa animação de 8 quadros a 10 FPS e herda o offset vertical do navio. O casco/mastro/cordame continuam como uma camada rígida única; oceano e espuma continuam independentes.
+- A tira usa dimensões compactas (largura máxima 512 px e altura por quadro máxima 256 px), evitando alocar oito texturas de 1280×720.
+- Pipeline de preparação e docs atualizados para sete PNGs fonte (seis full-canvas + flag_strip compacto). PR #66 continua draft e ainda aguarda os resultados de CI deste novo head e a criação/instalação dos assets artísticos finais.
