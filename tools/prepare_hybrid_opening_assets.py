@@ -44,10 +44,10 @@ def prepare_assets(input_dir: Path, output_dir: Path,
             has_alpha = name != "sky"
             if not has_alpha and rgba.getchannel("A").getextrema() != (255, 255):
                 raise ValueError(f"{path}: sky.png must be fully opaque")
-            output = Image.new("RGB", (width, height), KEY)
+            output = Image.new("RGB", expected_size, KEY)
             out_pixels = output.load()
 
-            for y in range(height):
+            for y in range(expected_size[1]):
                 for x in range(width):
                     red, green, blue, alpha = pixels[x, y]
                     if has_alpha:
