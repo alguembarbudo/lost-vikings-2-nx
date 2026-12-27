@@ -12,6 +12,8 @@ typedef struct {
     SDL_Texture *ship;
     SDL_Texture *flag_strip;
     SDL_Texture *foam;
+    int flag_w;
+    int flag_frame_h;
     int loaded;
 } LvOpeningScene;
 
