@@ -1959,6 +1959,7 @@ static int play_hybrid_layered_opening(SDL_Renderer *renderer,
     SDL_Log("Hybrid opening: cena em camadas iniciada (%u ms)", duration);
     start = SDL_GetTicks();
     while ((Uint32)(SDL_GetTicks() - start) < duration) {
+        Uint32 frame_start = SDL_GetTicks();
         SDL_Event ev;
         int skip = 0;
 
@@ -1986,7 +1987,15 @@ static int play_hybrid_layered_opening(SDL_Renderer *renderer,
 
         lv_opening_scene_render(renderer, &scene, SDL_GetTicks() - start);
         SDL_RenderPresent(renderer);
-        SDL_Delay(16);
+        /*
+         * The main renderer is created with PRESENTVSYNC. Delay only for the
+         * remaining frame budget when VSync did not already consume it.
+         */
+        {
+            Uint32 frame_ms = SDL_GetTicks() - frame_start;
+            if (frame_ms < 16)
+                SDL_Delay(16 - frame_ms);
+        }
     }
 
     movie_audio_stop();
