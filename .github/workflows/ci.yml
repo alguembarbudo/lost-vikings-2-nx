@@ -42,6 +42,37 @@ jobs:
             -o /tmp/lv2-presentation-test
           /tmp/lv2-presentation-test
 
+  lvm2-format-host:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Compile and run LVM2 parser tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -Iengine/source engine/source/lvm2_format.c tests/test_lvm2_format.c \
+            -o /tmp/lv2-lvm2-format-test
+          /tmp/lv2-lvm2-format-test
+      - name: Check 32-bit allocation ceiling
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -DLV2_LVM2_ALLOCATION_LIMIT=4294967295ULL \
+            -Iengine/source engine/source/lvm2_format.c tests/test_lvm2_format.c \
+            -o /tmp/lv2-lvm2-format-32-test
+          /tmp/lv2-lvm2-format-32-test
+
+  runtime-faults-host:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install SDL2 development files
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev
+      - name: Run ASan/UBSan runtime fault harness
+        run: sh tests/run_runtime_faults.sh
+
   python-tools:
     runs-on: ${{ matrix.os }}
     strategy:

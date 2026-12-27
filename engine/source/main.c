@@ -28,7 +28,9 @@
 #include "vb.h"
 #include "physics.h"
 #include "abilities.h"
+#include "lvm2_format.h"
 #include "presentation.h"
+#include "opening_scene.h"
 
 #define SCREEN_W 1280
 #define SCREEN_H 720
@@ -181,14 +183,19 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     Uint16 width, height, tile_px, map_w, map_h, tile_count, ncolors, bg_w, bg_h;
     Uint8 bpp;
     const Uint8 *pal, *fg, *bg, *tiles;
-    size_t need;
+    Lv2Lvm2View lvm2_view;
+    Lv2Lvm2Result lvm2_result;
     Uint32 palette[256];
     Uint32 *img;
+    Uint16 *attrs;
+    LevelObject *objects = NULL;
     SDL_Texture *texture;
-    int x, y, yy, xx, ts;
+    int x, y, yy, xx, ts, count, i;
 
-    if (size < 24 || memcmp(data, "LVM2", 4) != 0) {
-        SDL_Log("arquivo LVM2 invalido");
+    lvm2_result = lv2_lvm2_parse((const uint8_t *)data, size, &lvm2_view);
+    if (lvm2_result != LV2_LVM2_OK) {
+        SDL_Log("arquivo LVM2 invalido: %s",
+                lv2_lvm2_result_string(lvm2_result));
         return NULL;
     }
     width = rd16(data + 4);
@@ -206,30 +213,28 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
         SDL_Log("LVM2 com cabecalho incoerente");
         return NULL;
     }
-    need = 24 + (size_t)ncolors * 3 + (size_t)map_w * map_h * 2 +
-           (size_t)bg_w * bg_h * 2 + (size_t)tile_count * tile_px * tile_px;
-    if (size < need) {
-        SDL_Log("LVM2 truncado (%u < %u)", (unsigned)size, (unsigned)need);
-        return NULL;
-    }
-    pal = data + 24;
-    fg = pal + ncolors * 3;
-    bg = fg + map_w * map_h * 2;
-    tiles = bg + bg_w * bg_h * 2;
+    /* Use only offsets already checked by the LVM2 parser. */
+    pal = data + lvm2_view.palette_offset;
+    fg = data + lvm2_view.foreground_offset;
+    bg = data + lvm2_view.background_offset;
+    tiles = data + lvm2_view.tiles_offset;
     for (x = 0; x < ncolors; x++)
         palette[x] = 0xFF000000u | ((Uint32)pal[x * 3] << 16) |
                      ((Uint32)pal[x * 3 + 1] << 8) | pal[x * 3 + 2];
 
     img = SDL_malloc((size_t)width * height * 4);
-    if (!img)
+    if (!img) {
+        SDL_Log("sem memoria para a imagem do nivel");
         return NULL;
+    }
     SDL_memset(img, 0, (size_t)width * height * 4);
     ts = tile_px * tile_px;
 
     if (bg_w && bg_h) {
         for (y = 0; y < map_h; y++) {
             for (x = 0; x < map_w; x++) {
-                Uint16 ti = rd16(bg + ((y % bg_h) * bg_w + (x % bg_w)) * 2) & 0x3FF;
+                size_t bg_index = (size_t)(y % bg_h) * bg_w + (size_t)(x % bg_w);
+                Uint16 ti = rd16(bg + bg_index * 2u) & 0x3FF;
                 const Uint8 *t;
                 if (ti >= tile_count)
                     continue;
@@ -247,7 +252,7 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     }
     for (y = 0; y < map_h; y++) {
         for (x = 0; x < map_w; x++) {
-            Uint16 v = rd16(fg + (y * map_w + x) * 2);
+            Uint16 v = rd16(fg + ((size_t)y * map_w + (size_t)x) * 2u);
             Uint16 ti = v & 0x3FF;
             int flip_h = (bpp == 8) ? ((v >> 14) & 1) : 0;
             int flip_v = (bpp == 8) ? ((v >> 15) & 1) : 0;
@@ -282,50 +287,45 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
         return NULL;
     }
     SDL_free(img);
+    attrs = SDL_malloc((size_t)map_w * map_h * sizeof(Uint16));
+    if (!attrs) {
+        SDL_DestroyTexture(texture);
+        SDL_Log("sem memoria para os atributos do nivel");
+        return NULL;
+    }
+    for (x = 0; x < map_w * map_h; x++)
+        attrs[x] = (Uint16)(rd16(fg + (size_t)x * 2u) >> 10);
+    /* A tabela é obrigatória e foi validada antes de qualquer leitura. */
+    count = (int)lvm2_view.object_count;
+    if (count > 0) {
+        objects = SDL_malloc((size_t)count * sizeof(LevelObject));
+        if (!objects) {
+            SDL_free(attrs);
+            SDL_DestroyTexture(texture);
+            SDL_Log("sem memoria para os objetos do nivel");
+            return NULL;
+        }
+        for (i = 0; i < count; i++) {
+            const Uint8 *o = data + lvm2_view.object_data_offset + (size_t)i * 14;
+            LevelObject *obj = &objects[i];
+            obj->x = (Sint16)rd16(o);
+            obj->y = (Sint16)rd16(o + 2);
+            obj->w = rd16(o + 4);
+            obj->h = rd16(o + 6);
+            obj->kind = rd16(o + 8);
+            obj->param1 = rd16(o + 10);
+            obj->param2 = rd16(o + 12);
+        }
+    }
+    /* So publica depois que todas as alocacoes deram certo. */
     info->width = width;
     info->height = height;
     info->tile_px = tile_px;
     info->map_w = map_w;
     info->map_h = map_h;
-    info->attrs = SDL_malloc((size_t)map_w * map_h * sizeof(Uint16));
-    if (!info->attrs) {
-        if (texture)
-            SDL_DestroyTexture(texture);
-        SDL_Log("sem memoria para os atributos do nivel");
-        return NULL;
-    }
-    for (x = 0; x < map_w * map_h; x++)
-        info->attrs[x] = (Uint16)(rd16(fg + x * 2) >> 10);
-    /* objetos do nível (seção opcional no fim do arquivo) */
-    info->objects = NULL;
-    info->object_count = 0;
-    if (size >= need + 2) {
-        int count = rd16(data + need);
-        if (count > 0 && count <= 512 && size >= need + 2 + (size_t)count * 14) {
-            int i;
-            info->objects = SDL_malloc((size_t)count * sizeof(LevelObject));
-            if (!info->objects) {
-                SDL_free(info->attrs);
-                info->attrs = NULL;
-                if (texture)
-                    SDL_DestroyTexture(texture);
-                SDL_Log("sem memoria para os objetos do nivel");
-                return NULL;
-            }
-            for (i = 0; i < count; i++) {
-                const Uint8 *o = data + need + 2 + i * 14;
-                LevelObject *obj = &info->objects[i];
-                obj->x = (Sint16)rd16(o);
-                obj->y = (Sint16)rd16(o + 2);
-                obj->w = rd16(o + 4);
-                obj->h = rd16(o + 6);
-                obj->kind = rd16(o + 8);
-                obj->param1 = rd16(o + 10);
-                obj->param2 = rd16(o + 12);
-            }
-            info->object_count = count;
-        }
-    }
+    info->attrs = attrs;
+    info->objects = objects;
+    info->object_count = count;
     return texture;
 }
 
@@ -349,6 +349,9 @@ static SDL_Texture *load_level(SDL_Renderer *renderer, int idx, LevelInfo *info)
     Uint8 *data;
     SDL_Texture *texture;
 
+    /* O chamador ja liberou attrs/objects. Se a carga falhar, info fica vazio
+     * (object_count 0), nunca com dados do nivel anterior ou lixo da pilha. */
+    memset(info, 0, sizeof(*info));
     snprintf(path, sizeof(path), "%s/assets/%s", g_root, g_levels[idx].file);
     data = (Uint8 *)SDL_LoadFile(path, &size);
     if (!data) {
@@ -487,43 +490,114 @@ static void make_label(const char *path, char *out, size_t size)
 }
 
 /* lê um WAV e converte para S16 mono (dst_rate 0 = mantém a taxa original) */
+/* WAV/PCM buffers are capped to keep malformed or huge assets bounded on Switch. */
+#define LV_AUDIO_MAX_BUFFER_BYTES (64u * 1024u * 1024u)
+
+/* lê um WAV e converte para S16 mono (dst_rate 0 = mantém a taxa original) */
 static int load_audio(const char *path, Uint8 **out_pcm, Uint32 *out_len,
                       int *out_rate, int dst_rate)
 {
     SDL_AudioSpec spec;
-    Uint8 *buf = NULL;
-    Uint32 len = 0;
+    Uint8 *source = NULL;
+    Uint8 *converted = NULL;
+    Uint32 source_len = 0;
+    Uint32 converted_len = 0;
     SDL_AudioCVT cvt;
+    int target_rate;
     int needed;
+    size_t capacity;
 
-    if (!SDL_LoadWAV(path, &spec, &buf, &len))
+    if (!path || !out_pcm || !out_len || !out_rate)
         return 0;
-    *out_rate = dst_rate > 0 ? dst_rate : spec.freq;
-    needed = SDL_BuildAudioCVT(&cvt, spec.format, spec.channels, spec.freq,
-                              AUDIO_S16SYS, 1, dst_rate > 0 ? dst_rate : spec.freq);
-    if (needed < 0) {
-        SDL_FreeWAV(buf);
+
+    *out_pcm = NULL;
+    *out_len = 0;
+    *out_rate = 0;
+
+    if (!SDL_LoadWAV(path, &spec, &source, &source_len)) {
+        SDL_Log("SDL_LoadWAV(%s): %s", path, SDL_GetError());
         return 0;
     }
+
+    target_rate = dst_rate > 0 ? dst_rate : spec.freq;
+    if (spec.freq <= 0 || target_rate <= 0 || source_len == 0 ||
+        source_len > INT_MAX || source_len > LV_AUDIO_MAX_BUFFER_BYTES) {
+        SDL_Log("WAV invalido ou acima do limite (%s, %u bytes, %d Hz)",
+                path, source_len, spec.freq);
+        SDL_FreeWAV(source);
+        return 0;
+    }
+
+    needed = SDL_BuildAudioCVT(&cvt, spec.format, spec.channels, spec.freq,
+                              AUDIO_S16SYS, 1, target_rate);
+    if (needed < 0) {
+        SDL_Log("SDL_BuildAudioCVT(%s): %s", path, SDL_GetError());
+        SDL_FreeWAV(source);
+        return 0;
+    }
+
     if (needed == 0) {
-        *out_pcm = SDL_malloc(len);
-        if (*out_pcm)
-            memcpy(*out_pcm, buf, len);
-        *out_len = len;
-    } else {
-        cvt.len = len;
-        cvt.buf = SDL_malloc((size_t)len * cvt.len_mult);
-        if (!cvt.buf) {
-            SDL_FreeWAV(buf);
+        capacity = source_len;
+        if (capacity > LV_AUDIO_MAX_BUFFER_BYTES || (capacity & 1u) != 0) {
+            SDL_Log("WAV PCM alinhamento/tamanho invalido: %s", path);
+            SDL_FreeWAV(source);
             return 0;
         }
-        memcpy(cvt.buf, buf, len);
-        SDL_ConvertAudio(&cvt);
-        *out_pcm = cvt.buf;
-        *out_len = cvt.len_cvt;
+        converted = SDL_malloc(capacity);
+        if (converted)
+            memcpy(converted, source, capacity);
+        converted_len = source_len;
+    } else {
+        if (cvt.len_mult <= 0 ||
+            (size_t)source_len > ((size_t)-1) / (size_t)cvt.len_mult) {
+            SDL_Log("fator de conversao WAV invalido: %s", path);
+            SDL_FreeWAV(source);
+            return 0;
+        }
+
+        capacity = (size_t)source_len * (size_t)cvt.len_mult;
+        if (capacity == 0 || capacity > LV_AUDIO_MAX_BUFFER_BYTES ||
+            capacity > INT_MAX) {
+            SDL_Log("WAV convertido excederia o limite (%s, %lu bytes)",
+                    path, (unsigned long)capacity);
+            SDL_FreeWAV(source);
+            return 0;
+        }
+
+        cvt.len = (int)source_len;
+        cvt.buf = SDL_malloc(capacity);
+        if (!cvt.buf) {
+            SDL_Log("sem memoria para converter WAV: %s", path);
+            SDL_FreeWAV(source);
+            return 0;
+        }
+        memcpy(cvt.buf, source, source_len);
+
+        if (SDL_ConvertAudio(&cvt) < 0 || cvt.len_cvt <= 0 ||
+            cvt.len_cvt > (int)capacity || (cvt.len_cvt & 1) != 0) {
+            SDL_Log("SDL_ConvertAudio(%s): conversao falhou (%s)",
+                    path, SDL_GetError());
+            SDL_free(cvt.buf);
+            SDL_FreeWAV(source);
+            return 0;
+        }
+
+        converted = cvt.buf;
+        converted_len = (Uint32)cvt.len_cvt;
     }
-    SDL_FreeWAV(buf);
-    return *out_pcm != NULL;
+
+    SDL_FreeWAV(source);
+    if (!converted || converted_len == 0 ||
+        converted_len > LV_AUDIO_MAX_BUFFER_BYTES ||
+        (converted_len & 1u) != 0) {
+        SDL_free(converted);
+        return 0;
+    }
+
+    *out_pcm = converted;
+    *out_len = converted_len;
+    *out_rate = target_rate;
+    return 1;
 }
 
 static void audio_callback(void *userdata, Uint8 *stream, int len)
@@ -591,45 +665,51 @@ static void play_music(int idx)
 {
     char path[512];
     Uint8 *pcm = NULL;
+    Uint8 *old_pcm;
     Uint32 len = 0;
     int rate = 0;
+    int target_rate;
 
     if (idx < 0 || idx >= g_track_count)
         return;
+
     snprintf(path, sizeof(path), "%s/assets/music/%s", g_root, g_track_names[idx]);
-    if (!load_audio(path, &pcm, &len, &rate, 0)) {
-        SDL_Log("falha ao carregar %s", path);
+
+    /*
+     * Keep the currently open device at one rate. New tracks are converted
+     * before publication, so the callback never sees a device/track mismatch.
+     */
+    target_rate = g_audio ? g_audio_rate : 0;
+    if (!load_audio(path, &pcm, &len, &rate, target_rate)) {
+        SDL_Log("falha ao carregar/converter %s", path);
         return;
     }
-    if (g_audio && rate != g_audio_rate) {
-        SDL_CloseAudioDevice(g_audio);
-        g_audio = 0;
-    }
+
+    /*
+     * Swap the active pointer and its cursor while the callback is stopped.
+     * Free the old buffer only after unlocking: the callback can then observe
+     * only the new pointer, never freed memory.
+     */
     if (g_audio)
         SDL_LockAudioDevice(g_audio);
-    SDL_free(g_music.pcm);
+
+    old_pcm = g_music.pcm;
     g_music.pcm = pcm;
     g_music.len = len;
     g_music.rate = rate;
     g_music_pos = 0;
     g_music_paused = 0;
     g_music_index = idx;
+
     if (g_audio)
         SDL_UnlockAudioDevice(g_audio);
-    else
-        open_audio(rate);
-    if (g_audio && rate != g_audio_rate) {
-        SDL_free(g_music.pcm);
-        g_music.pcm = NULL;
-        g_music.len = 0;
-        if (!load_audio(path, &pcm, &len, &rate, g_audio_rate)) {
-            SDL_Log("falha ao converter %s para %d Hz", path, g_audio_rate);
-            return;
-        }
-        g_music.pcm = pcm;
-        g_music.len = len;
-        g_music.rate = rate;
-    }
+
+    SDL_free(old_pcm);
+
+    /* No device existed yet; open it only after a valid track is installed. */
+    if (!g_audio && !open_audio(rate))
+        SDL_Log("musica carregada, mas dispositivo de audio indisponivel");
+
     SDL_Log("musica %d/%d: %s (%d Hz)", idx + 1, g_track_count,
             g_track_names[idx], rate);
 }
@@ -1482,6 +1562,7 @@ static void entities_from_level(LevelInfo *lv)
     SDL_free(g_entities);
     g_entities = SDL_calloc(lv->object_count ? lv->object_count : 1, sizeof(Entity));
     g_entity_count = 0;
+    g_near_box = -1; /* indice da fase anterior nao vale na nova lista */
     g_key_count = 0;
     if (!g_entities)
         return;
@@ -1771,14 +1852,24 @@ static void movie_audio_start(const Uint8 *pcm, size_t len, int rate)
     if (!g_audio || !pcm || !len || len > (size_t)INT_MAX)
         return;
     needed = SDL_BuildAudioCVT(&cvt, AUDIO_U8, 1, rate, AUDIO_S16SYS, 1, g_audio_rate);
-    if (needed < 0)
+    if (needed < 0) {
+        SDL_Log("audio do filme: %s", SDL_GetError());
         return;
+    }
+    /* A saida tambem precisa caber em int: ate len * len_mult bytes. */
+    if (needed && (cvt.len_mult < 1 || len > (size_t)(INT_MAX / cvt.len_mult))) {
+        SDL_Log("audio do filme grande demais para converter");
+        return;
+    }
     cvt.len = (int)len;
-    cvt.buf = SDL_malloc((size_t)len * (needed ? cvt.len_mult : 1));
-    if (!cvt.buf)
+    cvt.buf = SDL_malloc(len * (size_t)(needed ? cvt.len_mult : 1));
+    if (!cvt.buf) {
+        SDL_Log("sem memoria para o audio do filme");
         return;
+    }
     memcpy(cvt.buf, pcm, len);
     if (needed && (SDL_ConvertAudio(&cvt) < 0 || cvt.len_cvt < 0)) {
+        SDL_Log("SDL_ConvertAudio do filme: %s", SDL_GetError());
         SDL_free(cvt.buf);
         return;
     }
@@ -1885,8 +1976,12 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
         elapsed += dur;
         while ((SDL_GetTicks() - start) < elapsed) {
             if (SDL_PollEvent(&ev)) {
-                if (ev.type == SDL_QUIT ||
-                    (ev.type == SDL_KEYDOWN &&
+                if (ev.type == SDL_QUIT) {
+                    SDL_PushEvent(&ev); /* Leave application quit for the main loop. */
+                    skip = 1;
+                    break;
+                }
+                if ((ev.type == SDL_KEYDOWN &&
                      (ev.key.keysym.sym == SDLK_ESCAPE || ev.key.keysym.sym == SDLK_RETURN)) ||
                     (ev.type == SDL_JOYBUTTONDOWN && ev.jbutton.which == 0 &&
                      (ev.jbutton.button == 1 || ev.jbutton.button == 10))) {
@@ -1905,6 +2000,135 @@ static void play_movie(SDL_Renderer *renderer, const char *path)
     SDL_free(argb);
     SDL_DestroyTexture(texture);
     vb_close(&movie);
+}
+
+/*
+ * Play the optional Hybrid scene as independent SDL layers. If its assets are
+ * not installed, report failure so the caller can fall back to the original
+ * VBV1 movie without changing the established opening path.
+ */
+static int play_hybrid_layered_opening(SDL_Renderer *renderer,
+                                       const char *movie_path)
+{
+    LvOpeningScene scene;
+    VbMovie audio_movie;
+    Uint32 start, duration = 0;
+    Uint64 video_duration_ms = 0;
+    Uint64 audio_duration_ms;
+    Uint64 duration_sum;
+    int audio_open, was_paused, i;
+
+    if (!lv_opening_scene_load(&scene, renderer, g_root))
+        return 0;
+
+    SDL_memset(&audio_movie, 0, sizeof(audio_movie));
+    audio_open = vb_open(&audio_movie, movie_path);
+    if (!audio_open || !audio_movie.audio || !audio_movie.audio_size ||
+        audio_movie.rate == 0 || audio_movie.audio_bits != 8 ||
+        audio_movie.audio_size > (size_t)INT_MAX) {
+        if (audio_open)
+            vb_close(&audio_movie);
+        lv_opening_scene_destroy(&scene);
+        return 0;
+    }
+
+    /*
+     * VBV1 duration is attached to blocks, not exclusively to video blocks.
+     * Sum every duration field, matching the extractor's file-level timing.
+     */
+    for (i = 0; i < audio_movie.block_count; i++) {
+        if (audio_movie.blocks[i].duration)
+            video_duration_ms += audio_movie.blocks[i].duration;
+    }
+
+    /*
+     * The shipped DOS VBV1 soundtrack is 8-bit mono PCM. Its byte count and
+     * sample rate provide a second duration source if some video blocks omit
+     * duration metadata. Use the longer clock so neither picture nor audio is
+     * cut off early when the two metadata sources differ slightly.
+     */
+    audio_duration_ms =
+        ((Uint64)audio_movie.audio_size * 1000u) / audio_movie.rate;
+    duration_sum = video_duration_ms > audio_duration_ms
+                       ? video_duration_ms
+                       : audio_duration_ms;
+
+    if (video_duration_ms && audio_duration_ms &&
+        (video_duration_ms > audio_duration_ms
+             ? video_duration_ms - audio_duration_ms
+             : audio_duration_ms - video_duration_ms) > 250u) {
+        SDL_Log("Hybrid opening: duracao VBV1 diverge (video=%llu ms, audio=%llu ms)",
+                (unsigned long long)video_duration_ms,
+                (unsigned long long)audio_duration_ms);
+    }
+
+    if (duration_sum == 0)
+        duration_sum = 12000;
+    if (duration_sum > 60000) {
+        SDL_Log("Hybrid opening: duracao limitada a 60000 ms");
+        duration_sum = 60000;
+    }
+    duration = (Uint32)duration_sum;
+
+    was_paused = g_music_paused;
+    g_music_paused = 1;
+    if (g_audio) {
+        SDL_LockAudioDevice(g_audio);
+        for (i = 0; i < MAX_VOICES; i++)
+            g_voices[i].active = 0;
+        SDL_UnlockAudioDevice(g_audio);
+    }
+    movie_audio_start(audio_movie.audio, audio_movie.audio_size,
+                      audio_movie.rate);
+
+    SDL_Log("Hybrid opening: cena em camadas iniciada (%u ms)", duration);
+    start = SDL_GetTicks();
+    while ((Uint32)(SDL_GetTicks() - start) < duration) {
+        Uint32 frame_start = SDL_GetTicks();
+        SDL_Event ev;
+        int skip = 0;
+
+        while (SDL_PollEvent(&ev)) {
+            if (ev.type == SDL_QUIT) {
+                SDL_PushEvent(&ev);
+                skip = 1;
+                break;
+            }
+            if (ev.type == SDL_KEYDOWN &&
+                (ev.key.keysym.sym == SDLK_ESCAPE ||
+                 ev.key.keysym.sym == SDLK_RETURN ||
+                 ev.key.keysym.sym == SDLK_SPACE)) {
+                skip = 1;
+                break;
+            }
+            if (ev.type == SDL_JOYBUTTONDOWN && ev.jbutton.which == 0 &&
+                (ev.jbutton.button == 1 || ev.jbutton.button == 10)) {
+                skip = 1;
+                break;
+            }
+        }
+        if (skip)
+            break;
+
+        lv_opening_scene_render(renderer, &scene, SDL_GetTicks() - start);
+        SDL_RenderPresent(renderer);
+        /*
+         * The main renderer is created with PRESENTVSYNC. Delay only for the
+         * remaining frame budget when VSync did not already consume it.
+         */
+        {
+            Uint32 frame_ms = SDL_GetTicks() - frame_start;
+            if (frame_ms < 16)
+                SDL_Delay(16 - frame_ms);
+        }
+    }
+
+    movie_audio_stop();
+    g_music_paused = was_paused;
+    vb_close(&audio_movie);
+    lv_opening_scene_destroy(&scene);
+    SDL_Log("Hybrid opening: cena em camadas encerrada");
+    return 1;
 }
 
 /* ------------------------------------------------------------------- overlay */
@@ -3117,8 +3341,13 @@ int main(int argc, char *argv[])
             play_snes_intro(renderer);
         if (want_movie) {
             char path[512];
+            int layered_played = 0;
             snprintf(path, sizeof(path), "%s/assets/fmv/intro.vb", g_root);
-            play_movie(renderer, path);
+            if (g_presentation.profile == LV_PRESENTATION_HYBRID_3D &&
+                g_presentation.dos_visuals_enabled)
+                layered_played = play_hybrid_layered_opening(renderer, path);
+            if (!layered_played)
+                play_movie(renderer, path);
             if (movie_then_game) {
                 g_state = STATE_GAME;
                 reload = 1;
