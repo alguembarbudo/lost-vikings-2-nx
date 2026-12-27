@@ -322,3 +322,13 @@
 - Abertura em camadas agora rejeita cabeçalhos de áudio sem taxa, sem PCM, não 8-bit ou com tamanho maior que o limite suportado pela conversão para SDL; nesses casos mantém fallback ao player VBV1 existente.
 - Divergência entre duração de vídeo e PCM acima de 250 ms e clamp de 60 s são registrados no log para diagnóstico.
 - Head da PR #66: `bad6bca7fcd79f78134ca7ad9bc9d4edd6fb1bac`; CI host e devkitA64 em execução no momento deste registro. Não houve alteração de escopo nem nova PR.
+
+
+### Validação do relógio VBV1/PCM — 2026-12-27
+
+- A correção de duração da cena Hybrid foi integrada no head `65e2c9ba54589349377d482c32835679af70113f`.
+- Build devkitA64: **success** no run [#52180829660](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52180829660); NRO artefato #18003557734.
+- Tools/format push: **7/7 success** no run [#52180829492](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52180829492).
+- Tools/format pull_request: **7/7 success** no run [#52180835724](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52180835724).
+- A matriz incluiu `opening-motion-host`, `physics-host`, `presentation-host` e os testes Python 3.10/3.13 em Ubuntu/Windows.
+- **Eden pendente:** a última evidência do usuário confirma composição e áudio. Ainda falta gravação em movimento para aceitar bobbing, bandeira, espuma e transição. PR #66 permanece draft.
