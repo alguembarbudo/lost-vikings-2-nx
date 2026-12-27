@@ -67,7 +67,7 @@ def choose_shared_water_seam(ocean: Image.Image, foam: Image.Image) -> int:
 
 
 def prepare_assets(input_dir: Path, output_dir: Path,
-                   width: int = WIDTH, height: int = HEIGHT) -> None:
+                   width: int = WIDTH, height: int = HEIGHT) -> int:
     if width <= 0 or height <= 0:
         raise ValueError("output dimensions must be positive")
 
@@ -134,6 +134,8 @@ def prepare_assets(input_dir: Path, output_dir: Path,
 
             output.save(output_dir / f"{name}.bmp", format="BMP")
 
+    return water_seam
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -144,7 +146,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        prepare_assets(args.input_dir, args.output_dir, args.width, args.height)
+        water_seam = prepare_assets(args.input_dir, args.output_dir, args.width, args.height)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     print(f"Prepared {len(LAYERS)} Hybrid opening layers at {args.width}x{args.height}; shared ocean/foam loop seam starts at x={water_seam}; flag strip has {FLAG_FRAMES} frames.")
