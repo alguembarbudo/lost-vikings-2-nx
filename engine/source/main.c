@@ -1738,14 +1738,24 @@ static void movie_audio_start(const Uint8 *pcm, size_t len, int rate)
     if (!g_audio || !pcm || !len || len > (size_t)INT_MAX)
         return;
     needed = SDL_BuildAudioCVT(&cvt, AUDIO_U8, 1, rate, AUDIO_S16SYS, 1, g_audio_rate);
-    if (needed < 0)
+    if (needed < 0) {
+        SDL_Log("audio do filme: %s", SDL_GetError());
         return;
+    }
+    /* A saida tambem precisa caber em int: ate len * len_mult bytes. */
+    if (needed && (cvt.len_mult < 1 || len > (size_t)(INT_MAX / cvt.len_mult))) {
+        SDL_Log("audio do filme grande demais para converter");
+        return;
+    }
     cvt.len = (int)len;
-    cvt.buf = SDL_malloc((size_t)len * (needed ? cvt.len_mult : 1));
-    if (!cvt.buf)
+    cvt.buf = SDL_malloc(len * (size_t)(needed ? cvt.len_mult : 1));
+    if (!cvt.buf) {
+        SDL_Log("sem memoria para o audio do filme");
         return;
+    }
     memcpy(cvt.buf, pcm, len);
     if (needed && (SDL_ConvertAudio(&cvt) < 0 || cvt.len_cvt < 0)) {
+        SDL_Log("SDL_ConvertAudio do filme: %s", SDL_GetError());
         SDL_free(cvt.buf);
         return;
     }
