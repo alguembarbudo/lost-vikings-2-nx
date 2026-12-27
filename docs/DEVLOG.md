@@ -268,3 +268,13 @@
 - **Validado:** descoberta/carga dos sete BMPs, ativação do caminho Hybrid em camadas e início do áudio DOS no Eden.
 - **Ainda não validado pela captura estática:** amplitude/período do bobbing do navio, animação contínua da bandeira, movimento de ondas/espuma, sincronização visual da água e duração/transição completa da cena. É necessária gravação de vídeo para comprovar esses pontos.
 - A abertura 4:3 SNES permanece preservada; esta validação é somente do perfil Hybrid da engine LV2.
+
+
+## 2026-12-27 — Diretriz de execução: fechar trabalho aberto antes de ampliar escopo
+
+- Decisão de produto/processo: suspender a criação de novas funcionalidades, conceitos visuais, protótipos paralelos e novas PRs enquanto houver trabalho iniciado aguardando validação ou integração.
+- Prioridade imediata da abertura Hybrid: concluir a cadeia já existente #63 (ordem correta/robustez do runtime) → #65 (helper de movimento vertical) → #66 (renderer em camadas, bandeira, oceano e espuma). Não abrir uma nova implementação concorrente.
+- Critério de conclusão da abertura: validar em vídeo no Eden movimento vertical do navio, animação da bandeira, sincronização oceano/espuma, reprodução do áudio DOS, skip e transição completa para gameplay; corrigir os defeitos encontrados; atualizar evidências; então preparar a integração da cadeia respeitando suas dependências.
+- Depois da abertura, retomar a fila de PRs já existentes da engine LV2 pela ordem de dependência e risco, começando por runtime LVM2/validação de assets e apresentação já implementados, sem misturar SNESRecomp.
+- Não encerrar PR como concluída apenas por CI/build; não fazer merge em `main` sem validação e revisão da cadeia; não criar branches/PRs novas para reembalar trabalho já aberto.
+- A auditoria atual encontrou dezenas de PRs abertas e predominantemente draft. Próximo trabalho de manutenção será classificar dependências, identificar superseded/duplicadas e fechar apenas após confirmar que o conteúdo está incorporado ou realmente substituído.
