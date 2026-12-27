@@ -1948,8 +1948,10 @@ static int play_hybrid_layered_opening(SDL_Renderer *renderer,
     was_paused = g_music_paused;
     g_music_paused = 1;
     if (g_audio) {
+        SDL_LockAudioDevice(g_audio);
         for (i = 0; i < MAX_VOICES; i++)
             g_voices[i].active = 0;
+        SDL_UnlockAudioDevice(g_audio);
     }
     movie_audio_start(audio_movie.audio, audio_movie.audio_size,
                       audio_movie.rate);
