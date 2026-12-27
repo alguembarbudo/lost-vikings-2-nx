@@ -18,7 +18,7 @@ class PrepareHybridOpeningAssetsTests(unittest.TestCase):
                 image.putpixel((0, 0), (10, 20, 30, 0))
             image.save(folder / f"{name}.png")
 
-    def test_writes_six_color_key_bmps_at_requested_size(self):
+    def test_writes_seven_color_key_bmps_at_requested_size(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / "source"
