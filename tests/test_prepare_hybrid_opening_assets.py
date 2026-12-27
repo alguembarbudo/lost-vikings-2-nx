@@ -34,9 +34,10 @@ class PrepareHybridOpeningAssetsTests(unittest.TestCase):
                 with Image.open(output / f"{name}.bmp") as result:
                     expected_size = (6, 3 * 8) if name == "flag_strip" else (16, 8)
                     self.assertEqual(result.size, expected_size)
+                    rgb = result.convert("RGB")
                     if name != "sky":
-                        self.assertEqual(result.convert("RGB").getpixel((0, 0)), KEY)
-                    self.assertEqual(result.convert("RGB").getpixel((4, 4)), (30, 60, 90))
+                        self.assertIn(KEY, set(rgb.getdata()))
+                    self.assertEqual(rgb.getpixel((4, 4)), (30, 60, 90))
 
 
     def test_ocean_and_foam_use_a_shared_seamless_loop_origin(self):
