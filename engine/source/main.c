@@ -174,8 +174,10 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
     Lv2Lvm2Result lvm2_result;
     Uint32 palette[256];
     Uint32 *img;
+    Uint16 *attrs;
+    LevelObject *objects = NULL;
     SDL_Texture *texture;
-    int x, y, yy, xx, ts;
+    int x, y, yy, xx, ts, count, i;
 
     lvm2_result = lv2_lvm2_parse((const uint8_t *)data, size, &lvm2_view);
     if (lvm2_result != LV2_LVM2_OK) {
@@ -208,8 +210,10 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
                      ((Uint32)pal[x * 3 + 1] << 8) | pal[x * 3 + 2];
 
     img = SDL_malloc((size_t)width * height * 4);
-    if (!img)
+    if (!img) {
+        SDL_Log("sem memoria para a imagem do nivel");
         return NULL;
+    }
     SDL_memset(img, 0, (size_t)width * height * 4);
     ts = tile_px * tile_px;
 
@@ -270,38 +274,27 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
         return NULL;
     }
     SDL_free(img);
-    info->width = width;
-    info->height = height;
-    info->tile_px = tile_px;
-    info->map_w = map_w;
-    info->map_h = map_h;
-    info->attrs = SDL_malloc((size_t)map_w * map_h * sizeof(Uint16));
-    if (!info->attrs) {
-        if (texture)
-            SDL_DestroyTexture(texture);
+    attrs = SDL_malloc((size_t)map_w * map_h * sizeof(Uint16));
+    if (!attrs) {
+        SDL_DestroyTexture(texture);
         SDL_Log("sem memoria para os atributos do nivel");
         return NULL;
     }
     for (x = 0; x < map_w * map_h; x++)
-        info->attrs[x] = (Uint16)(rd16(fg + (size_t)x * 2u) >> 10);
+        attrs[x] = (Uint16)(rd16(fg + (size_t)x * 2u) >> 10);
     /* A tabela é obrigatória e foi validada antes de qualquer leitura. */
-    info->objects = NULL;
-    info->object_count = 0;
-    if (lvm2_view.object_count > 0) {
-        int count = (int)lvm2_view.object_count;
-        int i;
-        info->objects = SDL_malloc((size_t)count * sizeof(LevelObject));
-        if (!info->objects) {
-            SDL_free(info->attrs);
-            info->attrs = NULL;
-            if (texture)
-                SDL_DestroyTexture(texture);
+    count = (int)lvm2_view.object_count;
+    if (count > 0) {
+        objects = SDL_malloc((size_t)count * sizeof(LevelObject));
+        if (!objects) {
+            SDL_free(attrs);
+            SDL_DestroyTexture(texture);
             SDL_Log("sem memoria para os objetos do nivel");
             return NULL;
         }
         for (i = 0; i < count; i++) {
             const Uint8 *o = data + lvm2_view.object_data_offset + (size_t)i * 14;
-            LevelObject *obj = &info->objects[i];
+            LevelObject *obj = &objects[i];
             obj->x = (Sint16)rd16(o);
             obj->y = (Sint16)rd16(o + 2);
             obj->w = rd16(o + 4);
@@ -310,8 +303,16 @@ static SDL_Texture *build_level_texture(SDL_Renderer *renderer, const Uint8 *dat
             obj->param1 = rd16(o + 10);
             obj->param2 = rd16(o + 12);
         }
-        info->object_count = count;
     }
+    /* So publica depois que todas as alocacoes deram certo. */
+    info->width = width;
+    info->height = height;
+    info->tile_px = tile_px;
+    info->map_w = map_w;
+    info->map_h = map_h;
+    info->attrs = attrs;
+    info->objects = objects;
+    info->object_count = count;
     return texture;
 }
 
@@ -335,6 +336,9 @@ static SDL_Texture *load_level(SDL_Renderer *renderer, int idx, LevelInfo *info)
     Uint8 *data;
     SDL_Texture *texture;
 
+    /* O chamador ja liberou attrs/objects. Se a carga falhar, info fica vazio
+     * (object_count 0), nunca com dados do nivel anterior ou lixo da pilha. */
+    memset(info, 0, sizeof(*info));
     snprintf(path, sizeof(path), "%s/assets/%s", g_root, g_levels[idx].file);
     data = (Uint8 *)SDL_LoadFile(path, &size);
     if (!data) {
@@ -1468,6 +1472,7 @@ static void entities_from_level(LevelInfo *lv)
     SDL_free(g_entities);
     g_entities = SDL_calloc(lv->object_count ? lv->object_count : 1, sizeof(Entity));
     g_entity_count = 0;
+    g_near_box = -1; /* indice da fase anterior nao vale na nova lista */
     g_key_count = 0;
     if (!g_entities)
         return;
