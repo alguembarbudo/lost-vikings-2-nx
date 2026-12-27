@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 WIDTH = 1280
 HEIGHT = 720
@@ -22,6 +22,50 @@ LAYERS = (
 )
 
 
+def choose_shared_water_seam(ocean: Image.Image, foam: Image.Image) -> int:
+    """Choose one cyclic x-origin that minimizes the combined ocean/foam seam."""
+    if ocean.size != foam.size:
+        raise ValueError("ocean.png and foam.png must have identical dimensions")
+
+    width, height = ocean.size
+    ocean_px = ocean.load()
+    foam_px = foam.load()
+    best_cut = 0
+    best_score = float("inf")
+
+    for cut in range(width):
+        score = 0.0
+        for pixels in (ocean_px, foam_px):
+            color_delta = 0
+            opaque_channels = 0
+            alpha_mismatches = 0
+            left_x = (cut - 1) % width
+
+            for y in range(height):
+                left = pixels[left_x, y]
+                right = pixels[cut, y]
+                left_opaque = left[3] != 0
+                right_opaque = right[3] != 0
+
+                if left_opaque and right_opaque:
+                    color_delta += (abs(left[0] - right[0]) +
+                                    abs(left[1] - right[1]) +
+                                    abs(left[2] - right[2]))
+                    opaque_channels += 3
+                elif left_opaque != right_opaque:
+                    alpha_mismatches += 1
+
+            if opaque_channels:
+                score += color_delta / opaque_channels
+            score += 255.0 * alpha_mismatches / height
+
+        if score < best_score:
+            best_score = score
+            best_cut = cut
+
+    return best_cut
+
+
 def prepare_assets(input_dir: Path, output_dir: Path,
                    width: int = WIDTH, height: int = HEIGHT) -> None:
     if width <= 0 or height <= 0:
@@ -30,6 +74,18 @@ def prepare_assets(input_dir: Path, output_dir: Path,
     missing = [name for name in LAYERS if not (input_dir / f"{name}.png").is_file()]
     if missing:
         raise FileNotFoundError("missing PNG layers: " + ", ".join(missing))
+
+    # Ocean and foam are scrolled as one water surface. Pick one shared
+    # cyclic origin that minimizes the repeat seam in both layers.
+    with Image.open(input_dir / "ocean.png") as ocean_source, \
+            Image.open(input_dir / "foam.png") as foam_source:
+        ocean_probe = ocean_source.convert("RGBA")
+        foam_probe = foam_source.convert("RGBA")
+        if ocean_probe.size != (width, height):
+            ocean_probe = ocean_probe.resize((width, height), Image.Resampling.NEAREST)
+        if foam_probe.size != (width, height):
+            foam_probe = foam_probe.resize((width, height), Image.Resampling.NEAREST)
+        water_seam = choose_shared_water_seam(ocean_probe, foam_probe)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     for name in LAYERS:
@@ -48,6 +104,9 @@ def prepare_assets(input_dir: Path, output_dir: Path,
                 expected_size = (width, height)
                 if rgba.size != expected_size:
                     rgba = rgba.resize(expected_size, Image.Resampling.NEAREST)
+
+            if name in ("ocean", "foam") and water_seam:
+                rgba = ImageChops.offset(rgba, -water_seam, 0)
 
             pixels = rgba.load()
             has_alpha = name != "sky"
@@ -88,7 +147,7 @@ def main() -> int:
         prepare_assets(args.input_dir, args.output_dir, args.width, args.height)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    print(f"Prepared {len(LAYERS)} Hybrid opening layers at {args.width}x{args.height}; flag strip has {FLAG_FRAMES} frames.")
+    print(f"Prepared {len(LAYERS)} Hybrid opening layers at {args.width}x{args.height}; shared ocean/foam loop seam starts at x={water_seam}; flag strip has {FLAG_FRAMES} frames.")
     return 0
 
 
