@@ -248,3 +248,14 @@
 - Prévia de composição: `hybrid_opening_layered_preview.mp4` (640×360, 12 FPS, 2,67 s); é uma demonstração do pipeline/camadas e não uma captura frame-a-frame do jogo.
 - **Limite visual:** assets de conceito assistidos por IA, baseados na referência aprovada. Ainda não há medição do movimento original; os defaults 7 px/2600 ms, parallax 2/5 px/s e água/espuma 24 px/s precisam ser comparados com a gravação correta.
 - Validação do head `933512bab014474703cf6b2d061a4db2e092f717`: build devkitA64 success, artefato NRO #17992425181; Tools/format checks success 7/7 no push e 7/7 no pull_request. PR #66 permanece draft e sem merge; testar no Eden após copiar os sete BMPs para o SD.
+
+
+### Fechamento de CI e ajuste final do bobbing — 2026-12-27
+
+- Amplitude vertical do navio elevada de 7 px para **10 px**, mantendo período de 2600 ms; aplicada somente à textura rígida do navio. A bandeira acompanha o deslocamento.
+- Oceano e espuma compartilham o mesmo scroll horizontal de 24 px/s; bandeira anima 8 quadros a 160 ms por quadro.
+- Head #66: `ef6448bba1382cba5abb1202349a8f056dd81940`.
+- Build Nintendo Switch/devkitA64 **success** no run [#52149943167](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52149943167); NRO publicado no artefato #17992122853.
+- Tools/format checks **7/7 success** no push [#52149943154](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52149943154) e **7/7 success** no pull_request [#52149945294](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52149945294).
+- Pacote SD local verificado: sete BMPs (seis telas 1280×720 e tira da bandeira 200×656), instaláveis em `sdmc:/switch/lost-vikings-2-nx/assets/opening_hybrid/`. O NRO cai de volta no player VBV1 se algum asset estiver ausente.
+- PR #66 permanece draft e sem merge. Falta a validação em runtime no Eden; os movimentos continuam sendo defaults artísticos, não medição da gravação original.
