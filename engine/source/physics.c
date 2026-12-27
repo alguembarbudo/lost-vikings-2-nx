@@ -2,6 +2,16 @@
 
 #include <limits.h>
 
+uint64_t lv_physics_distance_squared(int dx, int dy)
+{
+    int64_t x = dx;
+    int64_t y = dy;
+    uint64_t abs_x = (uint64_t)(x < 0 ? -x : x);
+    uint64_t abs_y = (uint64_t)(y < 0 ? -y : y);
+
+    return abs_x * abs_x + abs_y * abs_y;
+}
+
 static const uint8_t HEIGHT_EMPTY[16] =
     {32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32};
 static const uint8_t HEIGHT_FLAT[16] =
