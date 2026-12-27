@@ -200,7 +200,7 @@ void lv_opening_scene_render(SDL_Renderer *renderer,
         SDL_Rect ship_dst = {0, bob, output_w, output_h};
         SDL_Rect flag_src;
         SDL_Rect flag_dst;
-        int frame = (int)((elapsed_ms / 100u) % LV_OPENING_FLAG_FRAMES);
+        int frame = (int)((elapsed_ms / 160u) % LV_OPENING_FLAG_FRAMES);
 
         SDL_RenderCopy(renderer, scene->ship, NULL, &ship_dst);
         flag_src.x = 0;
@@ -216,5 +216,5 @@ void lv_opening_scene_render(SDL_Renderer *renderer,
 
     /* Foreground foam may overlap the lower hull; it is never attached to it. */
     draw_wrapped(renderer, scene->foam, output_w, output_h,
-                 -(int)(elapsed_ms * 39u / 1000u), 0);
+                 -(int)(elapsed_ms * 24u / 1000u), 0);
 }
