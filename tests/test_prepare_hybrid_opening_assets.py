@@ -1,9 +1,11 @@
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from prepare_hybrid_opening_assets import LAYERS, KEY, prepare_assets
 
 
