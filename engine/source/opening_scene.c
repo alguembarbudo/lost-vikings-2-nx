@@ -9,6 +9,8 @@
 #define LV_OPENING_SCREEN_W 1280
 #define LV_OPENING_SCREEN_H 720
 #define LV_OPENING_FLAG_FRAMES 8
+#define LV_OPENING_FLAG_X 635
+#define LV_OPENING_FLAG_Y 30
 #define LV_OPENING_TRANSPARENT_R 255
 #define LV_OPENING_TRANSPARENT_G 0
 #define LV_OPENING_TRANSPARENT_B 254
@@ -100,15 +102,16 @@ int lv_opening_scene_load(LvOpeningScene *scene,
     {
         int flag_w = 0, flag_h = 0;
         if (SDL_QueryTexture(scene->flag_strip, NULL, NULL, &flag_w, &flag_h) < 0 ||
-            flag_w != LV_OPENING_SCREEN_W ||
-            flag_h != LV_OPENING_SCREEN_H * LV_OPENING_FLAG_FRAMES) {
-            SDL_Log("flag_strip.bmp deve medir %dx%d (8 quadros verticais); recebido %dx%d",
-                    LV_OPENING_SCREEN_W,
-                    LV_OPENING_SCREEN_H * LV_OPENING_FLAG_FRAMES,
+            flag_w <= 0 || flag_w > 512 || flag_h <= 0 ||
+            flag_h % LV_OPENING_FLAG_FRAMES != 0 ||
+            flag_h / LV_OPENING_FLAG_FRAMES > 256) {
+            SDL_Log("flag_strip.bmp deve conter 8 quadros verticais compactos; recebido %dx%d",
                     flag_w, flag_h);
             lv_opening_scene_destroy(scene);
             return 0;
         }
+        scene->flag_w = flag_w;
+        scene->flag_frame_h = flag_h / LV_OPENING_FLAG_FRAMES;
     }
 
     scene->loaded = 1;
@@ -176,14 +179,20 @@ void lv_opening_scene_render(SDL_Renderer *renderer,
     {
         SDL_Rect ship_dst = {0, bob, output_w, output_h};
         SDL_Rect flag_src;
-        SDL_Rect flag_dst = ship_dst;
+        SDL_Rect flag_dst;
         int frame = (int)((elapsed_ms / 100u) % LV_OPENING_FLAG_FRAMES);
+        int sx = output_w / LV_OPENING_SCREEN_W;
+        int sy = output_h / LV_OPENING_SCREEN_H;
 
         SDL_RenderCopy(renderer, scene->ship, NULL, &ship_dst);
         flag_src.x = 0;
-        flag_src.y = frame * LV_OPENING_SCREEN_H;
-        flag_src.w = LV_OPENING_SCREEN_W;
-        flag_src.h = LV_OPENING_SCREEN_H;
+        flag_src.y = frame * scene->flag_frame_h;
+        flag_src.w = scene->flag_w;
+        flag_src.h = scene->flag_frame_h;
+        flag_dst.x = LV_OPENING_FLAG_X * sx;
+        flag_dst.y = bob + LV_OPENING_FLAG_Y * sy;
+        flag_dst.w = scene->flag_w * sx;
+        flag_dst.h = scene->flag_frame_h * sy;
         SDL_RenderCopy(renderer, scene->flag_strip, &flag_src, &flag_dst);
     }
 
