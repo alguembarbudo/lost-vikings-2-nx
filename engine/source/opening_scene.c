@@ -138,6 +138,24 @@ int lv_opening_scene_load(LvOpeningScene *scene,
     return 1;
 }
 
+static void draw_parallax(SDL_Renderer *renderer,
+                            SDL_Texture *texture,
+                            int output_w,
+                            int output_h,
+                            int offset_x)
+{
+    SDL_Rect dst;
+
+    if (!texture || output_w <= 0 || output_h <= 0)
+        return;
+
+    dst.x = offset_x;
+    dst.y = 0;
+    dst.w = output_w;
+    dst.h = output_h;
+    SDL_RenderCopy(renderer, texture, NULL, &dst);
+}
+
 static void draw_wrapped(SDL_Renderer *renderer,
                          SDL_Texture *texture,
                          int output_w,
@@ -186,10 +204,10 @@ void lv_opening_scene_render(SDL_Renderer *renderer,
     /* The distant layers drift more slowly than the moving water surface. */
     SDL_RenderCopy(renderer, scene->sky, NULL,
                    &(SDL_Rect){0, 0, output_w, output_h});
-    draw_wrapped(renderer, scene->clouds_far, output_w, output_h,
-                 -(int)(elapsed_ms * 2u / 1000u), 0);
-    draw_wrapped(renderer, scene->clouds_near, output_w, output_h,
-                 -(int)(elapsed_ms * 5u / 1000u), 0);
+    draw_parallax(renderer, scene->clouds_far, output_w, output_h,
+                  -(int)(elapsed_ms * 2u / 1000u));
+    draw_parallax(renderer, scene->clouds_near, output_w, output_h,
+                  -(int)(elapsed_ms * 5u / 1000u));
 
     /* Ocean and crest foam move independently of the vessel. */
     draw_wrapped(renderer, scene->ocean, output_w, output_h,
