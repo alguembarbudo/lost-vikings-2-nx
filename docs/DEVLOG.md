@@ -219,3 +219,14 @@
 - O workflow Tools and format checks terminou **7/7 jobs success** tanto no push [#52145223886](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52145223886) quanto no pull_request [#52145266178](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52145266178), incluindo `opening-motion-host`, physics, presentation e matriz Python 3.10/3.13 Linux/Windows.
 - O build devkitA64 já havia terminado success e publicou o NRO no artefato #17990002283.
 - Issue #64 recebeu o resumo do componente e dos resultados.
+
+
+## 2026-12-27 — Renderer SDL em camadas para a abertura Hybrid (PR #66)
+
+- Criada branch `ci/hybrid-layered-opening-renderer`, empilhada sobre a PR #65 (helper de bobbing vertical).
+- Adicionado `engine/source/opening_scene.c/.h`: carrega seis texturas full-canvas BMP (sky, clouds_far, clouds_near, ocean, ship, foam), usa color key #FF00FE e compõe a cena na ordem céu → nuvens distantes → nuvens próximas → oceano → navio → espuma.
+- O deslocamento vertical de `lv_opening_ship_bob_offset()` é aplicado apenas à textura completa do navio. Nuvens, oceano e espuma têm scroll independente; a espuma é uma camada de primeiro plano separada que pode cruzar a silhueta inferior do casco.
+- Integrado ao fluxo de abertura somente no perfil Hybrid com `dos_visuals_enabled`. Se uma das seis camadas faltar ou falhar, a engine mantém o player `intro.vb` atual como fallback. O áudio continua vindo do `intro.vb`; Escape/Enter/Space e botões de skip no controle encerram a cena em camadas.
+- Adicionada ferramenta `tools/prepare_hybrid_opening_assets.py` para converter seis PNGs com alpha binário em BMPs color-key 1280×720, com validação de transparência e colisão com a cor reservada; adicionados testes unitários e documentação em `docs/hybrid_opening_layers.md`.
+- **Estado da arte:** o renderer e o pipeline estão no código, mas os seis PNGs-fonte / BMPs finais ainda não foram adicionados ao repo nem ao SD. Até que sejam instalados, o runtime continua usando a FMV VB original. O balanço do barco está integrado ao renderer, mas ainda depende de assets separados para ser visível.
+- **Validação:** CI host e build devkitA64 da PR #66 foram disparados; resultados serão registrados quando concluírem. Nenhum merge foi realizado. Escopo exclusivo do perfil Hybrid da engine LV2; sem alteração à SNESRecomp ou à abertura 4:3.
