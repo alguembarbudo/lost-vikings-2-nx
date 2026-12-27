@@ -8,6 +8,7 @@
 #define LV_OPENING_LAYER_DIR "/assets/opening_hybrid"
 #define LV_OPENING_SCREEN_W 1280
 #define LV_OPENING_SCREEN_H 720
+#define LV_OPENING_FLAG_FRAMES 8
 #define LV_OPENING_TRANSPARENT_R 255
 #define LV_OPENING_TRANSPARENT_G 0
 #define LV_OPENING_TRANSPARENT_B 254
@@ -69,6 +70,7 @@ void lv_opening_scene_destroy(LvOpeningScene *scene)
     if (scene->clouds_near) SDL_DestroyTexture(scene->clouds_near);
     if (scene->ocean) SDL_DestroyTexture(scene->ocean);
     if (scene->ship) SDL_DestroyTexture(scene->ship);
+    if (scene->flag_strip) SDL_DestroyTexture(scene->flag_strip);
     if (scene->foam) SDL_DestroyTexture(scene->foam);
     SDL_memset(scene, 0, sizeof(*scene));
 }
@@ -86,12 +88,27 @@ int lv_opening_scene_load(LvOpeningScene *scene,
     scene->clouds_near = load_layer(renderer, asset_root, "clouds_near.bmp", 1);
     scene->ocean = load_layer(renderer, asset_root, "ocean.bmp", 1);
     scene->ship = load_layer(renderer, asset_root, "ship.bmp", 1);
+    scene->flag_strip = load_layer(renderer, asset_root, "flag_strip.bmp", 1);
     scene->foam = load_layer(renderer, asset_root, "foam.bmp", 1);
 
     if (!scene->sky || !scene->clouds_far || !scene->clouds_near ||
-        !scene->ocean || !scene->ship || !scene->foam) {
+        !scene->ocean || !scene->ship || !scene->flag_strip || !scene->foam) {
         lv_opening_scene_destroy(scene);
         return 0;
+    }
+
+    {
+        int flag_w = 0, flag_h = 0;
+        if (SDL_QueryTexture(scene->flag_strip, NULL, NULL, &flag_w, &flag_h) < 0 ||
+            flag_w != LV_OPENING_SCREEN_W ||
+            flag_h != LV_OPENING_SCREEN_H * LV_OPENING_FLAG_FRAMES) {
+            SDL_Log("flag_strip.bmp deve medir %dx%d (8 quadros verticais); recebido %dx%d",
+                    LV_OPENING_SCREEN_W,
+                    LV_OPENING_SCREEN_H * LV_OPENING_FLAG_FRAMES,
+                    flag_w, flag_h);
+            lv_opening_scene_destroy(scene);
+            return 0;
+        }
     }
 
     scene->loaded = 1;
@@ -158,7 +175,16 @@ void lv_opening_scene_render(SDL_Renderer *renderer,
     bob = lv_opening_ship_bob_offset(elapsed_ms, 7, 2600);
     {
         SDL_Rect ship_dst = {0, bob, output_w, output_h};
+        SDL_Rect flag_src;
+        SDL_Rect flag_dst = ship_dst;
+        int frame = (int)((elapsed_ms / 100u) % LV_OPENING_FLAG_FRAMES);
+
         SDL_RenderCopy(renderer, scene->ship, NULL, &ship_dst);
+        flag_src.x = 0;
+        flag_src.y = frame * LV_OPENING_SCREEN_H;
+        flag_src.w = LV_OPENING_SCREEN_W;
+        flag_src.h = LV_OPENING_SCREEN_H;
+        SDL_RenderCopy(renderer, scene->flag_strip, &flag_src, &flag_dst);
     }
 
     /* Foreground foam may overlap the lower hull; it is never attached to it. */
