@@ -259,3 +259,12 @@
 - Tools/format checks **7/7 success** no push [#52149943154](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52149943154) e **7/7 success** no pull_request [#52149945294](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52149945294).
 - Pacote SD local verificado: sete BMPs (seis telas 1280×720 e tira da bandeira 200×656), instaláveis em `sdmc:/switch/lost-vikings-2-nx/assets/opening_hybrid/`. O NRO cai de volta no player VBV1 se algum asset estiver ausente.
 - PR #66 permanece draft e sem merge. Falta a validação em runtime no Eden; os movimentos continuam sendo defaults artísticos, não medição da gravação original.
+
+
+## 2026-12-27 — Primeira validação visual no Eden da abertura Hybrid em camadas
+
+- Captura enviada pelo usuário confirma que a nova composição artística Hybrid 16:9 foi carregada no Eden: céu/estrelas, nuvens, navio completo com gávea e bandeira, oceano e espuma aparecem na cena.
+- Usuário também confirma reprodução do áudio da abertura DOS LV2. O renderer usa a faixa de áudio extraída de `assets/fmv/intro.vb`, mantendo o áudio original enquanto substitui a imagem do filme pela composição em camadas.
+- **Validado:** descoberta/carga dos sete BMPs, ativação do caminho Hybrid em camadas e início do áudio DOS no Eden.
+- **Ainda não validado pela captura estática:** amplitude/período do bobbing do navio, animação contínua da bandeira, movimento de ondas/espuma, sincronização visual da água e duração/transição completa da cena. É necessária gravação de vídeo para comprovar esses pontos.
+- A abertura 4:3 SNES permanece preservada; esta validação é somente do perfil Hybrid da engine LV2.
