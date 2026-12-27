@@ -6,7 +6,7 @@ Place the generated files on the SD card at:
 
 `sdmc:/switch/lost-vikings-2-nx/assets/opening_hybrid/`
 
-Required layers: six full-canvas 1280×720 images plus an eight-frame vertical flag strip (1280×5760):
+Required layers: six full-canvas 1280×720 images plus a compact eight-frame vertical flag strip:
 
 | File | Contents | Transparency |
 |---|---|---|
@@ -24,7 +24,7 @@ Prepare the BMP layers from transparent PNG source layers with:
 python tools/prepare_hybrid_opening_assets.py ./opening_hybrid_png ./output/opening_hybrid
 ```
 
-The input directory must contain `sky.png`, `clouds_far.png`, `clouds_near.png`, `ocean.png`, `ship.png`, `flag_strip.png` and `foam.png`. `flag_strip.png` must be an eight-frame vertical strip cropped tightly around the cloth (not the pole); all frames must have identical dimensions. The engine places this strip at the flag anchor on the mast, and it inherits the ship's vertical bob. PNGs are resized with nearest-neighbor sampling to 1280×720. Opaque pixels that collide with the reserved color key are rejected rather than silently punched out.
+The input directory must contain `sky.png`, `clouds_far.png`, `clouds_near.png`, `ocean.png`, `ship.png`, `flag_strip.png` and `foam.png`. `flag_strip.png` must be an eight-frame vertical strip cropped tightly around the cloth (not the pole); all frames must have identical dimensions. The engine places this strip at the flag anchor on the mast, and it inherits the ship's vertical bob. The six full-canvas PNGs are resized with nearest-neighbor sampling to 1280×720; the compact flag strip keeps its source dimensions. Opaque pixels that collide with the reserved color key are rejected rather than silently punched out.
 
 ## Composition and motion contract
 
