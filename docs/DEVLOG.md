@@ -408,3 +408,11 @@
 - Distinção necessária: há movimento horizontal da textura, mas a sequência temporal multi-frame de cristas descrita no protótipo v2 da issue #64 (48 quadros/24 fps) não está ligada ao runtime. Não marcar a animação de forma das cristas como concluída.
 - O diagnóstico foi registrado na issue #64 e na descrição da PR #66. A conclusão requer formato compacto multi-frame com âncora/dimensões/taxa explícitas, testes host de avanço/loop dos quadros e vídeo de validação no Eden; a comparação com a captura original continua necessária para separar medidas reais dos defaults artísticos.
 - Respeitada a diretriz de não abrir nova PR de abertura enquanto a cadeia #63 → #65 → #66 estiver aguardando validação visual.
+
+
+### Atualização da cobertura de áudio — head #67 `45effda1` — 2026-12-27
+
+- Acrescentado `case_play_music_load_failure_preserves_track`: quando `SDL_LoadWAV` falha para a faixa seguinte, `play_music()` deixa intactos o ponteiro PCM em uso, comprimento, taxa, índice de faixa, cursor e estado pause.
+- A auditoria confirmou que a inicialização e a leitura de estado no teste ocorrem sob `SDL_LockAudioDevice()`, e a troca de 300 faixas é exercitada com o callback SDL ativo.
+- Head `45effda1d74adbbb17ef89a643828488aa249b38`: `runtime-faults-host` **25/25** sob ASan/UBSan no push [#52189242923](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52189242923) e no pull_request [#52189249525](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52189249525); Tools/format **9/9** nos dois eventos; build devkitA64 **success** [#52189242955](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52189242955), artefato NRO #18008405226 (2,900,247 bytes; expira em 2027-01-10).
+- PR #67 permanece draft sobre #66. A evidência é de harness host com SDL dummy + sanitizers; não substitui a repetição do smoke test LVM2 no Eden usando o NRO consolidado nem constitui prova formal de ausência de data races.
