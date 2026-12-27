@@ -357,3 +357,11 @@
 - Pacote SD v3 gerado para Eden: `lv2_hybrid_opening_assets_v3_sd.zip`; origem comum escolhida x=3. Verificação dos BMPs: ocean edge delta médio RGB 1,553 / 0 mismatch de alpha; foam 0 / 0. O offset relativo entre oceano e espuma foi preservado.
 - Head #66 `7886a698dd49adfcddea77411c95d1bd5703c5e9`: build devkitA64 **success** ([run #52181729919](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181729919), artefato NRO #18004572848); Tools/format **7/7 success** no push [#52181729908](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181729908) e no pull_request [#52181735160](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181735160).
 - A nova arte v3 ainda precisa ser copiada para o SD e vista em movimento no Eden. A PR #66 permanece draft até confirmar bobbing, bandeira, superfície/espuma e transição integral.
+
+### Pacote SD v3 entregue — emenda do oceano corrigida — 2026-12-27
+
+- Pacote atualizado local para instalação no Eden: `lv2_hybrid_opening_assets_v3_sd.zip`. Contém sete BMPs em `assets/opening_hybrid/` e `README_INSTALL.txt`; o pacote foi aberto e os sete arquivos conferidos.
+- Alteração de arte apenas em `ocean.bmp` e `foam.bmp`: origem cíclica comum selecionada em x=3 e as duas camadas rotacionadas juntas. Métricas pós-exportação: oceano delta médio nas bordas 1,553 RGB / 0 incompatibilidades de transparência; espuma delta 0 / 0 incompatibilidades. O alinhamento relativo entre cristas e espuma foi mantido.
+- NRO/runtime não precisou de mudança de código para esta correção de seam; o pipeline de preparação foi atualizado e testado. Build devkitA64 ainda foi executado no head da PR #66 e passou.
+- Head #66 `7886a698dd49adfcddea77411c95d1bd5703c5e9`: build devkitA64 **success** ([run #52181729919](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181729919)); Tools/format **7/7** no push [#52181729908](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181729908) e pull_request [#52181735160](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181735160).
+- A PR #66 continua draft até a gravação do Eden confirmar em movimento bobbing do navio, bandeira, ondas/espuma e transição completa.
