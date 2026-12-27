@@ -195,7 +195,7 @@ void lv_opening_scene_render(SDL_Renderer *renderer,
     draw_wrapped(renderer, scene->ocean, output_w, output_h,
                  -(int)(elapsed_ms * 24u / 1000u), 0);
 
-    bob = lv_opening_ship_bob_offset(elapsed_ms, 7, 2600);
+    bob = lv_opening_ship_bob_offset(elapsed_ms, 10, 2600);
     {
         SDL_Rect ship_dst = {0, bob, output_w, output_h};
         SDL_Rect flag_src;
