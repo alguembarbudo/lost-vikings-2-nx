@@ -488,43 +488,114 @@ static void make_label(const char *path, char *out, size_t size)
 }
 
 /* lê um WAV e converte para S16 mono (dst_rate 0 = mantém a taxa original) */
+/* WAV/PCM buffers are capped to keep malformed or huge assets bounded on Switch. */
+#define LV_AUDIO_MAX_BUFFER_BYTES (64u * 1024u * 1024u)
+
+/* lê um WAV e converte para S16 mono (dst_rate 0 = mantém a taxa original) */
 static int load_audio(const char *path, Uint8 **out_pcm, Uint32 *out_len,
                       int *out_rate, int dst_rate)
 {
     SDL_AudioSpec spec;
-    Uint8 *buf = NULL;
-    Uint32 len = 0;
+    Uint8 *source = NULL;
+    Uint8 *converted = NULL;
+    Uint32 source_len = 0;
+    Uint32 converted_len = 0;
     SDL_AudioCVT cvt;
+    int target_rate;
     int needed;
+    size_t capacity;
 
-    if (!SDL_LoadWAV(path, &spec, &buf, &len))
+    if (!path || !out_pcm || !out_len || !out_rate)
         return 0;
-    *out_rate = dst_rate > 0 ? dst_rate : spec.freq;
-    needed = SDL_BuildAudioCVT(&cvt, spec.format, spec.channels, spec.freq,
-                              AUDIO_S16SYS, 1, dst_rate > 0 ? dst_rate : spec.freq);
-    if (needed < 0) {
-        SDL_FreeWAV(buf);
+
+    *out_pcm = NULL;
+    *out_len = 0;
+    *out_rate = 0;
+
+    if (!SDL_LoadWAV(path, &spec, &source, &source_len)) {
+        SDL_Log("SDL_LoadWAV(%s): %s", path, SDL_GetError());
         return 0;
     }
+
+    target_rate = dst_rate > 0 ? dst_rate : spec.freq;
+    if (spec.freq <= 0 || target_rate <= 0 || source_len == 0 ||
+        source_len > INT_MAX || source_len > LV_AUDIO_MAX_BUFFER_BYTES) {
+        SDL_Log("WAV invalido ou acima do limite (%s, %u bytes, %d Hz)",
+                path, source_len, spec.freq);
+        SDL_FreeWAV(source);
+        return 0;
+    }
+
+    needed = SDL_BuildAudioCVT(&cvt, spec.format, spec.channels, spec.freq,
+                              AUDIO_S16SYS, 1, target_rate);
+    if (needed < 0) {
+        SDL_Log("SDL_BuildAudioCVT(%s): %s", path, SDL_GetError());
+        SDL_FreeWAV(source);
+        return 0;
+    }
+
     if (needed == 0) {
-        *out_pcm = SDL_malloc(len);
-        if (*out_pcm)
-            memcpy(*out_pcm, buf, len);
-        *out_len = len;
-    } else {
-        cvt.len = len;
-        cvt.buf = SDL_malloc((size_t)len * cvt.len_mult);
-        if (!cvt.buf) {
-            SDL_FreeWAV(buf);
+        capacity = source_len;
+        if (capacity > LV_AUDIO_MAX_BUFFER_BYTES || (capacity & 1u) != 0) {
+            SDL_Log("WAV PCM alinhamento/tamanho invalido: %s", path);
+            SDL_FreeWAV(source);
             return 0;
         }
-        memcpy(cvt.buf, buf, len);
-        SDL_ConvertAudio(&cvt);
-        *out_pcm = cvt.buf;
-        *out_len = cvt.len_cvt;
+        converted = SDL_malloc(capacity);
+        if (converted)
+            memcpy(converted, source, capacity);
+        converted_len = source_len;
+    } else {
+        if (cvt.len_mult <= 0 ||
+            (size_t)source_len > ((size_t)-1) / (size_t)cvt.len_mult) {
+            SDL_Log("fator de conversao WAV invalido: %s", path);
+            SDL_FreeWAV(source);
+            return 0;
+        }
+
+        capacity = (size_t)source_len * (size_t)cvt.len_mult;
+        if (capacity == 0 || capacity > LV_AUDIO_MAX_BUFFER_BYTES ||
+            capacity > INT_MAX) {
+            SDL_Log("WAV convertido excederia o limite (%s, %lu bytes)",
+                    path, (unsigned long)capacity);
+            SDL_FreeWAV(source);
+            return 0;
+        }
+
+        cvt.len = (int)source_len;
+        cvt.buf = SDL_malloc(capacity);
+        if (!cvt.buf) {
+            SDL_Log("sem memoria para converter WAV: %s", path);
+            SDL_FreeWAV(source);
+            return 0;
+        }
+        memcpy(cvt.buf, source, source_len);
+
+        if (SDL_ConvertAudio(&cvt) < 0 || cvt.len_cvt <= 0 ||
+            cvt.len_cvt > (int)capacity || (cvt.len_cvt & 1) != 0) {
+            SDL_Log("SDL_ConvertAudio(%s): conversao falhou (%s)",
+                    path, SDL_GetError());
+            SDL_free(cvt.buf);
+            SDL_FreeWAV(source);
+            return 0;
+        }
+
+        converted = cvt.buf;
+        converted_len = (Uint32)cvt.len_cvt;
     }
-    SDL_FreeWAV(buf);
-    return *out_pcm != NULL;
+
+    SDL_FreeWAV(source);
+    if (!converted || converted_len == 0 ||
+        converted_len > LV_AUDIO_MAX_BUFFER_BYTES ||
+        (converted_len & 1u) != 0) {
+        SDL_free(converted);
+        return 0;
+    }
+
+    *out_pcm = converted;
+    *out_len = converted_len;
+    *out_rate = target_rate;
+    return 1;
 }
 
 static void audio_callback(void *userdata, Uint8 *stream, int len)
@@ -592,45 +663,51 @@ static void play_music(int idx)
 {
     char path[512];
     Uint8 *pcm = NULL;
+    Uint8 *old_pcm;
     Uint32 len = 0;
     int rate = 0;
+    int target_rate;
 
     if (idx < 0 || idx >= g_track_count)
         return;
+
     snprintf(path, sizeof(path), "%s/assets/music/%s", g_root, g_track_names[idx]);
-    if (!load_audio(path, &pcm, &len, &rate, 0)) {
-        SDL_Log("falha ao carregar %s", path);
+
+    /*
+     * Keep the currently open device at one rate. New tracks are converted
+     * before publication, so the callback never sees a device/track mismatch.
+     */
+    target_rate = g_audio ? g_audio_rate : 0;
+    if (!load_audio(path, &pcm, &len, &rate, target_rate)) {
+        SDL_Log("falha ao carregar/converter %s", path);
         return;
     }
-    if (g_audio && rate != g_audio_rate) {
-        SDL_CloseAudioDevice(g_audio);
-        g_audio = 0;
-    }
+
+    /*
+     * Swap the active pointer and its cursor while the callback is stopped.
+     * Free the old buffer only after unlocking: the callback can then observe
+     * only the new pointer, never freed memory.
+     */
     if (g_audio)
         SDL_LockAudioDevice(g_audio);
-    SDL_free(g_music.pcm);
+
+    old_pcm = g_music.pcm;
     g_music.pcm = pcm;
     g_music.len = len;
     g_music.rate = rate;
     g_music_pos = 0;
     g_music_paused = 0;
     g_music_index = idx;
+
     if (g_audio)
         SDL_UnlockAudioDevice(g_audio);
-    else
-        open_audio(rate);
-    if (g_audio && rate != g_audio_rate) {
-        SDL_free(g_music.pcm);
-        g_music.pcm = NULL;
-        g_music.len = 0;
-        if (!load_audio(path, &pcm, &len, &rate, g_audio_rate)) {
-            SDL_Log("falha ao converter %s para %d Hz", path, g_audio_rate);
-            return;
-        }
-        g_music.pcm = pcm;
-        g_music.len = len;
-        g_music.rate = rate;
-    }
+
+    SDL_free(old_pcm);
+
+    /* No device existed yet; open it only after a valid track is installed. */
+    if (!g_audio && !open_audio(rate))
+        SDL_Log("musica carregada, mas dispositivo de audio indisponivel");
+
     SDL_Log("musica %d/%d: %s (%d Hz)", idx + 1, g_track_count,
             g_track_names[idx], rate);
 }
