@@ -294,3 +294,12 @@
 - PR #63 (correção da ordem de abertura e robustez do runtime) e PR #65 (helper de movimento vertical) foram retiradas de draft e marcadas **ready for review**, após revisão do diff e confirmação dos checks/builds existentes.
 - PR #66 permanece draft apenas pelo gate de vídeo no Eden: confirmar bobbing vertical, bandeira animada, ondas/espuma e transição completa. Build devkitA64 e host CI estão aprovados; isso não substitui a validação visual.
 - Dependência preservada: #60 → #63 → #65 → #66. Nenhum merge foi realizado e `main` permanece intocada.
+
+
+### Consolidação da fila anterior da abertura — 2026-12-27
+
+- PRs #30, #47, #48, #57 e #60 foram marcadas **ready for review** após confirmar checks host aprovados; #60 também possui build devkitA64 aprovado. A cadeia de dependências agora está visível para revisão em ordem: #29 → #30 → #47 → #48 → #57 → #60 → #63 → #65 → #66.
+- PR #29 permanece draft por ainda precisar de validação no Eden da abertura SNES Original.
+- PR #42 (loop SDL_QUIT) foi fechada como supersedida após absorver seu `break` na PR #63, commit `6fc49b2bd8f27d196b20ba3ff3e75b169dbdd8b3`.
+- PR #43 (gate opt-in DOS) foi fechada como duplicata supersedida pela #47, que contém a mesma regra por meio de `lv_presentation_opening_mode()` e testes adicionais.
+- PRs #63 e #65 também estão ready for review; #66 permanece draft pelo gate de vídeo da animação no Eden. Nenhuma PR foi merged e `main` continua intocada.
