@@ -12,7 +12,8 @@ from prepare_hybrid_opening_assets import LAYERS, KEY, prepare_assets
 class PrepareHybridOpeningAssetsTests(unittest.TestCase):
     def make_inputs(self, folder: Path) -> None:
         for name in LAYERS:
-            image = Image.new("RGBA", (8, 4), (30, 60, 90, 255))
+            size = (8, 4 * 8) if name == "flag_strip" else (8, 4)
+            image = Image.new("RGBA", size, (30, 60, 90, 255))
             if name != "sky":
                 image.putpixel((0, 0), (10, 20, 30, 0))
             image.save(folder / f"{name}.png")
@@ -31,7 +32,8 @@ class PrepareHybridOpeningAssetsTests(unittest.TestCase):
                              sorted(f"{name}.bmp" for name in LAYERS))
             for name in LAYERS:
                 with Image.open(output / f"{name}.bmp") as result:
-                    self.assertEqual(result.size, (16, 8))
+                    expected_size = (16, 8 * 8) if name == "flag_strip" else (16, 8)
+                    self.assertEqual(result.size, expected_size)
                     if name != "sky":
                         self.assertEqual(result.convert("RGB").getpixel((0, 0)), KEY)
                     self.assertEqual(result.convert("RGB").getpixel((4, 4)), (30, 60, 90))
