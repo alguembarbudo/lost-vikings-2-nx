@@ -194,3 +194,14 @@
 - Exportações locais: `viking_banner_flutter.gif` (20 quadros, 10 FPS, loop de 2 s), `viking_banner_flutter.mp4` e `viking_banner_rgba.png` (recorte transparente do tecido para futura integração).
 - **Proveniência/limite:** animação procedural aplicada à imagem estática aprovada; não foi extraída de frames do jogo original. O movimento é uma proposta artística, ainda sujeito à aprovação visual e integração no renderer da engine LV2.
 - **Estado:** asset de referência animado criado; não integrado ao runtime, não incluído em NRO e sem relação com SNESRecomp.
+
+
+## 2026-12-27 — Base técnica de bobbing vertical para a abertura Hybrid (PR #65)
+
+- Criada a branch `ci/hybrid-vertical-bobbing` a partir do head #63, sem alterar `main`.
+- Adicionados `engine/source/opening_motion.c/.h` com a função pura `lv_opening_ship_bob_offset(elapsed_ms, amplitude_px, period_ms)`. A função fornece offset senoidal limitado, com reversão suave e ciclo contínuo; o renderer deverá aplicar o resultado somente à camada do navio.
+- Adicionado `tests/test_opening_motion.c` cobrindo amplitude, marcos do ciclo, periodicidade e entradas inválidas; novo job `opening-motion-host` no CI.
+- **Teste host local passou:** `opening motion host tests: OK`.
+- PR draft #65 aberta, empilhada sobre #63. CI host e build Nintendo Switch/devkitA64 foram disparados no head `92e35d9f8acf028c75e5fa5ebcb30e6e1430f391` (em execução no momento do registro).
+- **Limite explícito:** este commit prepara a matemática e cobertura host, mas ainda não altera a cena em runtime. `play_movie()` desenha `intro.vb` como uma textura de vídeo completa; não é possível mover só o navio por esse caminho. A próxima fase precisa de assets transparentes e um renderer em camadas para manter navio/bandeira independentes do oceano/espuma.
+- Escopo exclusivo da apresentação Hybrid da engine LV2. Não altera SNESRecomp, LVM2 nem abertura 4:3.
