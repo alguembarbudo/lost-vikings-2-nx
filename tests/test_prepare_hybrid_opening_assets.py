@@ -38,6 +38,17 @@ class PrepareHybridOpeningAssetsTests(unittest.TestCase):
                         self.assertEqual(result.convert("RGB").getpixel((0, 0)), KEY)
                     self.assertEqual(result.convert("RGB").getpixel((4, 4)), (30, 60, 90))
 
+
+    def test_rejects_flag_strip_frames_above_texture_budget(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_inputs(root)
+            Image.new("RGBA", (513, 8 * 257), (30, 60, 90, 255)).save(
+                root / "flag_strip.png"
+            )
+            with self.assertRaisesRegex(ValueError, "at most 512x256"):
+                prepare_assets(root, root / "output", width=8, height=4)
+
     def test_rejects_partial_alpha(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
