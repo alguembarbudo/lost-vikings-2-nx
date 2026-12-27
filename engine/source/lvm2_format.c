@@ -99,6 +99,10 @@ Lv2Lvm2Result lv2_lvm2_parse(const uint8_t *data, size_t size,
     if (!add_product(&need, parsed.tile_count, tile_area))
         return LV2_LVM2_SIZE_OVERFLOW;
 
+    /* Every section up to here must be in the file before tiles are scanned. */
+    if (size < need)
+        return LV2_LVM2_TRUNCATED_PAYLOAD;
+
     {
         size_t i;
         for (i = parsed.tiles_offset; i < need; i++) {

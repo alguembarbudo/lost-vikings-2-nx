@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifndef LV2_LVM2_ALLOCATION_LIMIT
@@ -154,6 +155,25 @@ static void test_truncation_trailing_and_object_limit(void)
     assert(lv2_lvm2_parse(bytes, size, &view) == LV2_LVM2_TOO_MANY_OBJECTS);
 }
 
+/* A file cut inside the tile block must be rejected without reading past size. */
+static void test_truncated_tiles_are_not_read(void)
+{
+    uint8_t bytes[24 + 3 + 2 + 64 + 2];
+    const size_t cut = 24 + 3 + 2 + 10;
+    Lv2Lvm2View view;
+    uint8_t *exact;
+
+    make_lvm2(bytes, 8, 0, 0, 0, 0);
+    bytes[cut] = 0xFF; /* invalid index located beyond the declared size */
+    assert(lv2_lvm2_parse(bytes, cut, &view) == LV2_LVM2_TRUNCATED_PAYLOAD);
+
+    exact = malloc(cut); /* exact-size block lets ASan catch any overread */
+    assert(exact);
+    memcpy(exact, bytes, cut);
+    assert(lv2_lvm2_parse(exact, cut, &view) == LV2_LVM2_TRUNCATED_PAYLOAD);
+    free(exact);
+}
+
 int main(void)
 {
     test_valid_depths_and_offsets();
@@ -162,6 +182,7 @@ int main(void)
     test_renderer_int_index_limit();
     test_allocation_sizes_fit_size_t();
     test_truncation_trailing_and_object_limit();
+    test_truncated_tiles_are_not_read();
     puts("LVM2 host tests: OK");
     return 0;
 }
