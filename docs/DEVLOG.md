@@ -332,3 +332,11 @@
 - Tools/format pull_request: **7/7 success** no run [#52180835724](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52180835724).
 - A matriz incluiu `opening-motion-host`, `physics-host`, `presentation-host` e os testes Python 3.10/3.13 em Ubuntu/Windows.
 - **Eden pendente:** a última evidência do usuário confirma composição e áudio. Ainda falta gravação em movimento para aceitar bobbing, bandeira, espuma e transição. PR #66 permanece draft.
+
+
+### Consolidação do encaminhamento de SDL_QUIT no FMV DOS — 2026-12-27
+
+- A correção antes isolada na PR #44 foi incorporada à PR #66: `play_movie()` agora separa `SDL_QUIT` das ações de skip, reenfileira o evento e interrompe o polling; o loop principal recebe o pedido de fechar a aplicação depois da limpeza do player.
+- A PR #44 foi fechada como supersedida pela #66, evitando manter duas branches com alteração idêntica em `main.c`.
+- Head #66 `30aae4540a4eae6e8aadd97f15f3b4702014e5cb`: build devkitA64 **success** (run [#52181094552](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181094552), artefato #18003605188); Tools/format **7/7** no push [#52181094391](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181094391) e **7/7** no pull_request [#52181101519](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52181101519).
+- PR #66 permanece draft somente pelo gate de vídeo no Eden para comprovar movimento do navio, bandeira, espuma e transição.
