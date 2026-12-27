@@ -26,8 +26,10 @@ class PrepareHybridOpeningAssetsTests(unittest.TestCase):
             source.mkdir()
             self.make_inputs(source)
 
-            prepare_assets(source, output, width=16, height=8)
+            seam = prepare_assets(source, output, width=16, height=8)
 
+            self.assertGreaterEqual(seam, 0)
+            self.assertLess(seam, 16)
             self.assertEqual(sorted(p.name for p in output.glob("*.bmp")),
                              sorted(f"{name}.bmp" for name in LAYERS))
             for name in LAYERS:
@@ -60,7 +62,8 @@ class PrepareHybridOpeningAssetsTests(unittest.TestCase):
                         image.putpixel((x, y), (*color, 255))
                 image.save(source / f"{name}.png")
 
-            prepare_assets(source, output, width=8, height=4)
+            seam = prepare_assets(source, output, width=8, height=4)
+            self.assertEqual(seam, 3)
 
             for name in ("ocean", "foam"):
                 with Image.open(output / f"{name}.bmp") as result:
