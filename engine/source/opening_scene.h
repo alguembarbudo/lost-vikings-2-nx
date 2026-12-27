@@ -22,7 +22,7 @@ typedef struct {
  *   <asset_root>/assets/opening_hybrid/
  *
  * Full-canvas layers are 1280x720. flag_strip.bmp is eight full-canvas
- * frames stacked vertically (1280x5760). Opaque sky uses RGB; other layers
+ * compact, cropped flag frames stacked vertically. Opaque sky uses RGB; other layers
  * use RGB with #FF00FE as the transparent color key. ship.bmp contains the
  * complete rigid ship with its flag cloth removed; the separate flag strip
  * is overlaid at the mast and follows the ship's vertical bob.
