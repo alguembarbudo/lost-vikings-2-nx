@@ -36,9 +36,16 @@ def prepare_assets(input_dir: Path, output_dir: Path,
         path = input_dir / f"{name}.png"
         with Image.open(path) as source:
             rgba = source.convert("RGBA")
-            expected_size = (width, height * FLAG_FRAMES) if name == "flag_strip" else (width, height)
-            if rgba.size != expected_size:
-                rgba = rgba.resize(expected_size, Image.Resampling.NEAREST)
+            if name == "flag_strip":
+                if rgba.height % FLAG_FRAMES != 0:
+                    raise ValueError(
+                        f"{path}: flag_strip.png must stack exactly eight equal-height frames vertically"
+                    )
+                expected_size = rgba.size  # Preserve the compact cropped banner dimensions.
+            else:
+                expected_size = (width, height)
+                if rgba.size != expected_size:
+                    rgba = rgba.resize(expected_size, Image.Resampling.NEAREST)
 
             pixels = rgba.load()
             has_alpha = name != "sky"
