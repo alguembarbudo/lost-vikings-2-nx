@@ -205,3 +205,10 @@
 - PR draft #65 aberta, empilhada sobre #63. CI host e build Nintendo Switch/devkitA64 foram disparados no head `92e35d9f8acf028c75e5fa5ebcb30e6e1430f391` (em execução no momento do registro).
 - **Limite explícito:** este commit prepara a matemática e cobertura host, mas ainda não altera a cena em runtime. `play_movie()` desenha `intro.vb` como uma textura de vídeo completa; não é possível mover só o navio por esse caminho. A próxima fase precisa de assets transparentes e um renderer em camadas para manter navio/bandeira independentes do oceano/espuma.
 - Escopo exclusivo da apresentação Hybrid da engine LV2. Não altera SNESRecomp, LVM2 nem abertura 4:3.
+
+
+### Atualização de validação da PR #65 — 2026-12-27
+
+- Build Nintendo Switch/devkitA64 concluiu **success** no run [#52145223869](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52145223869); NRO publicado no artefato #17990002283 (expira em 2027-01-10).
+- No push CI run [#52145223886](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52145223886), os jobs `opening-motion-host`, `physics-host`, `presentation-host` e Python Ubuntu 3.10/3.13 concluíram **success**. Os jobs Windows 3.10/3.13 ainda estavam em execução no momento desta nota.
+- A descrição da PR #65 foi atualizada com os resultados e o limite de integração.
