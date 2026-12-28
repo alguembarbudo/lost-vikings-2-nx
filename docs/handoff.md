@@ -137,3 +137,33 @@ catálogo comparativo de recursos gráficos antes de integrar qualquer 3D.
 ## Correção de terminologia: recursos DOS
 
 Fontes públicas descrevem o visual PC/DOS como **3D pré-renderizado**. Isso não prova a existência de meshes distribuídas. Até a auditoria local demonstrar o contrário, tratar esses recursos como frames/sprites 2D opcionais. O perfil chamado Hybrid 3D não implica renderer 3D em runtime; geometria real só entra após identificação de arquivos de mesh, materiais e animação.
+
+
+## Splashscreens SNES — revisão inicial (2026-12-28)
+
+- O cartão de créditos usa o trio original Erik/Baelog/Olaf; Fang e Scorch
+  permanecem parte da arte completa da tela de título, não são substituídos
+  pelo trio nas telas de logo.
+- A tela Interplay é mostrada como logo sem personagens sobrepostos. A gag
+  dos três Vikings caindo sobre o logo Blizzard é reproduzida na tela
+  `logo_blizzard`.
+- O layout tenta ler os spawns `param1=2087/2093/2095` e os slots
+  `kind=0/1/2` dos objetos do próprio nível. O fallback legado é mantido
+  somente para pacotes sem esses três registros.
+- A animação de entrada usa deslocamento vertical escalonado, pequeno bounce
+  de pouso e um ciclo curto de oito quadros; o código deixa de percorrer os
+  87–92 quadros de ações distintas como uma animação única.
+- Host: runtime harness **27/27** com ASan/UBSan, incluindo mapa de slots,
+  loop de quadros, queda e bounce.
+- Build devkitA64/NRO: **success** [run #52259212163](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52259212163);
+  artefato #18035086607. Permanecem pendentes no Eden o posicionamento real
+  dos spawns e a comparação visual do ciclo de oito quadros com a sequência
+  original. O efeito de estrelas após o pouso também aguarda identificação dos
+  frames corretos; não é marcado como concluído.
+- A arte de título já contém os cinco heróis no fundo SNES e não recebe sprites
+  duplicados por cima.
+
+- Smoke test manual no Eden (pendente): verificar se a intro do logo Blizzard
+  mostra os três vikings no lugar certo, a queda não atravessa o logotipo,
+  o ciclo não alterna para ataques/derrotas e a transição para o título mantém
+  os cinco personagens da arte original sem sprites duplicados.

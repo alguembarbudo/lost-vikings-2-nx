@@ -1681,33 +1681,159 @@ static Uint32 g_title_start;
 static Uint32 g_fade_start; /* inicio do fade dos vikings ao apertar Start */
 static Uint32 g_menu_start; /* inicio da subida do logo no menu */
 
-static void draw_viking(SDL_Renderer *renderer, const char *name,
-                        int x, int y, int scale, int frame_offset)
-{
-    int i;
-    SpriteStrip *s = NULL;
+/*
+ * Startup splash timing is independent of the gameplay tick. The exported
+ * LSP2 strips contain many different actions; cycling the entire strip as a
+ * single animation made the Vikings jump between unrelated combat poses.
+ * The opening splash uses the first eight-frame movement cycle only.
+ */
+#define SPLASH_LOOP_FRAME_COUNT 8
+#define SPLASH_FRAME_DURATION_MS 120
+#define SPLASH_DROP_DURATION_MS 900
+#define SPLASH_DROP_STAGGER_MS 90
+#define SPLASH_DROP_HEIGHT 88
 
-    for (i = 0; i < g_char_count; i++)
-        if (strncmp(g_chars[i].name, name, strlen(name)) == 0)
-            s = &g_chars[i];
-    if (!s)
-        return;
-    {
-        int frame = ((int)(SDL_GetTicks() / 150) + frame_offset) % s->frame_count;
-        SDL_Rect src = {0, frame * s->frame_h, s->frame_w, s->frame_h};
-        SDL_Rect dst = {x, y, s->frame_w * scale, s->frame_h * scale};
-        SDL_RenderCopyEx(renderer, s->texture, &src, &dst, 0, NULL, SDL_FLIP_NONE);
-    }
+static int splash_frame_index(int total_frames, Uint32 elapsed_ms, int phase)
+{
+    int loop_frames = total_frames;
+    Uint32 tick;
+
+    if (loop_frames <= 0)
+        return 0;
+    if (loop_frames > SPLASH_LOOP_FRAME_COUNT)
+        loop_frames = SPLASH_LOOP_FRAME_COUNT;
+    if (phase < 0)
+        phase = 0;
+
+    tick = elapsed_ms / SPLASH_FRAME_DURATION_MS;
+    return (int)((tick + (Uint32)phase) % (Uint32)loop_frames);
 }
 
-static void draw_level_screen(SDL_Renderer *renderer, SDL_Texture *tex, LevelInfo *li, int viking_y)
+static void draw_splash_viking(SDL_Renderer *renderer, int strip_index,
+                               int x, int y, int scale, int frame)
+{
+    SpriteStrip *s;
+    SDL_Rect src, dst;
+
+    if (strip_index < 0 || strip_index >= g_char_count || scale <= 0)
+        return;
+
+    s = &g_chars[strip_index];
+    if (!s->texture || s->frame_w <= 0 || s->frame_h <= 0 ||
+        s->frame_count <= 0)
+        return;
+
+    if (frame < 0)
+        frame = 0;
+    if (frame >= s->frame_count)
+        frame %= s->frame_count;
+
+    src.x = 0;
+    src.y = frame * s->frame_h;
+    src.w = s->frame_w;
+    src.h = s->frame_h;
+    dst.x = x;
+    dst.y = y;
+    dst.w = s->frame_w * scale;
+    dst.h = s->frame_h * scale;
+    SDL_RenderCopyEx(renderer, s->texture, &src, &dst, 0, NULL, SDL_FLIP_NONE);
+}
+
+typedef struct {
+    int strip;
+    int x;
+    int y;
+} SplashViking;
+
+/*
+ * The logo levels carry the same spawn records used by the playable trio.
+ * Resolve param1 to the character and kind to the 0..2 slot, exactly as the
+ * gameplay spawn path does. Invalid/duplicate slots are ignored.
+ */
+static int splash_viking_layout(const LevelInfo *li,
+                                SplashViking actors[VIKING_COUNT])
+{
+    int i, count = 0;
+
+    if (!li || !actors)
+        return 0;
+
+    for (i = 0; i < VIKING_COUNT; i++) {
+        actors[i].strip = -1;
+        actors[i].x = 0;
+        actors[i].y = 0;
+    }
+
+    for (i = 0; i < li->object_count; i++) {
+        const LevelObject *o = &li->objects[i];
+        int strip, slot;
+
+        if (o->y < 0 || o->kind >= VIKING_COUNT)
+            continue;
+        strip = strip_for_type(o->param1);
+        if (strip < 0)
+            continue;
+
+        slot = (int)o->kind;
+        if (actors[slot].strip >= 0)
+            continue;
+
+        actors[slot].strip = strip;
+        actors[slot].x = o->x;
+        actors[slot].y = o->y;
+        count++;
+    }
+
+    return count;
+}
+
+static int splash_drop_offset(Uint32 actor_elapsed_ms, int scale)
+{
+    Uint32 remaining;
+    Uint64 numerator;
+    Uint64 denominator;
+
+    if (actor_elapsed_ms >= SPLASH_DROP_DURATION_MS)
+        return 0;
+
+    remaining = SPLASH_DROP_DURATION_MS - actor_elapsed_ms;
+    numerator = (Uint64)SPLASH_DROP_HEIGHT * (Uint64)scale *
+                (Uint64)remaining * (Uint64)remaining;
+    denominator = (Uint64)SPLASH_DROP_DURATION_MS *
+                  (Uint64)SPLASH_DROP_DURATION_MS;
+    return (int)(numerator / denominator);
+}
+
+static int splash_landing_bounce(Uint32 actor_elapsed_ms, int scale)
+{
+    Uint32 after_landing;
+    Uint32 remaining;
+
+    if (actor_elapsed_ms < SPLASH_DROP_DURATION_MS)
+        return 0;
+    after_landing = actor_elapsed_ms - SPLASH_DROP_DURATION_MS;
+    if (after_landing >= 180)
+        return 0;
+
+    remaining = 180 - after_landing;
+    return (int)(((Uint64)8 * (Uint64)scale *
+                  (Uint64)after_landing * (Uint64)remaining) / 8100u);
+}
+
+static void draw_level_screen(SDL_Renderer *renderer, SDL_Texture *tex,
+                              LevelInfo *li, int viking_y)
 {
     SDL_Rect dst;
-    int scale;
+    SplashViking actors[VIKING_COUNT];
+    Uint32 elapsed_ms = SDL_GetTicks() - g_state_start;
+    int scale = 2;
+    int has_background = 0;
+    int has_layout = 0;
+    int i;
 
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
-    if (tex && li->width > 0 && li->height > 0) {
+    if (tex && li && li->width > 0 && li->height > 0) {
         scale = SCREEN_W / li->width;
         if (SCREEN_H / li->height < scale)
             scale = SCREEN_H / li->height;
@@ -1718,15 +1844,58 @@ static void draw_level_screen(SDL_Renderer *renderer, SDL_Texture *tex, LevelInf
         dst.x = (SCREEN_W - dst.w) / 2;
         dst.y = (SCREEN_H - dst.h) / 2;
         SDL_RenderCopy(renderer, tex, NULL, &dst);
+        has_background = 1;
     }
-    if (viking_y >= 0) {
-        draw_viking(renderer, "erik", 320, viking_y, 2, 0);
-        draw_viking(renderer, "baelog", 520, viking_y, 2, 20);
-        draw_viking(renderer, "olaf", 720, viking_y, 2, 40);
+
+    /* -1 means a pure background screen (also used by SNES cutscenes). */
+    if (viking_y < 0)
+        return;
+
+    if (has_background)
+        has_layout = splash_viking_layout(li, actors) == VIKING_COUNT;
+
+    for (i = 0; i < VIKING_COUNT; i++) {
+        int strip, x, y, actor_scale;
+        Uint32 actor_elapsed = elapsed_ms;
+        int frame, drop_offset, bounce;
+        SpriteStrip *s;
+
+        if (has_layout) {
+            strip = actors[i].strip;
+            s = &g_chars[strip];
+            actor_scale = scale;
+            x = dst.x + (actors[i].x - s->frame_w / 2) * scale;
+            /* Match the player's bottom-anchored sprite placement. */
+            y = dst.y + (actors[i].y - PLAYER_H / 2 + PLAYER_H -
+                         s->frame_h) * scale;
+        } else {
+            static const int fallback_x[VIKING_COUNT] = {320, 520, 720};
+            strip = strip_by_name(i == 0 ? "erik" :
+                                  (i == 1 ? "baelog" : "olaf"));
+            s = (strip >= 0 && strip < g_char_count) ? &g_chars[strip] : NULL;
+            actor_scale = 2;
+            x = fallback_x[i];
+            y = viking_y;
+        }
+
+        if (strip < 0 || !s)
+            continue;
+
+        actor_elapsed = elapsed_ms > (Uint32)(i * SPLASH_DROP_STAGGER_MS)
+                            ? elapsed_ms - (Uint32)(i * SPLASH_DROP_STAGGER_MS)
+                            : 0;
+        drop_offset = splash_drop_offset(actor_elapsed, actor_scale);
+        bounce = splash_landing_bounce(actor_elapsed, actor_scale);
+        frame = actor_elapsed < SPLASH_DROP_DURATION_MS
+                    ? splash_frame_index(s->frame_count, actor_elapsed, i * 2)
+                    : 0;
+
+        draw_splash_viking(renderer, strip, x, y - drop_offset - bounce,
+                           actor_scale, frame);
     }
 }
 
-/* tela 0: copyright */
+/* tela 0: créditos curtos com o trio original; Fang/Scorch pertencem à tela de título. */
 static void draw_copyright(SDL_Renderer *renderer)
 {
     static const char *lines[] = {
@@ -1735,6 +1904,7 @@ static void draw_copyright(SDL_Renderer *renderer)
         "", "PRODUCED AND DISTRIBUTED BY", "INTERPLAY PRODUCTIONS", "",
         "LICENSED BY NINTENDO",
     };
+    Uint32 elapsed_ms = SDL_GetTicks() - g_state_start;
     int i;
     int count = (int)(sizeof(lines) / sizeof(lines[0]));
 
@@ -1742,9 +1912,17 @@ static void draw_copyright(SDL_Renderer *renderer)
     SDL_RenderClear(renderer);
     for (i = 0; i < count; i++)
         if (lines[i][0])
-            draw_text_centered(renderer, 120 + i * 36, 2, lines[i]);
-    draw_viking(renderer, "erik", 120, 460, 2, 0);
-    draw_viking(renderer, "fang", 620, 120, 2, 30);
+            draw_text_centered(renderer, 64 + i * 30, 2, lines[i]);
+
+    draw_splash_viking(renderer, strip_by_name("erik"),
+                       320, 560, 2,
+                       splash_frame_index(92, elapsed_ms, 0));
+    draw_splash_viking(renderer, strip_by_name("baelog"),
+                       608, 560, 2,
+                       splash_frame_index(87, elapsed_ms, 2));
+    draw_splash_viking(renderer, strip_by_name("olaf"),
+                       896, 560, 2,
+                       splash_frame_index(90, elapsed_ms, 4));
 }
 
 static Uint32 title_clock(void)
@@ -3106,6 +3284,9 @@ int main(int argc, char *argv[])
     if (list_music())
         play_music(0);
 
+    /* Start the six-second splash timer after asset loading is complete. */
+    g_state_start = SDL_GetTicks();
+
     while (!done) {
         int reload = 0;
         int want_movie = 0;
@@ -3370,7 +3551,7 @@ int main(int argc, char *argv[])
         if (g_state == STATE_COPYRIGHT) {
             draw_copyright(renderer);
         } else if (g_state == STATE_LOGO_A) {
-            draw_level_screen(renderer, g_logo_a_texture, &g_logo_a_info, 560);
+            draw_level_screen(renderer, g_logo_a_texture, &g_logo_a_info, -1);
         } else if (g_state == STATE_LOGO_B) {
             draw_level_screen(renderer, g_logo_b_texture, &g_logo_b_info, 40);
         } else if (g_state == STATE_TITLE) {

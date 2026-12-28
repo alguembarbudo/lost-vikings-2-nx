@@ -547,6 +547,54 @@ static void case_play_music_swap_stress(void)
     SDL_Quit();
 }
 
+/* ----------------------------------------------------------- splash screens */
+
+static void case_splash_frame_loop(void)
+{
+    CHECK(splash_frame_index(92, 0, 0) == 0);
+    CHECK(splash_frame_index(92, 119, 0) == 0);
+    CHECK(splash_frame_index(92, 120, 0) == 1);
+    CHECK(splash_frame_index(92, 840, 0) == 7);
+    CHECK(splash_frame_index(92, 960, 0) == 0);
+    CHECK(splash_frame_index(87, 0, 2) == 2);
+    CHECK(splash_frame_index(3, 0, 4) == 1);
+    CHECK(splash_frame_index(0, 0, 0) == 0);
+}
+
+static void case_splash_viking_layout(void)
+{
+    LevelObject objects[] = {
+        {100, 180, 32, 32, 2, 2095, 0}, /* Olaf, slot 2 */
+        { 80, 140, 32, 32, 1, 2093, 0}, /* Baelog, slot 1 */
+        { 60, 160, 32, 32, 0, 2087, 0}, /* Erik, slot 0 */
+        {220,  30,  8,  8, 5,   21, 0}, /* non-Viking effect */
+        {240,  30,  8,  8, 3, 2087, 0}  /* invalid slot */
+    };
+    LevelInfo li;
+    SplashViking actors[VIKING_COUNT];
+
+    memset(&li, 0, sizeof(li));
+    li.objects = objects;
+    li.object_count = (int)(sizeof(objects) / sizeof(objects[0]));
+
+    memset(g_chars, 0, sizeof(g_chars));
+    g_char_count = 3;
+    snprintf(g_chars[0].name, sizeof(g_chars[0].name), "erik.lsp2");
+    snprintf(g_chars[1].name, sizeof(g_chars[1].name), "baelog.lsp2");
+    snprintf(g_chars[2].name, sizeof(g_chars[2].name), "olaf.lsp2");
+
+    CHECK(splash_viking_layout(&li, actors) == VIKING_COUNT);
+    CHECK(actors[0].strip == 0 && actors[0].x == 60 && actors[0].y == 160);
+    CHECK(actors[1].strip == 1 && actors[1].x == 80 && actors[1].y == 140);
+    CHECK(actors[2].strip == 2 && actors[2].x == 100 && actors[2].y == 180);
+    CHECK(splash_viking_layout(NULL, actors) == 0);
+    CHECK(splash_drop_offset(0, 3) == 264);
+    CHECK(splash_drop_offset(450, 2) == 44);
+    CHECK(splash_drop_offset(900, 2) == 0);
+    CHECK(splash_landing_bounce(900, 2) == 0);
+    CHECK(splash_landing_bounce(990, 2) == 16);
+    CHECK(splash_landing_bounce(1080, 2) == 0);
+}
 /* ------------------------------------- real main loop: proximity/reload */
 
 #define KEY_KIND 29, 32, 0
@@ -656,6 +704,7 @@ int main(void)
         CASE(case_load_audio_oversize), CASE(case_load_audio_odd_pcm),
         CASE(case_play_music_load_failure_preserves_track),
         CASE(case_play_music_swap_stress),
+        CASE(case_splash_frame_loop), CASE(case_splash_viking_layout),
         CASE(case_main_loop)};
     int total = (int)(sizeof(cases) / sizeof(cases[0])), failed = 0, i;
 
