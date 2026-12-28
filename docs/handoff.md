@@ -155,10 +155,11 @@ Fontes públicas descrevem o visual PC/DOS como **3D pré-renderizado**. Isso n�
   87–92 quadros de ações distintas como uma animação única.
 - Host: runtime harness **27/27** com ASan/UBSan, incluindo mapa de slots,
   loop de quadros, queda e bounce.
-- Ainda pendente: build devkitA64/NRO deste head, confirmação no Eden do
-  posicionamento real dos spawns e comparação visual do ciclo de oito quadros
-  com a sequência original. O efeito de estrelas após o pouso também aguarda
-  conferência dos frames originais apropriados; não é marcado como concluído.
+- Build devkitA64/NRO: **success** [run #52259212163](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52259212163);
+  artefato #18035086607. Permanecem pendentes no Eden o posicionamento real
+  dos spawns e a comparação visual do ciclo de oito quadros com a sequência
+  original. O efeito de estrelas após o pouso também aguarda identificação dos
+  frames corretos; não é marcado como concluído.
 - A arte de título já contém os cinco heróis no fundo SNES e não recebe sprites
   duplicados por cima.
 
