@@ -588,6 +588,12 @@ static void case_splash_viking_layout(void)
     CHECK(actors[1].strip == 1 && actors[1].x == 80 && actors[1].y == 140);
     CHECK(actors[2].strip == 2 && actors[2].x == 100 && actors[2].y == 180);
     CHECK(splash_viking_layout(NULL, actors) == 0);
+    CHECK(splash_drop_offset(0, 3) == 264);
+    CHECK(splash_drop_offset(450, 2) == 44);
+    CHECK(splash_drop_offset(900, 2) == 0);
+    CHECK(splash_landing_bounce(900, 2) == 0);
+    CHECK(splash_landing_bounce(990, 2) == 16);
+    CHECK(splash_landing_bounce(1080, 2) == 0);
 }
 /* ------------------------------------- real main loop: proximity/reload */
 
