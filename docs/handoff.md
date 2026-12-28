@@ -161,3 +161,8 @@ Fontes públicas descrevem o visual PC/DOS como **3D pré-renderizado**. Isso n�
   conferência dos frames originais apropriados; não é marcado como concluído.
 - A arte de título já contém os cinco heróis no fundo SNES e não recebe sprites
   duplicados por cima.
+
+- Smoke test manual no Eden (pendente): verificar se a intro do logo Blizzard
+  mostra os três vikings no lugar certo, a queda não atravessa o logotipo,
+  o ciclo não alterna para ataques/derrotas e a transição para o título mantém
+  os cinco personagens da arte original sem sprites duplicados.
