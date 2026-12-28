@@ -428,4 +428,4 @@
 - Tools/format: **9/9 jobs success** no push [#52259212176](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52259212176).
 - Nintendo Switch/devkitA64: **success** [#52259212163](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52259212163); NRO artefato **#18035086607**, 2.901.376 bytes, SHA-256 do ZIP `c305eb85896b40982e9ec4e5f5f7122e523a5d84807ba78053b95f2b910a42d6`, expira em 2027-01-11.
 - **Ainda não declarar a splashscreen encerrada:** falta validar no Eden o posicionamento extraído, a animação de oito quadros e o sincronismo das transições. O efeito de estrelas após o pouso também aguarda identificação dos quadros corretos do asset especial; não foi substituído por efeito inventado.
-- PR draft empilhada sobre #67; `main` permanece inalterada.
+- PR [#68](https://github.com/alguembarbudo/lost-vikings-2-nx/pull/68) draft empilhada sobre #67, head atualizado `8b49bcd5`; `main` permanece inalterada.
