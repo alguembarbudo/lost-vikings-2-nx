@@ -416,3 +416,16 @@
 - A auditoria confirmou que a inicialização e a leitura de estado no teste ocorrem sob `SDL_LockAudioDevice()`, e a troca de 300 faixas é exercitada com o callback SDL ativo.
 - Head `45effda1d74adbbb17ef89a643828488aa249b38`: `runtime-faults-host` **25/25** sob ASan/UBSan no push [#52189242923](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52189242923) e no pull_request [#52189249525](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52189249525); Tools/format **9/9** nos dois eventos; build devkitA64 **success** [#52189242955](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52189242955), artefato NRO #18008405226 (2,900,247 bytes; expira em 2027-01-10).
 - PR #67 permanece draft sobre #66. A evidência é de harness host com SDL dummy + sanitizers; não substitui a repetição do smoke test LVM2 no Eden usando o NRO consolidado nem constitui prova formal de ausência de data races.
+
+
+### Splashscreens SNES — branch `ci/splash-screen-vikings` — 2026-12-28
+
+- Corrigida a formação do cartão de créditos para usar Erik, Baelog e Olaf; Fang e Scorch permanecem na arte completa da tela de título, que já inclui os cinco heróis.
+- A tela Interplay deixou de receber um trio de sprites sobreposto. A gag visual da inicialização — os três Vikings caindo sobre o logo Blizzard — agora é representada na tela `logo_blizzard`.
+- A composição do logo consulta os objetos do próprio nível e associa `param1=2087/2093/2095` aos slots `kind=0/1/2`, com fallback legado caso o pacote de assets não contenha os três registros.
+- Substituído o ciclo indiscriminado de todos os 87–92 quadros por uma janela curta de oito quadros, com temporização própria, entrada vertical escalonada e bounce de aterrissagem.
+- Testes host: runtime fault harness **27/27** com ASan/UBSan; incluem associação dos três slots, ciclo de quadros, limites de queda e bounce.
+- Tools/format: **9/9 jobs success** no push [#52259212176](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52259212176).
+- Nintendo Switch/devkitA64: **success** [#52259212163](https://github.com/alguembarbudo/lost-vikings-2-nx/actions/runs/52259212163); NRO artefato **#18035086607**, 2.901.376 bytes, SHA-256 do ZIP `c305eb85896b40982e9ec4e5f5f7122e523a5d84807ba78053b95f2b910a42d6`, expira em 2027-01-11.
+- **Ainda não declarar a splashscreen encerrada:** falta validar no Eden o posicionamento extraído, a animação de oito quadros e o sincronismo das transições. O efeito de estrelas após o pouso também aguarda identificação dos quadros corretos do asset especial; não foi substituído por efeito inventado.
+- PR draft empilhada sobre #67; `main` permanece inalterada.
